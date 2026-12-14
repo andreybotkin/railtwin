@@ -14,6 +14,7 @@ import {
   SITE_URL,
 } from '@/lib/seo';
 import Providers from './providers';
+import { ResourceHints } from './resource-hints';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -99,6 +100,7 @@ export default async function RootLayout({
   return (
     <html lang={locale} suppressHydrationWarning>
       <body>
+        <ResourceHints />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

@@ -27,6 +27,13 @@
           "detail": "Deviation indicators are estimated by comparing live train movement with the published timetable."
         }
       }
+    },
+    "search": "Search",
+    "searchShortcut": "Search (⌘K)",
+    "theme": {
+      "light": "Switch to dark mode",
+      "dark": "Switch to satellite view",
+      "satellite": "Switch to light mode"
     }
   },
   "openDataPage": {
@@ -186,7 +193,8 @@
     "noData": "No data available",
     "close": "Close",
     "station": "Station",
-    "train": "Train"
+    "train": "Train",
+    "resizePanel": "Resize panel"
   },
   "topics": {
     "railway": "Railway Operations",

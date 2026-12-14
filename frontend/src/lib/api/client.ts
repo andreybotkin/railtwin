@@ -14,8 +14,7 @@ import type {
   TrainStopSequence,
   Trajectory,
 } from '@/types';
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8002';
+import { API_BASE_URL } from '@/lib/endpoints';
 
 const createApiClient = (): AxiosInstance => {
   const client = axios.create({

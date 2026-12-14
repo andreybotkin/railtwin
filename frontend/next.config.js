@@ -3,8 +3,11 @@ const createNextIntlPlugin = require('next-intl/plugin');
 const withNextIntl = createNextIntlPlugin('./src/i18n.ts');
 
 // NEXT_PUBLIC_* variables (API_URL, WS_URL) are inlined into
-// the bundle at build time; their local-development defaults live next to
-// their use (src/lib/api/client.ts, src/lib/websocket.ts).
+// the bundle at build time; their local-development defaults live in
+// src/lib/endpoints.ts.
+//
+// The Content-Security-Policy is not here: it carries a per-request nonce
+// and is set by src/proxy.ts (policy in src/lib/csp.ts).
 
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },

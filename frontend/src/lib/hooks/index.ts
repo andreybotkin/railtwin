@@ -44,21 +44,22 @@ export function useNearbyTrajectories(
   stationId: number | null,
   location: readonly [number, number] | null
 ): UseQueryResult<Trajectory[]> {
-  return useQuery({
-    queryKey: ['station-nearby', stationId],
-    queryFn: () => {
-      const [lon, lat] = location!;
-      const bbox = [
-        lon - NEARBY_DEG,
-        lat - NEARBY_DEG,
-        lon + NEARBY_DEG,
-        lat + NEARBY_DEG,
+  // The box is part of the key: the query must not serve one place's trains
+  // for another (a station that moved, or the topology arriving late).
+  const bbox = location
+    ? [
+        location[0] - NEARBY_DEG,
+        location[1] - NEARBY_DEG,
+        location[0] + NEARBY_DEG,
+        location[1] + NEARBY_DEG,
       ]
         .map((v) => v.toFixed(3))
-        .join(',');
-      return gatewayApi.getTrajectories(bbox);
-    },
-    enabled: stationId !== null && location !== null,
+        .join(',')
+    : null;
+  return useQuery({
+    queryKey: ['station-nearby', stationId, bbox],
+    queryFn: () => gatewayApi.getTrajectories(bbox!),
+    enabled: stationId !== null && bbox !== null,
     staleTime: 30_000,
     refetchInterval: 60_000,
   });

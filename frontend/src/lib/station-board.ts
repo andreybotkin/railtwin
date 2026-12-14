@@ -9,9 +9,13 @@
  */
 
 import { type LonLat, bearingDeg, haversineM } from '@/lib/route-line';
+import {
+  MINUTES_PER_DAY as DAY_MIN,
+  bangkokMinutes,
+  parseClock,
+} from '@/lib/time';
 import type { Schedule, Trajectory } from '@/types';
 
-const DAY_MIN = 24 * 60;
 /** Services this long ago still show as "departed" (and on the timeline). */
 const RECENT_MIN = 180;
 /** Services whose travel bearings differ by less than this share a track direction. */
@@ -102,25 +106,6 @@ export interface StationBoard {
   directions: BoardDirection[];
   /** Every service of the day, by timetable time, for the timeline strip. */
   day: BoardService[];
-}
-
-/** Minutes since midnight in Bangkok, whatever the browser's time zone. */
-export function bangkokMinutes(nowMs: number): number {
-  // Thailand has no daylight saving time: UTC+7 all year.
-  const minutes = Math.floor(nowMs / 60_000) + 7 * 60;
-  return ((minutes % DAY_MIN) + DAY_MIN) % DAY_MIN;
-}
-
-export function parseClock(value: string | null | undefined): number | null {
-  if (!value) return null;
-  const [h, m] = value.split(':').map(Number);
-  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
-  return h * 60 + m;
-}
-
-export function formatClock(minutes: number): string {
-  const m = ((Math.round(minutes) % DAY_MIN) + DAY_MIN) % DAY_MIN;
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
 interface LiveStop {

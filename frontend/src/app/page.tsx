@@ -1,5 +1,5 @@
 /**
- * Main application page — a full-viewport Leaflet map with floating
+ * Main application page — a full-viewport MapLibre map with floating
  * glass-morphic controls. The train info sheet pops up in the bottom-right
  * whenever a train is selected.
  */
@@ -46,13 +46,26 @@ const THEME_ICONS = {
   satellite: Sun,
 } as const;
 
-const THEME_TITLES = {
-  light: 'Switch to dark mode',
-  dark: 'Switch to satellite view',
-  satellite: 'Switch to light mode',
-} as const;
-
 const GA_MEASUREMENT_ID = 'G-M6ZWFRZ4BG';
+
+/**
+ * The gtag bootstrap, run from the bundle rather than an inline script so
+ * the Content-Security-Policy needs no 'unsafe-inline' for scripts.
+ */
+function initAnalytics(measurementId: string): void {
+  const w = window as unknown as Record<string, unknown> & {
+    dataLayer?: unknown[];
+    gtag?: (...args: unknown[]) => void;
+  };
+  w[`ga-disable-${measurementId}`] = false;
+  w.dataLayer = w.dataLayer ?? [];
+  // gtag.js expects the `arguments` object itself, not an array.
+  w.gtag = function gtag() {
+    w.dataLayer!.push(arguments);
+  };
+  w.gtag('js', new Date());
+  w.gtag('config', measurementId);
+}
 const COOKIE_CONSENT_KEY = 'rt-cookie-consent';
 
 export default function HomePage() {
@@ -148,21 +161,11 @@ export default function HomePage() {
       style={{ background: 'var(--page-bg)', color: 'var(--panel-text)' }}
     >
       {analyticsEnabled && (
-        <>
-          <Script
-            src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
-            strategy="afterInteractive"
-          />
-          <Script id="ga-init" strategy="afterInteractive">
-            {`
-              window['ga-disable-${GA_MEASUREMENT_ID}'] = false;
-              window.dataLayer = window.dataLayer || [];
-              function gtag(){dataLayer.push(arguments);}
-              gtag('js', new Date());
-              gtag('config', '${GA_MEASUREMENT_ID}');
-            `}
-          </Script>
-        </>
+        <Script
+          src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
+          strategy="afterInteractive"
+          onLoad={() => initAnalytics(GA_MEASUREMENT_ID)}
+        />
       )}
 
       <div className="absolute inset-0">
@@ -211,8 +214,8 @@ export default function HomePage() {
               variant="ghost"
               size="icon"
               onClick={() => setSearchOpen(true)}
-              title="Search (⌘K)"
-              aria-label="Open search"
+              title={t('header.searchShortcut')}
+              aria-label={t('header.search')}
               className="h-9 w-9 rounded-xl transition-colors sm:h-10 sm:w-10 sm:rounded-2xl"
               style={{ color: 'var(--panel-subtext)' }}
             >
@@ -235,8 +238,8 @@ export default function HomePage() {
               variant="ghost"
               size="icon"
               onClick={cycleTheme}
-              title={THEME_TITLES[theme]}
-              aria-label={THEME_TITLES[theme]}
+              title={t(`header.theme.${theme}`)}
+              aria-label={t(`header.theme.${theme}`)}
               className="h-9 w-9 rounded-xl transition-colors sm:h-10 sm:w-10 sm:rounded-2xl"
               style={{ color: 'var(--panel-subtext)' }}
             >
@@ -248,8 +251,8 @@ export default function HomePage() {
               size="icon"
               onClick={() => locateMap?.()}
               disabled={!locateMap}
-              title="Go to current location"
-              aria-label="Go to current location"
+              title={t('map.locateMe')}
+              aria-label={t('map.locateMe')}
               className="h-9 w-9 rounded-xl transition-colors sm:h-10 sm:w-10 sm:rounded-2xl"
               style={{ color: 'var(--panel-subtext)' }}
             >

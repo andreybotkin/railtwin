@@ -7,6 +7,7 @@
  * jitter, never giving up) and pauses its heartbeat while the tab is hidden.
  */
 
+import { WS_BASE_URL } from '@/lib/endpoints';
 import type { Trajectory } from '@/types';
 
 import {
@@ -15,7 +16,6 @@ import {
   reconnectDelayMs,
 } from './trajectory-protocol';
 
-const WS_BASE_URL = process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:8002';
 const HEARTBEAT_INTERVAL_MS = 10_000;
 
 type UpdateHandler = (trajectories: Map<number, Trajectory>) => void;

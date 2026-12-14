@@ -45,7 +45,8 @@ Selecting a station opens its board (`TrainInfo/StationInfoSheet.tsx`),
 and `#st=<station code>` links straight to it (`hooks/useStationDeepLink.ts`).
 `lib/station-board.ts` builds it from the station schedule:
 
-- Times are Bangkok wall-clock, whatever the browser's time zone.
+- Times are Bangkok wall-clock, whatever the browser's time zone; so are
+  the train panel's (`lib/time.ts` formats every clock in the UI).
 - Services are grouped by **track direction**: the compass bearing towards
   each train's next stop, so trains to Chiang Mai and to Ubon share a card
   while they share the line. Without `next_station` (older API) it falls
@@ -74,25 +75,34 @@ model, run `make openapi` from the repository root.
 
 ```
 src/
+├── proxy.ts                 per-request Content-Security-Policy with a nonce
 ├── app/                     routes: map (/), about, open-data, legal pages,
 │                            sitemap, robots, manifest, Open Graph image
 ├── components/
-│   ├── Map/                 RailMap (MapLibre), map styles and data,
-│   │                        TrainsLayer3D (three.js)
+│   ├── Map/                 RailMap wires the map to the store; around it:
+│   │                        map-camera, map-layers, map-data (GeoJSON),
+│   │                        map-picking, train-label, useMapAnimation,
+│   │                        MapViewControls, TrainsLayer3D (three.js)
 │   ├── Search/              station and train search
-│   ├── TrainInfo/           train and station bottom sheets
+│   ├── TrainInfo/           InfoSheet (shared dialog shell), train sheet,
+│   │   └── station/         station board pieces and their texts
 │   └── ui/                  shadcn-style primitives
 ├── lib/
 │   ├── api/client.ts        axios client for the gateway
+│   ├── endpoints.ts         gateway URLs (NEXT_PUBLIC_*)
+│   ├── csp.ts               the Content-Security-Policy
 │   ├── hooks/               TanStack Query hooks, theme, stream, bottom sheet
 │   ├── stores/              Zustand store for the live scene
+│   ├── station-index.ts     stations by id and code, built once per topology
+│   ├── time.ts              Bangkok clock: every time shown in the UI
 │   ├── websocket.ts         stream client
 │   ├── trajectory-protocol.ts
 │   ├── trajectory-interpolation.ts
 │   ├── route-line.ts        polyline measured once, queried in metres
 │   ├── consist-layout.ts    real-scale vehicle placement along the rail
 │   ├── platforms.ts         3D station platforms snapped to the track
-│   └── station-board.ts     station board: track directions, live delays
+│   ├── station-board.ts     station board: track directions, live delays
+│   └── line-diagram.ts      the line through a station with trains nearby
 ├── messages/{en,th}.json    translations (next-intl, cookie-based locale)
 └── types/                   generated API types and domain aliases
 ```
@@ -102,6 +112,22 @@ State is split by kind: **TanStack Query** for request/response data
 (trajectories, selection, viewport), and `useSyncExternalStore` for the
 persisted colour theme, so server and client render the same HTML during
 hydration.
+
+## Security and accessibility
+
+- **Content-Security-Policy.** `src/proxy.ts` sends a policy with a fresh
+  nonce on every page (`lib/csp.ts`). Only scripts with the nonce run, plus
+  the scripts they load ('strict-dynamic'). Connections are limited to the
+  gateway, the map tile hosts and Google Analytics. The pages are rendered
+  per request anyway (the locale comes from a cookie), so the nonce costs
+  no static optimisation. Analytics starts from the bundle, not an inline
+  script. A new external origin, such as a tile or font host, must be added
+  to `lib/csp.ts`.
+- **Panels.** The train and station panels are non-modal dialogs
+  (`TrainInfo/InfoSheet.tsx`): Escape closes them, and on phones the drag
+  handle is a window splitter that the arrow keys, Home and End move between
+  its snaps. Status text uses `--status-ok` / `--status-late`, which reach
+  WCAG AA contrast on every theme. Every label is translated.
 
 ## Configuration
 

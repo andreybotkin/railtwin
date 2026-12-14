@@ -297,7 +297,7 @@ and the workflows.
 | Logging | `structlog`, JSON in clusters, console locally; every request carries an `X-Request-ID` |
 | Metrics | Prometheus `/metrics` on every HTTP process (request latency, publisher tick duration and outcome, WebSocket sessions, active trains) |
 | Health | `/health` (liveness, no dependencies) and `/ready` (dependencies reachable; for the worker: the leader is still publishing) |
-| Security | Read-only public API; CORS allow-list; per-client token-bucket rate limit; WebSocket connection cap; security headers on the frontend; secrets only in Kubernetes Secrets; gitleaks and Trivy in CI |
+| Security | Read-only public API; CORS allow-list; per-client token-bucket rate limit; WebSocket connection cap; security headers and a nonce-based Content-Security-Policy on the frontend; secrets only in Kubernetes Secrets; gitleaks and Trivy in CI |
 | Performance | gzip on the gateway; viewport filtering and per-session deltas on the WebSocket; one Redis read and one JSON parse per generation per gateway process |
 
 ## 10. Known limitations
@@ -312,6 +312,6 @@ and the workflows.
   `MOVEMENT_PLAN_RUNTIME_ENABLED=true`.
 - **Single-node data stores.** PostgreSQL and Redis are single replicas; the
   nightly dump is the recovery story for PostgreSQL, Redis is rebuildable.
-- **No Content-Security-Policy yet.** Tiles, glyphs and sprites come from
-  OpenFreeMap and imagery from Esri; a CSP needs those origins listed, plus
-  `worker-src 'self'` for the MapLibre worker in `/vendor/`.
+- **The CSP keeps `'unsafe-inline'` for styles.** React renders `style`
+  attributes, and MapLibre labels are styled inline. Scripts are
+  nonce-only (`frontend/src/proxy.ts`, `frontend/src/lib/csp.ts`).

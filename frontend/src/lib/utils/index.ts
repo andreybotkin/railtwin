@@ -40,7 +40,7 @@ export function formatDelay(minutes: number, locale = 'en'): string {
 
 /**
  * Brand colour for a train type. Mirrors the palette in
- * ``simulation/app/services/trajectory_service.py`` so badges on the map and
+ * ``simulation/app/domain/trajectory/assembly.py`` so badges on the map and
  * in info panels match the colour of the vehicle marker on the map.
  */
 export function getTrainTypeColor(type: string | null | undefined): string {

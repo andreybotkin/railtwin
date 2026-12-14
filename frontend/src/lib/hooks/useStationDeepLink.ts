@@ -20,6 +20,7 @@ export function stationCodeFromHash(hash: string): string | null {
  */
 export function useStationDeepLink(): void {
   const topology = useRailwayStore((s) => s.topology);
+  const stations = useRailwayStore((s) => s.stations);
   const selectedStationId = useRailwayStore((s) => s.selectedStationId);
   const selectStation = useRailwayStore((s) => s.selectStation);
   const requestFlyTo = useRailwayStore((s) => s.requestFlyTo);
@@ -32,9 +33,7 @@ export function useStationDeepLink(): void {
       const code = stationCodeFromHash(window.location.hash);
       applied.current = true;
       if (!code) return;
-      const station = topology.stations.find(
-        (s) => s.code.toUpperCase() === code
-      );
+      const station = stations.byCode.get(code);
       if (!station) return;
       const [lon, lat] = station.location.coordinates;
       selectStation(station.id);
@@ -43,17 +42,15 @@ export function useStationDeepLink(): void {
     if (!applied.current) open();
     window.addEventListener('hashchange', open);
     return () => window.removeEventListener('hashchange', open);
-  }, [topology, selectStation, requestFlyTo]);
+  }, [topology, stations, selectStation, requestFlyTo]);
 
   // Runs on selection changes only: on the render that loads the topology the
   // linked station is not selected yet, and the link must survive it.
   useEffect(() => {
-    const topology = useRailwayStore.getState().topology;
+    const { topology, stations } = useRailwayStore.getState();
     if (!applied.current || !topology) return;
     const station =
-      selectedStationId === null
-        ? null
-        : topology.stations.find((s) => s.id === selectedStationId);
+      selectedStationId === null ? null : stations.byId.get(selectedStationId);
     const current = window.location.hash;
     const next = station ? `#st=${encodeURIComponent(station.code)}` : '';
     if (next === current) return;

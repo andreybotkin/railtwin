@@ -1,7 +1,7 @@
 /**
  * Zustand store for the live railway scene.
  *
- * Holds the map topology snapshot, the current trajectory dictionary (keyed
+ * Holds the map topology snapshot with its station index, the current trajectory dictionary (keyed
  * by train id), the selected train, and the viewport bbox. Everything the
  * map layers and info sheet need, so they can subscribe to narrow
  * slices of state rather than ping-ponging props.
@@ -9,6 +9,11 @@
 
 import { create } from 'zustand';
 
+import {
+  buildStationIndex,
+  EMPTY_STATION_INDEX,
+  type StationIndex,
+} from '@/lib/station-index';
 import type { MapSnapshot, Trajectory } from '@/types';
 
 /**
@@ -58,6 +63,8 @@ function saveViewSettings(settings: MapViewSettings): void {
 
 interface RailwayState {
   topology: MapSnapshot | null;
+  /** The topology's stations by id and code; follows `topology`. */
+  stations: StationIndex;
   trajectories: Map<number, Trajectory>;
   selectedTrainId: number | null;
   selectedStationId: number | null;
@@ -81,6 +88,7 @@ interface RailwayState {
 
 export const useRailwayStore = create<RailwayState>((set) => ({
   topology: null,
+  stations: EMPTY_STATION_INDEX,
   trajectories: new Map(),
   selectedTrainId: null,
   selectedStationId: null,
@@ -89,7 +97,17 @@ export const useRailwayStore = create<RailwayState>((set) => ({
   flyTo: null,
   viewSettings: loadViewSettings(),
 
-  setTopology: (snapshot) => set({ topology: snapshot }),
+  setTopology: (snapshot) =>
+    set((state) =>
+      snapshot === state.topology
+        ? state
+        : {
+            topology: snapshot,
+            stations: snapshot
+              ? buildStationIndex(snapshot.stations)
+              : EMPTY_STATION_INDEX,
+          }
+    ),
   setTrajectories: (next) => set({ trajectories: next }),
   upsertTrajectory: (trajectory) =>
     set((state) => {

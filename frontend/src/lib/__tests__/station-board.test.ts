@@ -2,11 +2,10 @@ import type { Schedule, Trajectory } from '@/types';
 
 import {
   type StationRef,
-  bangkokMinutes,
   buildStationBoard,
-  formatClock,
   liveStopsAt,
 } from '../station-board';
+import { formatClock } from '../time';
 import { stationCodeFromHash } from '../hooks/useStationDeepLink';
 
 const HERE: StationRef = { id: 2, name: 'Here', name_th: null, code: 'HR' };
@@ -41,16 +40,6 @@ function schedule(
     train: { id: 100 + id, train_number: String(id), train_type: 'rapid' },
   } as unknown as Schedule;
 }
-
-describe('bangkokMinutes', () => {
-  it('is Bangkok wall-clock time whatever the browser zone', () => {
-    expect(bangkokMinutes(bkk(8, 30))).toBe(8 * 60 + 30);
-    expect(bangkokMinutes(Date.UTC(2026, 11, 14, 20, 0))).toBe(3 * 60);
-  });
-  it('formats clock times past midnight', () => {
-    expect(formatClock(25 * 60 + 5)).toBe('01:05');
-  });
-});
 
 describe('buildStationBoard', () => {
   it('lists the next services from now, not from midnight', () => {

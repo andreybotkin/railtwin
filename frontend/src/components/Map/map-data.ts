@@ -15,6 +15,7 @@ import type {
   Trajectory,
 } from '@/types';
 import { routeLineFor, windowDistanceAt, type LonLat } from '@/lib/route-line';
+import { formatClock } from '@/lib/time';
 import { getTrajectoryFrameAt } from '@/lib/trajectory-interpolation';
 import { getRouteColor, getTrainTypeColor } from '@/lib/utils';
 
@@ -119,12 +120,6 @@ export function selectedRouteFeatures(
   };
 }
 
-function formatMinutes(minutes: number): string {
-  const h = Math.floor((((minutes % 1440) + 1440) % 1440) / 60);
-  const m = Math.round(((minutes % 60) + 60) % 60) % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
-
 export type StopState = 'passed' | 'next' | 'pending';
 
 /**
@@ -188,7 +183,7 @@ export function stopFeatures(
           : line.pointAt(
               windowDistanceAt(line, trajectory.route_window, pos.geom_fraction)
             );
-      const scheduled = formatMinutes(time.scheduled_minutes);
+      const scheduled = formatClock(time.scheduled_minutes);
       const late = !passed && time.delay_minutes > 0;
       return {
         type: 'Feature',
@@ -197,7 +192,7 @@ export function stopFeatures(
           state,
           name: pos.station_name,
           label: late
-            ? `${formatMinutes(time.adjusted_minutes)} (${scheduled})`
+            ? `${formatClock(time.adjusted_minutes)} (${scheduled})`
             : scheduled,
           late,
         },

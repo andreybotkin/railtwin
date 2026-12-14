@@ -113,6 +113,9 @@
     --header-btn-hover-bg: #09090b;
     --header-btn-hover-text: #ffffff;
     --close-btn-hover-bg: #09090b;
+    /* Status text: at least 4.5:1 (WCAG AA) on the panel. */
+    --status-ok: #15803d;
+    --status-late: #b91c1c;
   }
 
   .dark {
@@ -154,6 +157,8 @@
     --header-btn-hover-bg: #f1f5f9;
     --header-btn-hover-text: #09090b;
     --close-btn-hover-bg: #f1f5f9;
+    --status-ok: #4ade80;
+    --status-late: #f87171;
   }
 
   /* Satellite / Green theme */
@@ -193,6 +198,8 @@
     --header-btn-hover-bg: #16a34a;
     --header-btn-hover-text: #ffffff;
     --close-btn-hover-bg: #16a34a;
+    --status-ok: #4ade80;
+    --status-late: #fca5a5;
   }
 
   * {
