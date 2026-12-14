@@ -26,9 +26,10 @@ app/
   it carries a 2-hour TTL, so stale delays expire on their own instead of
   living forever. Runs never overlap (`max_instances=1`, plus a lock for
   manual triggers).
-- **TLS.** The public TTS endpoint serves an incomplete certificate chain,
-  so verification is off by default (`TTS_VERIFY_TLS=false`). The service
-  only reads public data; turn verification on once upstream is fixed.
+- **TLS.** The TTS certificate is verified (`TTS_VERIFY_TLS=true`): the
+  delays it serves move trains on the map, so they must not be spoofable.
+  If the upstream chain breaks again, runs fail like an unreachable TTS
+  (delays expire after their TTL); `TTS_VERIFY_TLS=false` is a stopgap.
 
 The service runs as a single replica with the `Recreate` strategy: two
 collectors would only duplicate requests to SRT.
@@ -52,7 +53,7 @@ Alert on `time() - collector_last_success_timestamp_seconds > 3600`.
 | `REDIS_URL` | `redis://localhost:6379/0` | delay store |
 | `TTS_SERVER_URL` | `https://ttsview.railway.co.th:5000` | Socket.IO endpoint |
 | `TTS_ORIGIN` | `https://ttsview.railway.co.th` | `Origin` header expected by TTS |
-| `TTS_VERIFY_TLS` | `false` | see above |
+| `TTS_VERIFY_TLS` | `true` | see above |
 | `TTS_CONNECT_TIMEOUT_SECONDS`, `TTS_RESPONSE_TIMEOUT_SECONDS` | `15`, `40` | |
 | `DELAYS_UPDATE_INTERVAL_SECONDS` | `300` | at least 30 |
 | `LOG_LEVEL`, `LOG_FORMAT` | `INFO`, `json` | |

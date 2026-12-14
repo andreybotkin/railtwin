@@ -14,10 +14,10 @@ class Settings(ServiceSettings):
 
     tts_server_url: str = "https://ttsview.railway.co.th:5000"
     tts_origin: str = "https://ttsview.railway.co.th"
-    # The public TTS endpoint serves an incomplete certificate chain, so TLS
-    # verification is disabled by default. The service only *reads* public
-    # data from it; flip this on as soon as the upstream chain is fixed.
-    tts_verify_tls: bool = False
+    # The TTS endpoint now serves a complete GlobalSign chain (verified
+    # 2026-12-14). Turn this off only as a stopgap if the chain breaks again:
+    # unverified, a man in the middle could feed fake delays into the twin.
+    tts_verify_tls: bool = True
     tts_connect_timeout_seconds: float = Field(15.0, gt=0)
     tts_response_timeout_seconds: float = Field(40.0, gt=0)
 

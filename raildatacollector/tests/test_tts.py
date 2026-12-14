@@ -1,5 +1,6 @@
 import pytest
 
+from app.config import Settings
 from app.tts import parse_delays
 
 
@@ -28,3 +29,7 @@ def test_parse_accepts_wrapped_payload_and_skips_garbage() -> None:
 @pytest.mark.parametrize("payload", [None, 42, {"unexpected": []}])
 def test_parse_rejects_unknown_shapes(payload: object) -> None:
     assert parse_delays(payload) == {}
+
+
+def test_tls_is_verified_by_default() -> None:
+    assert Settings().tts_verify_tls is True
