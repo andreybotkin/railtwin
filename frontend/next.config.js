@@ -2,7 +2,7 @@ const path = require('path');
 const createNextIntlPlugin = require('next-intl/plugin');
 const withNextIntl = createNextIntlPlugin('./src/i18n.ts');
 
-// NEXT_PUBLIC_* variables (API_URL, WS_URL, CARTO_API_KEY) are inlined into
+// NEXT_PUBLIC_* variables (API_URL, WS_URL) are inlined into
 // the bundle at build time; their local-development defaults live next to
 // their use (src/lib/api/client.ts, src/lib/websocket.ts).
 

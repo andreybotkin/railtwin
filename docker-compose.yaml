@@ -149,7 +149,6 @@ services:
       args:
         NEXT_PUBLIC_API_URL: http://localhost:${GATEWAY_PORT:-8002}
         NEXT_PUBLIC_WS_URL: ws://localhost:${GATEWAY_PORT:-8002}
-        NEXT_PUBLIC_CARTO_API_KEY: ${NEXT_PUBLIC_CARTO_API_KEY:-}
     image: railtwin/frontend:local
     ports:
       - "${FRONTEND_PORT:-3000}:3000"

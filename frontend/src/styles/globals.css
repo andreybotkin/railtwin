@@ -219,212 +219,132 @@
   }
 }
 
-/* Leaflet fixes for Next.js */
-.leaflet-container {
-  width: 100%;
-  height: 100%;
-  z-index: 1;
+/* ── MapLibre map ─────────────────────────────────────────────────── */
+.maplibregl-map {
+  font: inherit;
 }
 
-/* Leaflet popups: always use light-mode colours regardless of dark theme.
-   Override CSS custom properties locally so Tailwind utilities inside the
-   popup (text-foreground, text-muted-foreground, etc.) resolve to light values. */
-.leaflet-popup-content-wrapper {
-  background-color: #ffffff !important;
-  --foreground: 222.2 84% 4.9%;
-  --muted-foreground: 215.4 16.3% 46.9%;
-  --card-foreground: 222.2 84% 4.9%;
-  --popover-foreground: 222.2 84% 4.9%;
-  --border: 214.3 31.8% 91.4%;
-  --secondary: 210 40% 96.1%;
-  --secondary-foreground: 222.2 47.4% 11.2%;
-}
-.leaflet-popup-tip {
-  background-color: #ffffff !important;
-}
-
-.leaflet-control-container .leaflet-top,
-.leaflet-control-container .leaflet-bottom {
-  z-index: 999;
-}
-
-.leaflet-control-attribution {
-  background: var(--panel-bg-strong) !important;
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background: var(--panel-bg-strong);
   border: 1px solid var(--panel-inner-ring);
-  border-radius: 0.85rem !important;
   box-shadow: var(--panel-shadow);
-  color: var(--panel-subtext) !important;
-  font-size: 11px;
-  line-height: 1.4;
-  margin: 0 0 0.75rem 0.75rem !important;
-  max-width: min(84vw, 34rem);
-  padding: 0.3rem 0.55rem !important;
+  color: var(--panel-subtext);
   backdrop-filter: blur(14px);
-  white-space: normal;
 }
 
-.leaflet-control-attribution a {
-  color: var(--panel-text) !important;
+.maplibregl-ctrl-attrib a {
+  color: var(--panel-text);
 }
 
-.selected-route-wave {
-  stroke-dasharray: 18 14;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  animation: selected-route-wave 1.4s linear infinite;
+.maplibregl-ctrl-scale {
+  background: var(--panel-bg-strong);
+  border-color: var(--panel-subtext);
+  color: var(--panel-text);
 }
 
-.selected-route-wave--reverse {
-  animation-direction: reverse;
+/* Keep MapLibre's scale and attribution clear of the page footer. */
+.maplibregl-map .maplibregl-ctrl-bottom-right {
+  bottom: 1.75rem;
 }
 
-@keyframes selected-route-wave {
-  from {
-    stroke-dashoffset: 0;
-  }
-  to {
-    stroke-dashoffset: -32;
-  }
-}
-
-/* Custom marker styles */
-.train-marker {
-  background: none;
-  border: none;
-}
-
-.train-icon {
+/* 3D / 2D switch and 3D buildings toggle (right edge, below the header). */
+.rt-map-controls {
+  position: absolute;
+  top: 5.25rem;
+  right: 0.75rem;
+  z-index: 5;
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 2px solid white;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  font-size: 12px;
-  font-weight: bold;
-  color: white;
-  transition: transform 0.3s ease;
+  gap: 0.5rem;
 }
 
-.train-icon:hover {
-  transform: scale(1.2);
+.rt-segmented,
+.rt-round {
+  background: var(--panel-bg-strong);
+  border: 1px solid var(--panel-inner-ring);
+  box-shadow: var(--panel-shadow);
+  backdrop-filter: blur(14px);
 }
 
-.train-icon.moving {
-  animation: pulse-train 2s ease-in-out infinite;
-}
-
-@keyframes pulse-train {
-  0%,
-  100% {
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  }
-  50% {
-    box-shadow: 0 2px 16px rgba(0, 0, 0, 0.5);
-  }
-}
-
-.station-marker {
-  background: white;
-  border-radius: 50%;
-  width: 10px;
-  height: 10px;
-  border: 2px solid #333;
-}
-
-.station-marker.major {
-  width: 14px;
-  height: 14px;
-  border-width: 3px;
-}
-
-/* Station name badge — white oval shown when station is selected */
-.station-name-badge.leaflet-tooltip {
-  background: #ffffff;
-  color: #1a1a1a;
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 7px;
+.rt-segmented {
+  display: flex;
+  padding: 3px;
   border-radius: 999px;
-  border: 1px solid rgba(0, 0, 0, 0.12);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
-  white-space: nowrap;
-  pointer-events: none;
 }
 
-.station-name-badge.leaflet-tooltip::before {
-  display: none;
+.rt-segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--panel-subtext);
+  transition:
+    background-color 150ms,
+    color 150ms;
 }
 
-/* ── Route stop bubble tooltips ─────────────────────────────────────── */
-/* Shared base */
-.leaflet-tooltip.stop-tip-ontime,
-.leaflet-tooltip.stop-tip-warn,
-.leaflet-tooltip.stop-tip-late,
-.leaflet-tooltip.stop-tip-passed {
-  padding: 3px 8px;
-  border-radius: 6px;
-  font-size: 11px;
+.rt-segmented button[aria-pressed='true'] {
+  background: var(--panel-text);
+  color: var(--panel-bg-strong);
+}
+
+.rt-round {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+  color: var(--panel-subtext);
+}
+
+.rt-round[aria-pressed='true'] {
+  color: #2563eb;
+}
+
+/* Label above the selected train: number, delay, "N min → next station". */
+.rt-train-label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.55rem 0.25rem 0.25rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.86);
+  color: #fff;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+  box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.55);
   pointer-events: none;
-  font-family: ui-monospace, SFMono-Regular, monospace;
 }
 
-/* On time — green */
-.leaflet-tooltip.stop-tip-ontime {
-  background: #16a34a;
-  border: 1px solid #15803d;
-  color: #fff;
-  box-shadow: 0 2px 8px rgba(22, 163, 74, 0.35);
-}
-.leaflet-tooltip-top.stop-tip-ontime::before {
-  border-top-color: #16a34a;
+.rt-label-number,
+.rt-label-delay {
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-weight: 800;
 }
 
-/* Small delay (1–14 m) — amber */
-.leaflet-tooltip.stop-tip-warn {
-  background: #d97706;
-  border: 1px solid #b45309;
-  color: #fff;
-  box-shadow: 0 2px 8px rgba(217, 119, 6, 0.35);
-}
-.leaflet-tooltip-top.stop-tip-warn::before {
-  border-top-color: #d97706;
+.rt-label-delay {
+  color: #111827;
 }
 
-/* Large delay (15 m+) — red */
-.leaflet-tooltip.stop-tip-late {
-  background: #dc2626;
-  border: 1px solid #b91c1c;
-  color: #fff;
-  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.35);
-}
-.leaflet-tooltip-top.stop-tip-late::before {
-  border-top-color: #dc2626;
-}
-
-/* Passed stop — gray, hover only */
-.leaflet-tooltip.stop-tip-passed {
-  background: rgba(243, 244, 246, 0.95);
-  border: 1px solid #d1d5db;
-  color: #6b7280;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-  font-weight: 400;
-}
-.leaflet-tooltip-top.stop-tip-passed::before {
-  border-top-color: rgba(243, 244, 246, 0.95);
-}
-
-/* Popup styles */
-.leaflet-popup-content-wrapper {
-  @apply rounded-lg shadow-lg;
-}
-
-.leaflet-popup-content {
-  margin: 12px;
+.rt-zoom-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 5.5rem;
+  z-index: 5;
+  transform: translateX(-50%);
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  background: var(--panel-bg-strong);
+  border: 1px solid var(--panel-inner-ring);
+  box-shadow: var(--panel-shadow);
+  color: var(--panel-text);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 /* Scrollbar styles */
@@ -454,7 +374,7 @@
     width: 3px;
   }
 
-  .leaflet-control-scale {
+  .maplibregl-ctrl-scale {
     margin-bottom: max(0.75rem, env(safe-area-inset-bottom)) !important;
     margin-right: 0.5rem !important;
     transform: scale(0.86);

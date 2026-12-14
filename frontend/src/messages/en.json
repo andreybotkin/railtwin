@@ -84,7 +84,14 @@
     "northeastern": "Northeastern",
     "southern": "Southern",
     "eastern": "Eastern",
-    "locateMe": "Show my location"
+    "locateMe": "Show my location",
+    "view3d": "3D",
+    "view2d": "2D",
+    "viewModeLabel": "Map view",
+    "buildings3d": "3D buildings",
+    "minutesShort": "min",
+    "arriving": "arriving",
+    "zoomInForTrains": "Zoom in to see trains at real scale"
   },
   "trains": {
     "title": "Trains",
@@ -187,14 +194,14 @@
     "dataSource": "Data source: State Railway of Thailand (SRT)",
     "mapSummaryLabel": "Map",
     "mapSources": {
-      "light": "OpenStreetMap + CARTO Voyager",
-      "dark": "OpenStreetMap + CARTO Dark Matter",
+      "light": "OpenStreetMap + OpenFreeMap Positron",
+      "dark": "OpenStreetMap + OpenFreeMap Dark",
       "satellite": "Esri World Imagery"
     },
-    "leafletSummary": "Rendered with Leaflet",
     "about": "About the map",
     "privacyPolicy": "Privacy Policy",
-    "termsOfService": "Terms of Service"
+    "termsOfService": "Terms of Service",
+    "rendererSummary": "Rendered with MapLibre GL and three.js"
   },
   "cookiesBanner": {
     "label": "Cookies",

@@ -1,8 +1,10 @@
 # frontend
 
 Next.js 16 (App Router) and React 19 application. It renders the railway
-network with Leaflet and animates every active train in the browser from the
-trajectories streamed by the gateway.
+network with MapLibre GL and animates every active train in the browser from
+the trajectories streamed by the gateway: as points at country zoom, and from
+street zoom as a three.js model of every locomotive and carriage at real size
+([ADR 0008](../docs/adr/0008-maplibre-3d-real-scale-trains.md)).
 
 ## How live trains work
 
@@ -12,7 +14,7 @@ flowchart LR
     proto --> store["Map&lt;train_id, Trajectory&gt;"]
     store -- "≤ 1 notify per frame" --> map["RailMap<br/>components/Map"]
     raf["requestAnimationFrame"] --> interp["getTrajectoryFrameAt(now)<br/>lib/trajectory-interpolation.ts"]
-    map --> interp --> markers["LeafletTrainMarker"]
+    map --> interp --> layout["layoutConsist<br/>lib/consist-layout.ts"] --> trains["TrainsLayer3D<br/>three.js custom layer"]
 ```
 
 1. On connect the client sends the map's bounding box; the gateway answers
@@ -23,6 +25,9 @@ flowchart LR
    frame the map finds the two frames around "now" and interpolates
    position, bearing and speed, so trains move smoothly between updates and
    keep moving through a short disconnect.
+   From zoom 12.5 each vehicle is placed in metres along the route
+   (`lib/route-line.ts` measures a polyline once, then bisects) and drawn
+   in 3D; below that, trains are points.
 3. The socket reconnects forever with capped, jittered exponential backoff
    and pauses its heartbeat while the tab is hidden.
 
@@ -51,7 +56,8 @@ src/
 ├── app/                     routes: map (/), about, open-data, legal pages,
 │                            sitemap, robots, manifest, Open Graph image
 ├── components/
-│   ├── Map/                 RailMap, station and train markers (Leaflet)
+│   ├── Map/                 RailMap (MapLibre), map styles and data,
+│   │                        TrainsLayer3D (three.js)
 │   ├── Search/              station and train search
 │   ├── TrainInfo/           train and station bottom sheets
 │   └── ui/                  shadcn-style primitives
@@ -62,7 +68,8 @@ src/
 │   ├── websocket.ts         stream client
 │   ├── trajectory-protocol.ts
 │   ├── trajectory-interpolation.ts
-│   └── carto.ts             basemap tile URLs
+│   ├── route-line.ts        polyline measured once, queried in metres
+│   └── consist-layout.ts    real-scale vehicle placement along the rail
 ├── messages/{en,th}.json    translations (next-intl, cookie-based locale)
 └── types/                   generated API types and domain aliases
 ```
@@ -77,11 +84,13 @@ hydration.
 
 Build-time variables (inlined into the bundle; see `.env.example`):
 
-| Variable                    | Default                 | Meaning                                                                        |
-| --------------------------- | ----------------------- | ------------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_API_URL`       | `http://localhost:8002` | gateway REST base URL                                                          |
-| `NEXT_PUBLIC_WS_URL`        | `ws://localhost:8002`   | gateway WebSocket base URL                                                     |
-| `NEXT_PUBLIC_CARTO_API_KEY` | empty                   | CARTO basemap key (domain-restricted). Without it the tiles show a placeholder |
+| Variable              | Default                 | Meaning                    |
+| --------------------- | ----------------------- | -------------------------- |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8002` | gateway REST base URL      |
+| `NEXT_PUBLIC_WS_URL`  | `ws://localhost:8002`   | gateway WebSocket base URL |
+
+The basemap needs no key. `npm run dev` and `npm run build` first copy
+MapLibre's tile worker to `public/vendor/` (git-ignored).
 
 The production image receives them as Docker build arguments.
 

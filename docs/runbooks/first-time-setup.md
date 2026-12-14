@@ -55,7 +55,6 @@ In the GitHub repository:
 |---|---|
 | Environment `production` | add required reviewers if releases should be approved |
 | Secret `KUBECONFIG` | base64-encoded kubeconfig of a user allowed to manage the `railway` namespace |
-| Secret `CARTO_API` | CARTO basemap key, baked into the frontend image |
 | Secrets `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | release notifications (optional) |
 
 From then on every push to `main` runs CI, builds and scans the images, and

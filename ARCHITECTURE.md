@@ -24,11 +24,11 @@ larger decisions is recorded in [Architecture Decision Records](docs/adr/).
 flowchart LR
     user([Passenger / visitor<br/>web or mobile browser])
     srt[(SRT train tracking<br/>ttsview.railway.co.th)]
-    carto[(CARTO basemap tiles)]
+    tiles[(OpenFreeMap vector tiles,<br/>Esri imagery)]
     railtwin[[RailTwin]]
 
     user -- "HTTPS, WSS" --> railtwin
-    user -- "map tiles" --> carto
+    user -- "map tiles" --> tiles
     railtwin -- "polls live delays" --> srt
 ```
 
@@ -43,7 +43,7 @@ flowchart TB
     browser([Browser])
 
     subgraph public["Public edge (Traefik ingress)"]
-        frontend["frontend<br/><small>Next.js 16, React 19, Leaflet</small>"]
+        frontend["frontend<br/><small>Next.js 16, React 19,<br/>MapLibre GL, three.js</small>"]
         gateway["gateway<br/><small>FastAPI: REST + /ws/trajectory</small>"]
     end
 
@@ -310,5 +310,6 @@ and the workflows.
   `MOVEMENT_PLAN_RUNTIME_ENABLED=true`.
 - **Single-node data stores.** PostgreSQL and Redis are single replicas; the
   nightly dump is the recovery story for PostgreSQL, Redis is rebuildable.
-- **No Content-Security-Policy yet.** Leaflet's default marker images are
-  loaded from cdnjs and tiles from CARTO; a CSP needs those origins listed.
+- **No Content-Security-Policy yet.** Tiles, glyphs and sprites come from
+  OpenFreeMap and imagery from Esri; a CSP needs those origins listed, plus
+  `worker-src 'self'` for the MapLibre worker in `/vendor/`.

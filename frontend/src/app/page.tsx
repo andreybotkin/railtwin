@@ -320,7 +320,7 @@ export default function HomePage() {
             <p
               className="min-w-0 flex-1 truncate"
               style={{ color: footerMutedColor, textShadow: footerTextShadow }}
-              title={`${t('footer.copyright')} · ${t('footer.dataSource')} · ${t('footer.mapSummaryLabel')}: ${mapSourceSummary} · ${t('footer.leafletSummary')}`}
+              title={`${t('footer.copyright')} · ${t('footer.dataSource')} · ${t('footer.mapSummaryLabel')}: ${mapSourceSummary} · ${t('footer.rendererSummary')}`}
             >
               <span
                 className="font-medium"
@@ -329,7 +329,7 @@ export default function HomePage() {
                 {t('footer.copyright')}
               </span>{' '}
               · {t('footer.dataSource')} · {t('footer.mapSummaryLabel')}:{' '}
-              {mapSourceSummary} · {t('footer.leafletSummary')}
+              {mapSourceSummary} · {t('footer.rendererSummary')}
             </p>
             <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
               <button

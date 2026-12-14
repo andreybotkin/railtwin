@@ -10,8 +10,9 @@ trimmed. A superseded record stays in place with its status updated.
 | [0002](0002-shared-kernel.md) | Share contracts through a `railtwin-core` shared kernel | Accepted |
 | [0003](0003-simulation-api-worker-split.md) | Split the simulation into an API and a leader-elected worker | Accepted |
 | [0004](0004-reference-data-generation.md) | Propagate reference-data reloads with a generation marker | Accepted |
-| [0005](0005-leaflet-map-renderer.md) | Render the map with Leaflet instead of MapLibre GL | Accepted |
+| [0005](0005-leaflet-map-renderer.md) | Render the map with Leaflet instead of MapLibre GL | Superseded by 0008 |
 | [0006](0006-postgres-deployment.md) | Run PostgreSQL as a single-replica Deployment | Accepted |
 | [0007](0007-immutable-image-deploys.md) | Deploy immutable SHA-tagged images; setup runs as a Job | Accepted |
+| [0008](0008-maplibre-3d-real-scale-trains.md) | Render the map with MapLibre GL and real-scale 3D trains | Accepted |
 
 New record: copy the most similar one, take the next number, add it here.

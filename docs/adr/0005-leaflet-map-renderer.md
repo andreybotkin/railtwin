@@ -1,6 +1,6 @@
 # 0005. Render the map with Leaflet instead of MapLibre GL
 
-- Status: Accepted
+- Status: Superseded by [0008](0008-maplibre-3d-real-scale-trains.md)
 - Date: 2026-11
 
 ## Context

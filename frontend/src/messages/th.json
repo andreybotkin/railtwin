@@ -84,7 +84,14 @@
     "northeastern": "สายตะวันออกเฉียงเหนือ",
     "southern": "สายใต้",
     "eastern": "สายตะวันออก",
-    "locateMe": "แสดงตำแหน่งของฉัน"
+    "locateMe": "แสดงตำแหน่งของฉัน",
+    "view3d": "3D",
+    "view2d": "2D",
+    "viewModeLabel": "มุมมองแผนที่",
+    "buildings3d": "อาคาร 3 มิติ",
+    "minutesShort": "นาที",
+    "arriving": "กำลังเข้าสถานี",
+    "zoomInForTrains": "ซูมเข้าเพื่อดูขบวนรถไฟตามขนาดจริง"
   },
   "trains": {
     "title": "รถไฟ",
@@ -187,14 +194,14 @@
     "dataSource": "แหล่งข้อมูล: การรถไฟแห่งประเทศไทย (ร.ฟ.ท.)",
     "mapSummaryLabel": "แผนที่",
     "mapSources": {
-      "light": "OpenStreetMap + CARTO Voyager",
-      "dark": "OpenStreetMap + CARTO Dark Matter",
+      "light": "OpenStreetMap + OpenFreeMap Positron",
+      "dark": "OpenStreetMap + OpenFreeMap Dark",
       "satellite": "Esri World Imagery"
     },
-    "leafletSummary": "แสดงผลด้วย Leaflet",
     "about": "เกี่ยวกับแผนที่",
     "privacyPolicy": "นโยบายความเป็นส่วนตัว",
-    "termsOfService": "ข้อกำหนดการใช้บริการ"
+    "termsOfService": "ข้อกำหนดการใช้บริการ",
+    "rendererSummary": "แสดงผลด้วย MapLibre GL และ three.js"
   },
   "cookiesBanner": {
     "label": "คุกกี้",

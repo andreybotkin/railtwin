@@ -12,7 +12,7 @@ flowchart LR
     worker -- "trajectories, every 20 s" --> redis
     redis --> gateway
     gateway -- "WS snapshot / delta" --> browser[Browser]
-    browser -- "60 fps interpolation" --> map[Leaflet map]
+    browser -- "60 fps interpolation" --> map[MapLibre map]
 ```
 
 ## 1. Source: the SRT Train Tracking System

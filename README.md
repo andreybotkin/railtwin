@@ -51,7 +51,7 @@ Details: [ARCHITECTURE.md](ARCHITECTURE.md) and the
 
 | Component | Stack | Docs |
 |---|---|---|
-| [`frontend/`](frontend/) | Next.js 16, React 19, TypeScript, Leaflet, TanStack Query, Tailwind | [README](frontend/README.md) |
+| [`frontend/`](frontend/) | Next.js 16, React 19, TypeScript, MapLibre GL, three.js, TanStack Query, Tailwind | [README](frontend/README.md) |
 | [`gateway/`](gateway/) | FastAPI, Redis pub/sub, WebSocket | [README](gateway/README.md) |
 | [`simulation/`](simulation/) | FastAPI, SQLAlchemy 2 (async), PostGIS, physics model | [README](simulation/README.md) |
 | [`raildbsetup/`](raildbsetup/) | Alembic, GeoAlchemy2, KML and timetable importers | [README](raildbsetup/README.md) |
@@ -77,8 +77,7 @@ has finished.
 | http://localhost:8002/docs | Public API (Swagger UI) |
 | ws://localhost:8002/ws/trajectory | Live trajectory stream |
 
-The basemap needs a CARTO key in `NEXT_PUBLIC_CARTO_API_KEY`; without one the
-tiles show a placeholder, but stations, tracks and trains still render.
+The basemap (OpenFreeMap vector tiles, Esri imagery) needs no API key.
 
 ## Development
 
@@ -158,7 +157,7 @@ covered in the [runbooks](docs/runbooks/).
   public data, curated into the KML extracts in `raildbsetup/railroad/`.
 - Timetables: published SRT timetables (`raildbsetup/schedule/raw/`).
 - Live delays: SRT train tracking system (`ttsview.railway.co.th`).
-- Basemap: © OpenStreetMap contributors, © CARTO.
+- Basemap: © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap; imagery © Esri.
 
 ## License
 

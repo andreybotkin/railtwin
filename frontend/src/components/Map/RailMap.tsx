@@ -1,716 +1,965 @@
 /**
- * Root Leaflet map for the RailTwin UI.
+ * Root map of the RailTwin UI: MapLibre GL with real-scale 3D trains.
  *
- *  - Loads topology once from /api/v1/map/topology (stations + network edges).
- *  - Subscribes to the trajectory WebSocket via useTrajectoryStream.
- *  - Renders thick route polylines coloured by route type.
- *  - Renders stations as white circles with black borders.
- *  - Renders trains as rounded-rectangle (pill) markers with a headlight dot
- *    on the locomotive side; wagons are the same shape without the dot.
- *  - Shows delay/advance label at zoom >= 10.
- *  - Reports viewport bbox to the store for server-side trajectory filtering.
+ *  - Vector base map (OpenFreeMap) or satellite imagery, by theme; optional
+ *    3D buildings; 3D (pitched, rotatable) or flat 2D view.
+ *  - Network, stations (clustered at country zoom), the selected train's
+ *    route with its stops.
+ *  - Trains: points at country zoom; from street zoom every locomotive and
+ *    carriage at its real size, bending along the rail (three.js layer).
+ *  - Reports the viewport bbox to the store for server-side trajectory
+ *    filtering and remembers the camera between visits.
  */
 
 'use client';
 
-import 'leaflet/dist/leaflet.css';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import './maplibre-worker';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  MapContainer,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import {
+  Map as MapLibreMap,
+  Marker,
   ScaleControl,
-  TileLayer,
-  useMap,
-  useMapEvents,
-} from 'react-leaflet';
-import MarkerClusterGroup from 'react-leaflet-cluster';
-import L from 'leaflet';
+  type GeoJSONSource,
+  type MapGeoJSONFeature,
+  type MapMouseEvent,
+} from 'maplibre-gl';
+import { Box, Building2, Square } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
 
-import type { NetworkEdgeCollection, Trajectory } from '@/types';
-import { getTrajectoryFrameAt } from '@/lib/trajectory-interpolation';
+import type { Trajectory } from '@/types';
 import { useMapTopology, useTheme, useTrajectoryStream } from '@/lib/hooks';
-import { useRailwayStore } from '@/lib/stores/railway-store';
-import { nearestTrainId } from '@/lib/train-selection';
-import { getRouteColor, getTrainTypeColor } from '@/lib/utils';
-import { cartoTileUrl } from '@/lib/carto';
+import {
+  useRailwayStore,
+  type MapViewSettings,
+} from '@/lib/stores/railway-store';
+import { getTrajectoryFrameAt } from '@/lib/trajectory-interpolation';
+import { getTrainTypeColor } from '@/lib/utils';
 
-import LeafletStationMarker from './LeafletStationMarker';
-import LeafletTrainMarker from './LeafletTrainMarker';
+import {
+  baseStyle,
+  BUILDINGS_LAYER_ID,
+  buildingsLayer,
+  LABEL_FONT,
+  LABEL_FONT_BOLD,
+  type MapTheme,
+} from './map-style';
+import {
+  delayColor,
+  emptyCollection,
+  networkFeatures,
+  selectedRouteFeatures,
+  stationFeatures,
+  stopFeatures,
+  trainPointFeatures,
+} from './map-data';
+import { TrainsLayer3D, TRAINS_3D_MIN_ZOOM } from './trains-layer-3d';
 
-// Fix Leaflet's default icon broken in Next.js / webpack
-delete (L.Icon.Default.prototype as unknown as Record<string, unknown>)
-  ._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl:
-    'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png',
-  iconUrl:
-    'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png',
-  shadowUrl:
-    'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
-});
-
-// Thailand geographic centre
-const THAILAND_CENTER: [number, number] = [15.87, 100.9925];
-const INITIAL_ZOOM = 6;
+const THAILAND_CENTER: [number, number] = [100.9925, 15.87];
+const INITIAL_ZOOM = 5.5;
+const PITCH_3D = 55;
+/** Close enough to tell carriages apart. */
+const TRAIN_FOCUS_ZOOM = 17.5;
 
 interface RailMapProps {
   onLocateReady?: (locateFn: (() => void) | null) => void;
 }
 
-// ─── Viewport persistence ─────────────────────────────────────────────────────
+// ─── Camera persistence ──────────────────────────────────────────────────────
 
 const VIEW_STORAGE_KEY = 'rt-map-view';
 
-interface SavedView {
-  lat: number;
-  lng: number;
+interface SavedCamera {
+  center: [number, number];
   zoom: number;
+  pitch: number;
+  bearing: number;
 }
 
-function loadSavedView(): { center: [number, number]; zoom: number } {
+function loadCamera(mode: MapViewSettings['mode']): SavedCamera {
+  const fallback: SavedCamera = {
+    center: THAILAND_CENTER,
+    zoom: INITIAL_ZOOM,
+    pitch: 0,
+    bearing: 0,
+  };
   try {
-    const raw = localStorage.getItem(VIEW_STORAGE_KEY);
-    if (raw) {
-      const v = JSON.parse(raw) as SavedView;
-      if (
-        typeof v.lat === 'number' &&
-        isFinite(v.lat) &&
-        typeof v.lng === 'number' &&
-        isFinite(v.lng) &&
-        typeof v.zoom === 'number' &&
-        v.zoom >= 1 &&
-        v.zoom <= 20
-      ) {
-        return { center: [v.lat, v.lng], zoom: v.zoom };
-      }
+    const v = JSON.parse(localStorage.getItem(VIEW_STORAGE_KEY) ?? 'null');
+    if (
+      !v ||
+      !isFinite(v.lat) ||
+      !isFinite(v.lng) ||
+      !(v.zoom >= 1 && v.zoom <= 20)
+    ) {
+      return fallback;
     }
-  } catch {
-    /* ignore */
-  }
-  return { center: THAILAND_CENTER, zoom: INITIAL_ZOOM };
-}
-
-function saveView(lat: number, lng: number, zoom: number): void {
-  try {
-    localStorage.setItem(VIEW_STORAGE_KEY, JSON.stringify({ lat, lng, zoom }));
-  } catch {
-    /* ignore */
-  }
-}
-
-// ─── Tile URL helpers ─────────────────────────────────────────────────────────
-
-type AppTheme = 'light' | 'dark' | 'satellite';
-
-function getTileUrl(theme: AppTheme): string {
-  if (theme === 'dark') return cartoTileUrl('dark_all/{z}/{x}/{y}{r}.png');
-  if (theme === 'satellite')
-    return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-  return cartoTileUrl('rastertiles/voyager/{z}/{x}/{y}{r}.png');
-}
-
-function getTileAttribution(theme: AppTheme): string {
-  if (theme === 'satellite')
-    return 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community';
-  return '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
-}
-
-// ─── Selected route highlight with RAF-animated wave ─────────────────────────
-
-interface SelectedRouteHighlightProps {
-  /** [lon, lat] pairs from trajectory.route_coords */
-  routeCoords: [number, number][];
-  color: string;
-  travelForward: boolean;
-}
-
-/**
- * Renders three imperatively-created Leaflet polylines for the selected train
- * route and drives the wave animation via requestAnimationFrame so that it
- * reliably works on SVG <path> elements regardless of CSS scoping.
- */
-function SelectedRouteHighlight({
-  routeCoords,
-  color,
-  travelForward,
-}: SelectedRouteHighlightProps) {
-  const map = useMap();
-  // Keep a stable ref to travelForward so the RAF closure always sees the
-  // current direction without restarting the loop.
-  const travelForwardRef = useRef(travelForward);
-  useEffect(() => {
-    travelForwardRef.current = travelForward;
-  }, [travelForward]);
-
-  useEffect(() => {
-    const latLngs = routeCoords.map(([lon, lat]) => L.latLng(lat, lon));
-
-    const casingLine = L.polyline(latLngs, {
-      pane: 'selected-route-pane',
-      color: '#FFFFFF',
-      weight: 12,
-      opacity: 0.9,
-      interactive: false,
-    }).addTo(map);
-
-    const fillLine = L.polyline(latLngs, {
-      pane: 'selected-route-pane',
-      color,
-      weight: 8,
-      opacity: 0.95,
-      interactive: false,
-    }).addTo(map);
-
-    const waveLine = L.polyline(latLngs, {
-      pane: 'selected-route-pane',
-      color: 'rgba(255,255,255,0.85)',
-      weight: 5,
-      opacity: 1,
-      dashArray: '18 14',
-      lineCap: 'round',
-      lineJoin: 'round',
-      interactive: false,
-    }).addTo(map);
-
-    // Drive stroke-dashoffset directly so the animation is frame-accurate and
-    // never fights with CSS resets from react-leaflet re-renders.
-    const PERIOD = 32; // dashArray sum: 18+14
-    const SPEED = 30; // px/s
-    let offset = 0;
-    let last: number | null = null;
-    let rafId: number;
-
-    const step = (t: number) => {
-      if (last !== null) {
-        const dt = (t - last) / 1000;
-        offset += (travelForwardRef.current ? SPEED : -SPEED) * dt;
-        // keep offset in [0, PERIOD) to avoid float growth
-        offset = ((offset % PERIOD) + PERIOD) % PERIOD;
-      }
-      last = t;
-      const path = (waveLine as unknown as { _path: SVGElement | null })._path;
-      if (path) {
-        (
-          path as SVGElement & { style: CSSStyleDeclaration }
-        ).style.strokeDashoffset = String(-offset);
-      }
-      rafId = requestAnimationFrame(step);
-    };
-    rafId = requestAnimationFrame(step);
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      map.removeLayer(casingLine);
-      map.removeLayer(fillLine);
-      map.removeLayer(waveLine);
-    };
-    // Re-create layers only when the route itself or base color changes.
-    // travelForward changes are handled via ref.
-  }, [map, routeCoords, color]);
-
-  return null;
-}
-
-// ─── Route stop markers ──────────────────────────────────────────────────────
-
-/**
- * Interpolate a point along a [lon, lat][] polyline at the given fraction [0, 1].
- * Returns a Leaflet-order [lat, lon] pair.
- */
-function interpolateRoutePoint(
-  routeCoords: [number, number][],
-  fraction: number
-): [number, number] | null {
-  const n = routeCoords.length;
-  if (n === 0) return null;
-  if (n === 1) return [routeCoords[0][1], routeCoords[0][0]];
-  const f = Math.max(0, Math.min(1, fraction));
-  if (f <= 0) return [routeCoords[0][1], routeCoords[0][0]];
-  if (f >= 1) return [routeCoords[n - 1][1], routeCoords[n - 1][0]];
-
-  // Cumulative distances in degree-space (sufficient for visual placement)
-  const cumDist: number[] = [0];
-  for (let i = 1; i < n; i++) {
-    const dx = routeCoords[i][0] - routeCoords[i - 1][0];
-    const dy = routeCoords[i][1] - routeCoords[i - 1][1];
-    cumDist.push(cumDist[i - 1] + Math.sqrt(dx * dx + dy * dy));
-  }
-  const total = cumDist[n - 1];
-  const target = f * total;
-  for (let i = 1; i < n; i++) {
-    if (cumDist[i] >= target) {
-      const t = (target - cumDist[i - 1]) / (cumDist[i] - cumDist[i - 1]);
-      const lon =
-        routeCoords[i - 1][0] + (routeCoords[i][0] - routeCoords[i - 1][0]) * t;
-      const lat =
-        routeCoords[i - 1][1] + (routeCoords[i][1] - routeCoords[i - 1][1]) * t;
-      return [lat, lon];
-    }
-  }
-  return [routeCoords[n - 1][1], routeCoords[n - 1][0]];
-}
-
-/** Format minutes-since-midnight → "HH:MM". */
-function formatMins(minutes: number): string {
-  const h = Math.floor((minutes % 1440) / 60);
-  const m = Math.round(minutes % 60);
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
-
-/**
- * Renders halo markers at every scheduled stop along the selected train's route.
- *
- *  - Passed stops  → gray halo
- *  - Next stop     → bright green halo (larger)
- *  - Pending stops → pale green halo
- *
- * Tooltips show scheduled and adjusted (delay-aware) arrival times.
- *
- * Uses two concentric `L.circleMarker` instances per stop (outer halo ring +
- * inner fill dot) created imperatively to avoid React reconciliation overhead.
- */
-function RouteStopMarkers({ trajectory }: { trajectory: Trajectory }) {
-  const map = useMap();
-
-  useEffect(() => {
-    const { anchors, route_coords } = trajectory;
-    if (!anchors.length || route_coords.length < 2) return;
-
-    // Deduplicate: one entry per station.
-    // Track both arrival anchor (for time display) and departure anchor (for
-    // geom_fraction placement — train is at the station on departure).
-    const stationMap = new Map<
-      string,
-      { pos: (typeof anchors)[number]; time: (typeof anchors)[number] }
-    >();
-    for (const anchor of anchors) {
-      const key =
-        anchor.station_id !== null
-          ? String(anchor.station_id)
-          : anchor.station_name;
-      const entry = stationMap.get(key);
-      if (!entry) {
-        stationMap.set(key, { pos: anchor, time: anchor });
-      } else {
-        // Use departure for geom_fraction (train is at station then)
-        if (anchor.event === 'departure') entry.pos = anchor;
-        // Use arrival for displaying arrival time
-        if (anchor.event === 'arrival') entry.time = anchor;
-      }
-    }
-
-    const stops = Array.from(stationMap.values());
-
-    // Current position fraction
-    const frame = getTrajectoryFrameAt(Date.now(), trajectory);
-    const currentFraction =
-      frame?.geomFraction ?? trajectory.meta.route_progress_pct / 100;
-    const travelForward = frame?.travelForward ?? true;
-
-    // Sort stops in travel direction
-    stops.sort((a, b) =>
-      travelForward
-        ? a.pos.geom_fraction - b.pos.geom_fraction
-        : b.pos.geom_fraction - a.pos.geom_fraction
-    );
-
-    const layers: L.CircleMarker[] = [];
-    let nextFound = false;
-
-    for (const { pos: stop, time: timeAnchor } of stops) {
-      const isPassed = travelForward
-        ? stop.geom_fraction < currentFraction
-        : stop.geom_fraction > currentFraction;
-
-      let isNext = false;
-      if (!isPassed && !nextFound) {
-        isNext = true;
-        nextFound = true;
-      }
-
-      const pos = interpolateRoutePoint(route_coords, stop.geom_fraction);
-      if (!pos) continue;
-
-      // Style by state
-      const fillColor = isPassed ? '#9CA3AF' : isNext ? '#22C55E' : '#86EFAC';
-      const haloRadius = isNext ? 10 : 7;
-      const dotRadius = isNext ? 5 : 3.5;
-      const haloOpacity = isPassed ? 0.3 : isNext ? 0.35 : 0.3;
-      const dotOpacity = isPassed ? 0.55 : isNext ? 1 : 0.8;
-      const strokeColor = isPassed ? '#6B7280' : isNext ? '#16A34A' : '#4ADE80';
-
-      // Outer halo ring
-      const halo = L.circleMarker(pos, {
-        radius: haloRadius,
-        color: strokeColor,
-        weight: isNext ? 2 : 1.5,
-        fill: true,
-        fillColor,
-        fillOpacity: haloOpacity,
-        opacity: isPassed ? 0.45 : 0.7,
-        // interactive:true lets hover work for passed/pending; next uses permanent tooltip
-        interactive: !isNext,
-      }).addTo(map);
-
-      // Inner dot (decorative, no interaction)
-      const dot = L.circleMarker(pos, {
-        radius: dotRadius,
-        color: strokeColor,
-        weight: 1,
-        fillColor,
-        fillOpacity: dotOpacity,
-        opacity: 0,
-        interactive: false,
-      }).addTo(map);
-
-      // Build tooltip HTML — only time(s), no station name, no delay amount
-      const scheduledStr = formatMins(timeAnchor.scheduled_minutes);
-      const delayMin = timeAnchor.delay_minutes;
-      let tipClass: string;
-      let tooltipHtml: string;
-      if (isPassed) {
-        tipClass = 'stop-tip-passed';
-        tooltipHtml = scheduledStr;
-      } else if (delayMin <= 0) {
-        tipClass = 'stop-tip-ontime';
-        tooltipHtml = scheduledStr;
-      } else {
-        tipClass = delayMin < 15 ? 'stop-tip-warn' : 'stop-tip-late';
-        const adjustedStr = formatMins(timeAnchor.adjusted_minutes);
-        tooltipHtml = `<s style="opacity:0.6">${scheduledStr}</s> <b>${adjustedStr}</b>`;
-      }
-
-      halo.bindTooltip(tooltipHtml, {
-        permanent: isNext,
-        direction: 'top',
-        offset: [0, -haloRadius - 2],
-        interactive: false,
-        className: tipClass,
-      });
-
-      layers.push(halo, dot);
-    }
-
-    return () => {
-      layers.forEach((l) => map.removeLayer(l));
-    };
-  }, [map, trajectory]);
-
-  return null;
-}
-
-// ─── Static network ──────────────────────────────────────────────────────────
-
-const EMPTY_NETWORK: NetworkEdgeCollection = {
-  type: 'FeatureCollection',
-  features: [],
-};
-
-function TracksCanvasLayer({
-  edges,
-}: {
-  edges?: NetworkEdgeCollection | null;
-}) {
-  const map = useMap();
-
-  const collection = useMemo<NetworkEdgeCollection>(() => {
-    const source = edges ?? EMPTY_NETWORK;
-    const seen = new Set<string>();
+    const flat = mode === '2d';
     return {
-      type: 'FeatureCollection',
-      features: source.features.filter((edge) => {
-        const a = edge.properties.from_node_id;
-        const b = edge.properties.to_node_id;
-        const key = `${Math.min(a, b)}:${Math.max(a, b)}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      }),
+      center: [v.lng, v.lat],
+      // The Leaflet map stored zoom on a 256 px grid; MapLibre uses 512 px.
+      zoom: v.engine === 'maplibre' ? v.zoom : Math.max(1, v.zoom - 1),
+      pitch: flat ? 0 : Number(v.pitch) || 0,
+      bearing: flat ? 0 : Number(v.bearing) || 0,
     };
-  }, [edges]);
-
-  useEffect(() => {
-    if (collection.features.length === 0) return;
-
-    if (!map.getPane('tracks-pane')) {
-      map.createPane('tracks-pane');
-      const pane = map.getPane('tracks-pane');
-      if (pane) {
-        pane.style.zIndex = '250';
-        pane.style.pointerEvents = 'none';
-      }
-    }
-    const renderer = L.svg({ pane: 'tracks-pane', padding: 0.5 });
-    const layerOptions = {
-      interactive: false,
-      pane: 'tracks-pane',
-      renderer,
-    } as L.GeoJSONOptions;
-
-    const casing = L.geoJSON(collection as never, {
-      ...layerOptions,
-      style: {
-        color: '#FFFFFF',
-        weight: 6,
-        opacity: 0.62,
-        lineCap: 'round',
-        lineJoin: 'round',
-      },
-    });
-    const routes = L.geoJSON(collection as never, {
-      ...layerOptions,
-      style: (feature) => ({
-        color: getRouteColor(String(feature?.properties?.route_type ?? '')),
-        weight: 4,
-        opacity: 0.82,
-        lineCap: 'round',
-        lineJoin: 'round',
-      }),
-    });
-    const group = L.layerGroup([casing, routes]).addTo(map);
-    return () => {
-      map.removeLayer(group);
-    };
-  }, [collection, map]);
-
-  return null;
+  } catch {
+    return fallback;
+  }
 }
 
-// ─── Inner map component (has access to useMap / useMapEvents) ────────────────
+function saveCamera(map: MapLibreMap): void {
+  const c = map.getCenter();
+  try {
+    localStorage.setItem(
+      VIEW_STORAGE_KEY,
+      JSON.stringify({
+        engine: 'maplibre',
+        lat: c.lat,
+        lng: c.lng,
+        zoom: map.getZoom(),
+        pitch: map.getPitch(),
+        bearing: map.getBearing(),
+      })
+    );
+  } catch {
+    /* ignore */
+  }
+}
 
-function MapCore() {
-  const map = useMap();
-  const { data: topology } = useMapTopology();
+// ─── Overlay layers ──────────────────────────────────────────────────────────
+
+const SRC = {
+  network: 'rt-network',
+  stations: 'rt-stations',
+  route: 'rt-selected-route',
+  stops: 'rt-stops',
+  trains: 'rt-train-points',
+} as const;
+
+const DASH_SEQUENCE: number[][] = [
+  [0, 4, 3],
+  [0.5, 4, 2.5],
+  [1, 4, 2],
+  [1.5, 4, 1.5],
+  [2, 4, 1],
+  [2.5, 4, 0.5],
+  [3, 4, 0],
+  [0, 0.5, 3, 3.5],
+  [0, 1, 3, 3],
+  [0, 1.5, 3, 2.5],
+  [0, 2, 3, 2],
+  [0, 2.5, 3, 1.5],
+  [0, 3, 3, 1],
+  [0, 3.5, 3, 0.5],
+];
+
+/** Metres per pixel at zoom 20 at Thai latitudes (~14° N, 512 px tiles). */
+const METRES_PER_PX_Z20 = 0.0724;
+
+/**
+ * Line width that stays legible at country zoom and becomes the real width
+ * of the track bed at street zoom, where trains are drawn at real scale:
+ * a 2.8 m carriage must not ride on a 17 m wide line.
+ */
+const trackWidth = (minPx: number, metres: number) =>
+  [
+    'interpolate',
+    ['exponential', 2],
+    ['zoom'],
+    5,
+    minPx * 0.6,
+    12,
+    minPx,
+    15,
+    Math.max(minPx, metres / METRES_PER_PX_Z20 / 32),
+    20,
+    metres / METRES_PER_PX_Z20,
+  ] as unknown as number;
+
+function addOverlay(map: MapLibreMap, theme: MapTheme, buildings: boolean) {
+  const dark = theme !== 'light';
+  const textColor = dark ? '#f1f5f9' : '#1f2937';
+  const halo = dark ? 'rgba(15,23,42,0.85)' : 'rgba(255,255,255,0.95)';
+
+  map.addSource(SRC.network, { type: 'geojson', data: emptyCollection() });
+  map.addSource(SRC.route, { type: 'geojson', data: emptyCollection() });
+  map.addSource(SRC.stops, { type: 'geojson', data: emptyCollection() });
+  map.addSource(SRC.stations, {
+    type: 'geojson',
+    data: emptyCollection(),
+    cluster: true,
+    clusterMaxZoom: 8,
+    clusterRadius: 40,
+  });
+  map.addSource(SRC.trains, { type: 'geojson', data: emptyCollection() });
+
+  if (buildings) map.addLayer(buildingsLayer(theme));
+
+  map.addLayer({
+    id: 'rt-network-casing',
+    type: 'line',
+    source: SRC.network,
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: {
+      'line-color': '#ffffff',
+      'line-opacity': 0.65,
+      'line-width': trackWidth(5, 7),
+    },
+  });
+  map.addLayer({
+    id: 'rt-network-line',
+    type: 'line',
+    source: SRC.network,
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: {
+      'line-color': ['get', 'color'],
+      'line-opacity': 0.85,
+      'line-width': trackWidth(3, 4.5),
+    },
+  });
+
+  map.addLayer({
+    id: 'rt-route-casing',
+    type: 'line',
+    source: SRC.route,
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: {
+      'line-color': '#ffffff',
+      'line-opacity': 0.9,
+      'line-width': trackWidth(10, 9),
+    },
+  });
+  map.addLayer({
+    id: 'rt-route-line',
+    type: 'line',
+    source: SRC.route,
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': ['get', 'color'], 'line-width': trackWidth(7, 6) },
+  });
+  map.addLayer({
+    id: 'rt-route-wave',
+    type: 'line',
+    source: SRC.route,
+    paint: {
+      'line-color': 'rgba(255,255,255,0.85)',
+      'line-width': trackWidth(3.5, 2),
+      'line-dasharray': DASH_SEQUENCE[0],
+    },
+  });
+
+  map.addLayer({
+    id: 'rt-stops',
+    type: 'circle',
+    source: SRC.stops,
+    paint: {
+      'circle-radius': ['match', ['get', 'state'], 'next', 9, 6],
+      'circle-color': [
+        'match',
+        ['get', 'state'],
+        'passed',
+        '#9CA3AF',
+        'next',
+        '#22C55E',
+        '#86EFAC',
+      ],
+      'circle-opacity': ['match', ['get', 'state'], 'passed', 0.55, 0.9],
+      'circle-stroke-width': 2,
+      'circle-stroke-color': [
+        'match',
+        ['get', 'state'],
+        'passed',
+        '#6B7280',
+        'next',
+        '#15803D',
+        '#16A34A',
+      ],
+      'circle-pitch-alignment': 'map',
+    },
+  });
+  map.addLayer({
+    id: 'rt-stops-label',
+    type: 'symbol',
+    source: SRC.stops,
+    filter: ['!=', ['get', 'state'], 'passed'],
+    layout: {
+      'text-field': [
+        'format',
+        ['get', 'name'],
+        { 'font-scale': 0.85 },
+        '\n',
+        {},
+        ['get', 'label'],
+        {},
+      ],
+      'text-font': LABEL_FONT,
+      'text-size': ['match', ['get', 'state'], 'next', 14, 12],
+      'text-offset': [0, 1.4],
+      'text-anchor': 'top',
+      'text-optional': true,
+    },
+    paint: {
+      'text-color': ['case', ['get', 'late'], '#DC2626', textColor],
+      'text-halo-color': halo,
+      'text-halo-width': 1.6,
+    },
+  });
+
+  map.addLayer({
+    id: 'rt-station-clusters',
+    type: 'circle',
+    source: SRC.stations,
+    filter: ['has', 'point_count'],
+    paint: {
+      'circle-color': dark ? '#334155' : '#ffffff',
+      'circle-stroke-color': dark ? '#e2e8f0' : '#1a1a1a',
+      'circle-stroke-width': 1.5,
+      'circle-radius': ['step', ['get', 'point_count'], 11, 10, 14, 50, 18],
+    },
+  });
+  map.addLayer({
+    id: 'rt-station-cluster-count',
+    type: 'symbol',
+    source: SRC.stations,
+    filter: ['has', 'point_count'],
+    layout: {
+      'text-field': ['get', 'point_count_abbreviated'],
+      'text-font': LABEL_FONT_BOLD,
+      'text-size': 11,
+      'text-allow-overlap': true,
+    },
+    paint: { 'text-color': textColor },
+  });
+  map.addLayer({
+    id: 'rt-stations',
+    type: 'circle',
+    source: SRC.stations,
+    filter: ['!', ['has', 'point_count']],
+    paint: {
+      'circle-radius': [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        8,
+        ['case', ['get', 'major'], 6, 4],
+        15,
+        ['case', ['get', 'major'], 10, 8],
+      ],
+      'circle-color': '#ffffff',
+      'circle-stroke-color': [
+        'case',
+        ['boolean', ['feature-state', 'selected'], false],
+        '#2563EB',
+        '#1a1a1a',
+      ],
+      'circle-stroke-width': [
+        'case',
+        ['boolean', ['feature-state', 'selected'], false],
+        3.5,
+        ['case', ['get', 'major'], 2.5, 1.8],
+      ],
+      'circle-pitch-alignment': 'map',
+    },
+  });
+  map.addLayer({
+    id: 'rt-station-labels',
+    type: 'symbol',
+    source: SRC.stations,
+    filter: ['!', ['has', 'point_count']],
+    minzoom: 10,
+    layout: {
+      'text-field': ['get', 'name'],
+      'text-font': LABEL_FONT,
+      'text-size': ['interpolate', ['linear'], ['zoom'], 10, 11, 15, 14],
+      'text-offset': [0, 1.1],
+      'text-anchor': 'top',
+      'text-optional': true,
+    },
+    paint: {
+      'text-color': textColor,
+      'text-halo-color': halo,
+      'text-halo-width': 1.5,
+    },
+  });
+
+  map.addLayer({
+    id: 'rt-train-points',
+    type: 'circle',
+    source: SRC.trains,
+    maxzoom: TRAINS_3D_MIN_ZOOM + 0.5,
+    paint: {
+      'circle-radius': [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        5,
+        ['case', ['get', 'selected'], 7, 5],
+        12,
+        ['case', ['get', 'selected'], 10, 8],
+      ],
+      'circle-color': ['get', 'color'],
+      'circle-stroke-color': ['get', 'delayColor'],
+      'circle-stroke-width': ['case', ['get', 'selected'], 3.5, 2.5],
+    },
+  });
+  map.addLayer({
+    id: 'rt-train-numbers',
+    type: 'symbol',
+    source: SRC.trains,
+    minzoom: 8,
+    maxzoom: TRAINS_3D_MIN_ZOOM + 0.5,
+    layout: {
+      'text-field': ['get', 'number'],
+      'text-font': LABEL_FONT_BOLD,
+      'text-size': 11,
+      'text-offset': [0, -1.5],
+      'text-optional': true,
+    },
+    paint: {
+      'text-color': textColor,
+      'text-halo-color': halo,
+      'text-halo-width': 1.5,
+    },
+  });
+}
+
+function setSourceData(map: MapLibreMap, id: string, data: GeoJSON.GeoJSON) {
+  (map.getSource(id) as GeoJSONSource | undefined)?.setData(data);
+}
+
+// ─── Train picking ───────────────────────────────────────────────────────────
+
+const PICK_RADIUS_PX = 14;
+
+function distanceToSegment(
+  p: { x: number; y: number },
+  a: { x: number; y: number },
+  b: { x: number; y: number }
+): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  const t =
+    len2 > 0
+      ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2))
+      : 0;
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/** The 3D train whose body is under (or nearest to) a screen point. */
+function pickTrain3D(
+  map: MapLibreMap,
+  layer: TrainsLayer3D,
+  point: { x: number; y: number }
+): number | null {
+  let best: number | null = null;
+  let bestDistance = PICK_RADIUS_PX;
+  for (const [trainId, poses] of layer.poses) {
+    for (const pose of poses) {
+      const half = pose.lengthM / 2;
+      const b = (pose.bearing * Math.PI) / 180;
+      const dLat = (Math.cos(b) * half) / 111_320;
+      const dLon =
+        (Math.sin(b) * half) / (111_320 * Math.cos((pose.lat * Math.PI) / 180));
+      const front = map.project([pose.lon + dLon, pose.lat + dLat]);
+      const rear = map.project([pose.lon - dLon, pose.lat - dLat]);
+      const d = distanceToSegment(point, front, rear);
+      if (d < bestDistance) {
+        bestDistance = d;
+        best = trainId;
+      }
+    }
+  }
+  return best;
+}
+
+// ─── Selected train label ────────────────────────────────────────────────────
+
+function labelHtml(
+  trajectory: Trajectory,
+  nowMs: number,
+  locale: string,
+  t: (key: string) => string
+): string {
+  const { meta } = trajectory;
+  const next =
+    locale === 'th' && meta.next_station_th
+      ? meta.next_station_th
+      : meta.next_station;
+  const color = getTrainTypeColor(meta.train_type);
+  let eta = '';
+  if (meta.eta_next_ms !== null) {
+    const minutes = Math.round((meta.eta_next_ms - nowMs) / 60_000);
+    eta = minutes <= 0 ? t('arriving') : `${minutes} ${t('minutesShort')}`;
+  }
+  const delay =
+    meta.delay_minutes > 0
+      ? `<span class="rt-label-delay" style="background:${delayColor(meta.delay_minutes)}">+${meta.delay_minutes}</span>`
+      : '';
+  const route = next
+    ? `<span class="rt-label-next">${eta ? `${escapeHtml(eta)} → ` : ''}${escapeHtml(next)}</span>`
+    : '';
+  return `<span class="rt-label-number" style="background:${color}">${escapeHtml(meta.train_number)}</span>${delay}${route}`;
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+// ─── Component ───────────────────────────────────────────────────────────────
+
+export default function RailMap({ onLocateReady }: RailMapProps) {
+  const t = useTranslations('map');
+  const locale = useLocale();
   const { theme } = useTheme();
+  const { data: topology } = useMapTopology();
+  useTrajectoryStream();
 
   const setTopology = useRailwayStore((s) => s.setTopology);
   const setViewportBbox = useRailwayStore((s) => s.setViewportBbox);
   const selectTrain = useRailwayStore((s) => s.selectTrain);
+  const selectStation = useRailwayStore((s) => s.selectStation);
   const trajectories = useRailwayStore((s) => s.trajectories);
   const selectedTrainId = useRailwayStore((s) => s.selectedTrainId);
+  const selectedStationId = useRailwayStore((s) => s.selectedStationId);
   const flyTo = useRailwayStore((s) => s.flyTo);
   const requestFlyTo = useRailwayStore((s) => s.requestFlyTo);
+  const viewSettings = useRailwayStore((s) => s.viewSettings);
+  const updateViewSettings = useRailwayStore((s) => s.updateViewSettings);
 
-  useTrajectoryStream();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const trainsLayerRef = useRef<TrainsLayer3D | null>(null);
+  const labelRef = useRef<Marker | null>(null);
+  const [styleRevision, setStyleRevision] = useState(0);
+  const [zoom, setZoom] = useState(INITIAL_ZOOM);
 
-  useEffect(() => {
-    if (!map) return;
-    if (!map.getPane('selected-route-pane')) {
-      map.createPane('selected-route-pane');
-      const pane = map.getPane('selected-route-pane');
-      // Above the static tracks, below stop markers and train markers.
-      if (pane) pane.style.zIndex = '350';
-    }
-  }, [map]);
+  // Latest values for map event handlers and the animation loop.
+  const live = useRef({
+    trajectories,
+    selectedTrainId,
+    selectedStationId,
+    theme: theme as MapTheme,
+    viewSettings,
+    locale,
+    t,
+  });
+  // Layout effects run before the effects below, so handlers see this render.
+  useLayoutEffect(() => {
+    live.current = {
+      trajectories,
+      selectedTrainId,
+      selectedStationId,
+      theme: theme as MapTheme,
+      viewSettings,
+      locale,
+      t,
+    };
+  });
 
-  // Sync topology into store
   useEffect(() => {
     setTopology(topology ?? null);
   }, [topology, setTopology]);
 
-  // flyTo: pan/zoom to a requested location
+  // ── Create the map once ────────────────────────────────────────────────────
   useEffect(() => {
-    if (!flyTo) return;
-    map.flyTo(
-      [flyTo.lat, flyTo.lon],
-      flyTo.zoom ?? Math.max(map.getZoom(), 11),
-      { duration: 0.9 }
+    const container = containerRef.current;
+    if (!container) return;
+    const { theme: initialTheme, viewSettings: settings } = live.current;
+    const camera = loadCamera(settings.mode);
+    const map = new MapLibreMap({
+      container,
+      style: baseStyle(initialTheme),
+      center: camera.center,
+      zoom: camera.zoom,
+      pitch: settings.mode === '3d' ? camera.pitch : 0,
+      bearing: camera.bearing,
+      maxPitch: 75,
+      attributionControl: { compact: true },
+      canvasContextAttributes: { antialias: true },
+    });
+    mapRef.current = map;
+    if (process.env.NODE_ENV !== 'production') {
+      // Handle for debugging and browser tests in development builds.
+      (window as unknown as { __rtMap?: MapLibreMap }).__rtMap = map;
+    }
+    map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-right');
+
+    const trainsLayer = new TrainsLayer3D({
+      colorFor: (trajectory) => getTrainTypeColor(trajectory.meta.train_type),
+    });
+    trainsLayerRef.current = trainsLayer;
+
+    // Every style (re)load drops custom sources and layers: add them again.
+    map.on('style.load', () => {
+      const { theme: current, viewSettings: view } = live.current;
+      addOverlay(map, current, view.buildings);
+      map.addLayer(trainsLayer);
+      setStyleRevision((r) => r + 1);
+    });
+
+    const publishViewport = () => {
+      const b = map.getBounds();
+      setViewportBbox(
+        [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]
+          .map((n) => n.toFixed(4))
+          .join(',')
+      );
+      saveCamera(map);
+      setZoom(map.getZoom());
+    };
+    map.on('moveend', publishViewport);
+    map.once('load', publishViewport);
+
+    map.on('click', (event: MapMouseEvent) => {
+      const features: MapGeoJSONFeature[] = map.queryRenderedFeatures(
+        event.point,
+        {
+          layers: [
+            'rt-train-points',
+            'rt-station-clusters',
+            'rt-stations',
+          ].filter((id) => map.getLayer(id)),
+        }
+      );
+      const current = live.current.selectedTrainId;
+      const trainId =
+        pickTrain3D(map, trainsLayer, event.point) ??
+        (features.find((f) => f.layer.id === 'rt-train-points')?.properties
+          .id as number | undefined) ??
+        null;
+      if (trainId !== null) {
+        selectTrain(trainId === current ? null : trainId);
+        return;
+      }
+      const cluster = features.find(
+        (f) => f.layer.id === 'rt-station-clusters'
+      );
+      if (cluster) {
+        const source = map.getSource(SRC.stations) as GeoJSONSource;
+        void source
+          .getClusterExpansionZoom(cluster.properties.cluster_id)
+          .then((z) => {
+            map.easeTo({
+              center: (cluster.geometry as GeoJSON.Point).coordinates as [
+                number,
+                number,
+              ],
+              zoom: z,
+            });
+          });
+        return;
+      }
+      const station = features.find((f) => f.layer.id === 'rt-stations');
+      if (station) selectStation(station.properties.id as number);
+    });
+
+    for (const layerId of [
+      'rt-train-points',
+      'rt-station-clusters',
+      'rt-stations',
+    ]) {
+      map.on(
+        'mouseenter',
+        layerId,
+        () => (map.getCanvas().style.cursor = 'pointer')
+      );
+      map.on('mouseleave', layerId, () => (map.getCanvas().style.cursor = ''));
+    }
+
+    return () => {
+      labelRef.current?.remove();
+      labelRef.current = null;
+      map.remove();
+      mapRef.current = null;
+      trainsLayerRef.current = null;
+    };
+  }, [selectStation, selectTrain, setViewportBbox]);
+
+  // ── Theme → base style ─────────────────────────────────────────────────────
+  const appliedTheme = useRef(theme);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || appliedTheme.current === theme) return;
+    appliedTheme.current = theme;
+    map.setStyle(baseStyle(theme as MapTheme), { diff: false });
+  }, [theme]);
+
+  // ── 3D / 2D ────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (viewSettings.mode === '3d') {
+      map.dragRotate.enable();
+      map.touchZoomRotate.enableRotation();
+      map.touchPitch.enable();
+      map.keyboard.enableRotation();
+      if (map.getPitch() < 5) map.easeTo({ pitch: PITCH_3D, duration: 700 });
+    } else {
+      map.dragRotate.disable();
+      map.touchZoomRotate.disableRotation();
+      map.touchPitch.disable();
+      map.keyboard.disableRotation();
+      map.easeTo({ pitch: 0, bearing: 0, duration: 700 });
+    }
+  }, [viewSettings.mode]);
+
+  // ── 3D buildings ───────────────────────────────────────────────────────────
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || styleRevision === 0) return;
+    const present = Boolean(map.getLayer(BUILDINGS_LAYER_ID));
+    if (viewSettings.buildings && !present) {
+      map.addLayer(buildingsLayer(theme as MapTheme), 'rt-network-casing');
+    } else if (!viewSettings.buildings && present) {
+      map.removeLayer(BUILDINGS_LAYER_ID);
+    }
+  }, [viewSettings.buildings, styleRevision, theme]);
+
+  // ── Static data → sources ──────────────────────────────────────────────────
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || styleRevision === 0) return;
+    setSourceData(map, SRC.network, networkFeatures(topology?.network_edges));
+    setSourceData(
+      map,
+      SRC.stations,
+      stationFeatures(topology?.stations ?? [], locale)
     );
+  }, [topology, locale, styleRevision]);
+
+  // Selected station highlight.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || styleRevision === 0 || selectedStationId === null) return;
+    const target = { source: SRC.stations, id: selectedStationId };
+    map.setFeatureState(target, { selected: true });
+    return () => {
+      if (map.getSource(SRC.stations))
+        map.setFeatureState(target, { selected: false });
+    };
+  }, [selectedStationId, styleRevision]);
+
+  // ── Trains and the selected route ──────────────────────────────────────────
+  const selectedTrajectory =
+    selectedTrainId === null
+      ? null
+      : (trajectories.get(selectedTrainId) ?? null);
+
+  useEffect(() => {
+    trainsLayerRef.current?.setTrajectories(Array.from(trajectories.values()));
+  }, [trajectories, styleRevision]);
+
+  useEffect(() => {
+    trainsLayerRef.current?.setSelected(selectedTrainId);
+  }, [selectedTrainId, styleRevision]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || styleRevision === 0) return;
+    setSourceData(map, SRC.route, selectedRouteFeatures(selectedTrajectory));
+    setSourceData(map, SRC.stops, stopFeatures(selectedTrajectory, Date.now()));
+  }, [selectedTrajectory, styleRevision]);
+
+  // ── Animation: train points, the selected train's label, route wave ────────
+  useEffect(() => {
+    let raf = 0;
+    let lastPoints = 0;
+    let lastDash = 0;
+    let lastLabel = 0;
+    let dashStep = 0;
+
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const map = mapRef.current;
+      if (!map || !map.isStyleLoaded()) return;
+      const state = live.current;
+      const wallClock = Date.now();
+
+      // Points only matter below the 3D zoom; 4 updates/s is smooth enough.
+      if (map.getZoom() < TRAINS_3D_MIN_ZOOM + 0.5 && now - lastPoints > 250) {
+        lastPoints = now;
+        setSourceData(
+          map,
+          SRC.trains,
+          trainPointFeatures(
+            state.trajectories.values(),
+            wallClock,
+            state.selectedTrainId
+          )
+        );
+      }
+
+      if (state.selectedTrainId !== null && now - lastDash > 70) {
+        lastDash = now;
+        dashStep = (dashStep + 1) % DASH_SEQUENCE.length;
+        if (map.getLayer('rt-route-wave')) {
+          map.setPaintProperty(
+            'rt-route-wave',
+            'line-dasharray',
+            DASH_SEQUENCE[dashStep]
+          );
+        }
+      }
+
+      const trajectory =
+        state.selectedTrainId === null
+          ? undefined
+          : state.trajectories.get(state.selectedTrainId);
+      if (!trajectory) {
+        labelRef.current?.remove();
+        labelRef.current = null;
+        return;
+      }
+      const head = trainsLayerRef.current?.poses.get(trajectory.train_id)?.[0];
+      const frame = head ? null : getTrajectoryFrameAt(wallClock, trajectory);
+      const position: [number, number] | null = head
+        ? [head.lon, head.lat]
+        : frame
+          ? [frame.lon, frame.lat]
+          : null;
+      if (!position) return;
+      if (!labelRef.current) {
+        const element = document.createElement('div');
+        element.className = 'rt-train-label';
+        labelRef.current = new Marker({
+          element,
+          anchor: 'bottom',
+          offset: [0, -14],
+        })
+          .setLngLat(position)
+          .addTo(map);
+        lastLabel = 0;
+      } else {
+        labelRef.current.setLngLat(position);
+      }
+      if (now - lastLabel > 1000) {
+        lastLabel = now;
+        labelRef.current.getElement().innerHTML = labelHtml(
+          trajectory,
+          wallClock,
+          state.locale,
+          state.t as (key: string) => string
+        );
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  // ── Fly-to requests and locate-me ──────────────────────────────────────────
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!flyTo || !map) return;
+    map.flyTo({
+      center: [flyTo.lon, flyTo.lat],
+      zoom: flyTo.zoom ?? Math.max(map.getZoom(), 11),
+      duration: 900,
+    });
     requestFlyTo(null);
-  }, [flyTo, map, requestFlyTo]);
+  }, [flyTo, requestFlyTo]);
 
-  // Report viewport bbox and persist center+zoom on every moveend
-  const publishViewport = useCallback(() => {
-    const bounds = map.getBounds();
-    const bbox = [
-      bounds.getWest(),
-      bounds.getSouth(),
-      bounds.getEast(),
-      bounds.getNorth(),
-    ]
-      .map((n) => n.toFixed(4))
-      .join(',');
-    setViewportBbox(bbox);
-    const c = map.getCenter();
-    saveView(c.lat, c.lng, map.getZoom());
-  }, [map, setViewportBbox]);
-
-  // Send initial bbox on mount
-  useEffect(() => {
-    publishViewport();
-  }, [publishViewport]);
-
-  useMapEvents({ moveend: publishViewport });
-
-  // ── Derived data ──────────────────────────────────────────────────────────
-
-  const stations = topology?.stations ?? [];
-
-  // Trajectory list for rendering
-  const trajectoryList = useMemo(
-    () => Array.from(trajectories.values()),
-    [trajectories]
-  );
-
-  // Selected train trajectory for highlight polyline
-  const selectedTrajectory = useMemo(
-    () =>
-      selectedTrainId === null
-        ? null
-        : (trajectories.get(selectedTrainId) ?? null),
-    [trajectories, selectedTrainId]
-  );
-
-  const selectedRouteCoords = useMemo(() => {
-    return selectedTrajectory?.route_coords ?? null;
-  }, [selectedTrajectory]);
-
-  const selectedRouteColor = useMemo(() => {
-    if (!selectedTrajectory) return '#2196F3';
-    return getTrainTypeColor(selectedTrajectory.meta.train_type);
-  }, [selectedTrajectory]);
-
-  const selectedRouteTravelForward = useMemo(() => {
-    if (!selectedTrajectory) return true;
-    // Direction at generation time: deterministic per trajectory (pure render).
-    const frame = getTrajectoryFrameAt(
-      selectedTrajectory.generated_at_ms,
-      selectedTrajectory
-    );
-    return frame?.travelForward ?? true;
-  }, [selectedTrajectory]);
-
-  const selectNearestTrain = useCallback(
-    (clickedTrainId: number, pointer: L.Point) => {
-      const screenPoints = trajectoryList.flatMap((trajectory) => {
-        const frame = getTrajectoryFrameAt(Date.now(), trajectory);
-        if (!frame) return [];
-        const point = map.latLngToContainerPoint([frame.lat, frame.lon]);
-        return [{ trainId: trajectory.train_id, x: point.x, y: point.y }];
-      });
-      const trainId = nearestTrainId(pointer, screenPoints, clickedTrainId);
-      selectTrain(trainId === selectedTrainId ? null : trainId);
-    },
-    [map, selectTrain, selectedTrainId, trajectoryList]
-  );
-
-  // ── Tile URL (theme-driven) ───────────────────────────────────────────────
-  const tileUrl = getTileUrl(theme as AppTheme);
-  const tileAttribution = getTileAttribution(theme as AppTheme);
-
-  return (
-    <>
-      {/* Base tile layer */}
-      <TileLayer
-        key={theme}
-        url={tileUrl}
-        attribution={tileAttribution}
-        maxZoom={19}
-      />
-
-      {/* Scale bar */}
-      <ScaleControl position="bottomright" imperial={false} />
-
-      {/* Selected train full route highlight — animated wave, always below station/train overlays */}
-      {selectedRouteCoords && selectedRouteCoords.length >= 2 && (
-        <SelectedRouteHighlight
-          routeCoords={selectedRouteCoords}
-          color={selectedRouteColor}
-          travelForward={selectedRouteTravelForward}
-        />
-      )}
-
-      {/* Stop halos — passed (gray) / next (bright green) / pending (pale green) */}
-      {selectedTrajectory && (
-        <RouteStopMarkers trajectory={selectedTrajectory} />
-      )}
-
-      {/* Complete route network, visible independently of train selection. */}
-      <TracksCanvasLayer edges={topology?.network_edges} />
-
-      {/* Stations — clustered at low zoom, individual markers above zoom 10 */}
-      <MarkerClusterGroup
-        chunkedLoading
-        maxClusterRadius={40}
-        disableClusteringAtZoom={10}
-        spiderfyOnMaxZoom
-        showCoverageOnHover={false}
-      >
-        {stations.map((station) => (
-          <LeafletStationMarker key={station.id} station={station} />
-        ))}
-      </MarkerClusterGroup>
-
-      {/* Trains */}
-      {trajectoryList.map((trajectory) => (
-        <LeafletTrainMarker
-          key={trajectory.train_id}
-          trajectory={trajectory}
-          isSelected={trajectory.train_id === selectedTrainId}
-          onSelectAt={selectNearestTrain}
-        />
-      ))}
-    </>
-  );
-}
-
-// ─── Locate-me control ───────────────────────────────────────────────────────
-
-function LocateMeControl({
-  onLocateReady,
-}: {
-  onLocateReady?: (locateFn: (() => void) | null) => void;
-}) {
-  const map = useMap();
-  const locatingRef = useRef(false);
-
-  // One-shot location request: move the map once on click, do not track continuously.
-  const handleClick = useCallback(() => {
-    if (!navigator.geolocation || locatingRef.current) return;
-    locatingRef.current = true;
+  const locating = useRef(false);
+  const locate = useCallback(() => {
+    const map = mapRef.current;
+    if (!map || !navigator.geolocation || locating.current) return;
+    locating.current = true;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        locatingRef.current = false;
-        map.flyTo(
-          [pos.coords.latitude, pos.coords.longitude],
-          Math.max(map.getZoom(), 13),
-          { duration: 0.8 }
-        );
+        locating.current = false;
+        map.flyTo({
+          center: [pos.coords.longitude, pos.coords.latitude],
+          zoom: Math.max(map.getZoom(), 14),
+          duration: 800,
+        });
       },
       () => {
-        locatingRef.current = false;
+        locating.current = false;
       },
       { enableHighAccuracy: true, timeout: 10_000 }
     );
-  }, [map]);
+  }, []);
 
+  // The parent passes a fresh callback every render; announce `locate` once.
+  const onLocateReadyRef = useRef(onLocateReady);
+  useLayoutEffect(() => {
+    onLocateReadyRef.current = onLocateReady;
+  });
   useEffect(() => {
-    onLocateReady?.(handleClick);
-  }, [handleClick, onLocateReady]);
+    onLocateReadyRef.current?.(locate);
+    return () => onLocateReadyRef.current?.(null);
+  }, [locate]);
 
-  return null;
-}
-
-// ─── Public component ─────────────────────────────────────────────────────────
-
-export default function RailMap({ onLocateReady }: RailMapProps) {
-  // Read once — MapContainer treats center/zoom as initial-only values.
-  const [initialView] = useState(loadSavedView);
+  const showZoomHint = zoom < TRAINS_3D_MIN_ZOOM && selectedTrainId !== null;
 
   return (
-    <div className="h-full w-full">
-      <MapContainer
-        center={initialView.center}
-        zoom={initialView.zoom}
-        className="h-full w-full"
-        attributionControl={false}
-        zoomControl={false}
-        scrollWheelZoom
-        preferCanvas
+    <div className="relative h-full w-full">
+      <div ref={containerRef} className="h-full w-full" />
+
+      <div
+        className="rt-map-controls"
+        role="group"
+        aria-label={t('viewModeLabel')}
       >
-        <MapCore />
-        <LocateMeControl onLocateReady={onLocateReady} />
-      </MapContainer>
+        <div className="rt-segmented">
+          {(['3d', '2d'] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={viewSettings.mode === mode}
+              onClick={() => updateViewSettings({ mode })}
+              title={t(mode === '3d' ? 'view3d' : 'view2d')}
+            >
+              {mode === '3d' ? (
+                <Box className="h-3.5 w-3.5" />
+              ) : (
+                <Square className="h-3.5 w-3.5" />
+              )}
+              {t(mode === '3d' ? 'view3d' : 'view2d')}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="rt-round"
+          aria-pressed={viewSettings.buildings}
+          onClick={() =>
+            updateViewSettings({ buildings: !viewSettings.buildings })
+          }
+          title={t('buildings3d')}
+          aria-label={t('buildings3d')}
+        >
+          <Building2 className="h-4 w-4" />
+        </button>
+      </div>
+
+      {showZoomHint && (
+        <button
+          type="button"
+          className="rt-zoom-hint"
+          onClick={() => {
+            const map = mapRef.current;
+            const trajectory = selectedTrajectory;
+            const frame =
+              trajectory && getTrajectoryFrameAt(Date.now(), trajectory);
+            if (map && frame) {
+              map.flyTo({
+                center: [frame.lon, frame.lat],
+                zoom: TRAIN_FOCUS_ZOOM,
+                pitch: viewSettings.mode === '3d' ? PITCH_3D : 0,
+                duration: 1200,
+              });
+            }
+          }}
+        >
+          {t('zoomInForTrains')}
+        </button>
+      )}
     </div>
   );
 }

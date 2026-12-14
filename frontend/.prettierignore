@@ -2,3 +2,4 @@ coverage/
 .next/
 next-env.d.ts
 package-lock.json
+public/vendor/
