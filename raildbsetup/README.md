@@ -49,6 +49,16 @@ rebuild.
 | `railroad/arc/thai_railway_stations_full.json` | timetable-name aliases for stations (no coordinates) |
 | `schedule/raw/*.json` | one timetable per train |
 
+In production, `schedule/raw` is overridden by ConfigMap
+`railtwin-schedule-raw`, which a weekly CronJob keeps current from
+thaitrainguide.com, with validation and rollback:
+[`scripts/update_timetables.py`](scripts/update_timetables.py),
+[`k8s/timetable-updater/`](../k8s/timetable-updater/README.md). The station
+names in these files are curated, and a raw re-fetch with
+`scripts/fetch_timetables.py` overwrites them. Refresh the repository copy
+with `update_timetables.py --local-dir schedule/raw --output-dir schedule/raw`
+instead.
+
 ## Topology
 
 The rail network is stored as a **station-only graph**:
