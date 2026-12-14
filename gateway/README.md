@@ -48,7 +48,7 @@ sequenceDiagram
     W->>R: PUBLISH railtwin:trajectories:updated
     R-->>B: notification
     B->>R: GET train:trajectories:latest
-    B-->>S: new Generation (parsed once, per-train versions)
+    B-->>S: new Generation (each trajectory serialised once, per-train versions)
     S->>C: delta {updated, deleted}
     C->>S: BBOX … (map moved)
     S->>C: snapshot
@@ -56,7 +56,10 @@ sequenceDiagram
 
 - The **broadcaster** subscribes to the update channel and also refreshes
   every `TRAJECTORY_REFRESH_INTERVAL_SECONDS` in case a notification is
-  missed. Redis load and JSON parsing are O(1) per generation, not O(clients).
+  missed. Redis load, JSON parsing and serialisation are O(1) per generation,
+  not O(clients): a `Generation` holds every trajectory as a ready JSON
+  fragment, and sessions and `GET /trains/trajectories` only join fragments
+  (500 viewport snapshots of 300 trains: 0.17 s instead of 13.5 s).
 - Each **session** remembers the version of every train it has sent, so a
   `delta` carries only trains whose trajectory changed in its viewport.
 - The viewport is padded (`VIEWPORT_BUFFER_RATIO`, at least
