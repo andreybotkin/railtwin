@@ -16,7 +16,7 @@ Key-space layout::
     system:topology:metadata       JSON TopologyMetadata
     tts:train_delays               JSON {train_number: delay_minutes}
     system:reference-data:generation  str: bumped by raildbsetup after a load
-    sim:ref:v1:*                   reference-data read model (simulation-owned)
+    sim:ref:v1:active, :data:{slot}:*  reference-data read model (simulation-owned)
 
 Channels::
 

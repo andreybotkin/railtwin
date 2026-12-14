@@ -215,7 +215,7 @@ class ReadModelPublisher:
         Missing: Redis is a cache, so a restart or eviction must heal itself
         without an operator. Stale: raildbsetup bumped the reference-data
         generation after re-seeding PostgreSQL. A lock keeps concurrent workers
-        from clearing and reloading the same namespace at the same time.
+        from loading the same snapshot twice at the same time.
         """
         if await self._reader.is_current():
             return True

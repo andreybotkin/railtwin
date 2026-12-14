@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import secrets
 from datetime import UTC, datetime, time
 from typing import TYPE_CHECKING, Any, cast
 
@@ -29,6 +30,13 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 DEFAULT_NAMESPACE = "sim:ref:v1"
+SCHEMA_VERSION = 2
+#: How long a replaced snapshot stays readable for requests already using it.
+RETIRED_SLOT_TTL_SECONDS = 120
+#: How long a load may run before its unfinished slot counts as abandoned.
+LOADING_SLOT_TTL_SECONDS = 1_800
+_PIPELINE_CHUNK = 5_000
+_DELETE_BATCH = 1_000
 DEFAULT_BATCH_SIZE = 500
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+", re.IGNORECASE)
@@ -73,10 +81,26 @@ def _station_search_tokens(payload: dict[str, Any]) -> set[str]:
 
 
 class ReferenceDataKeys:
-    """Key builder for Redis reference-data namespace."""
+    """Key builder for Redis reference-data namespace.
 
-    def __init__(self, namespace: str = DEFAULT_NAMESPACE) -> None:
-        self.ns = namespace
+    A load writes a complete snapshot into its own *slot*
+    (``{namespace}:data:{slot}:…``) and then switches the ``{namespace}:active``
+    pointer to it, so readers never see a half-written or empty snapshot.
+    ``ReferenceDataKeys(namespace)`` without a slot is the flat pre-slot
+    layout, still read while no pointer exists.
+    """
+
+    def __init__(
+        self, namespace: str = DEFAULT_NAMESPACE, slot: str | None = None
+    ) -> None:
+        self.namespace = namespace
+        self.slot = slot
+        self.ns = f"{namespace}:data:{slot}" if slot else namespace
+
+    @staticmethod
+    def active_pointer(namespace: str) -> str:
+        """The key naming the slot readers use."""
+        return f"{namespace}:active"
 
     @property
     def meta(self) -> str:
@@ -477,16 +501,24 @@ class RedisReferenceDataLoader:
         self._keys = ReferenceDataKeys(namespace)
 
     async def load(self) -> dict[str, Any]:
+        """Build a complete snapshot in a new slot, then make it the active one.
+
+        The previous snapshot keeps serving readers until the switch, and
+        lingers for :data:`RETIRED_SLOT_TTL_SECONDS` after it for requests
+        that are still reading it.
+        """
         # Read the generation *before* querying PostgreSQL: if raildbsetup
         # bumps it mid-load, the next tick sees a mismatch and reloads again.
         generation = await self._redis.get(redis_keys.REFERENCE_DATA_GENERATION)
-        await self._clear_namespace()
-        loading_meta = {
-            "schema_version": 2,
-            "load_status": "loading",
-            "loaded_at": None,
-        }
-        await self._redis.set(self._keys.meta, _json_dumps(loading_meta))
+        namespace = self._keys.namespace
+        await self._drop_abandoned_slots(namespace)
+        slot = secrets.token_hex(6)
+        self._keys = ReferenceDataKeys(namespace, slot=slot)
+        await self._redis.set(
+            self._keys.meta,
+            _json_dumps({"schema_version": SCHEMA_VERSION, "load_status": "loading"}),
+            ex=LOADING_SLOT_TTL_SECONDS,
+        )
 
         station_repo = StationRepository(self._session)
         route_repo = RouteRepository(self._session)
@@ -603,7 +635,7 @@ class RedisReferenceDataLoader:
             for train in trains
         }
 
-        pipe = self._redis.pipeline()
+        pipe = _ChunkedPipeline(self._redis)
         for station in stations:
             station_id = str(station["id"])
             pipe.hset(self._keys.stations_by_id, station_id, _json_dumps(station))
@@ -690,7 +722,7 @@ class RedisReferenceDataLoader:
             movement_plan_train_ids = []
 
         meta = {
-            "schema_version": 2,
+            "schema_version": SCHEMA_VERSION,
             "load_status": "ready",
             "loaded_at": datetime.now(UTC).isoformat(),
             "source_generation": generation,
@@ -712,14 +744,101 @@ class RedisReferenceDataLoader:
         }
         pipe.set(self._keys.meta, _json_dumps(meta))
         await pipe.execute()
-        logger.info("Reference data loaded into Redis", **meta)
+        await self._activate(namespace, slot)
+        logger.info("Reference data loaded into Redis", slot=slot, **meta)
         return meta
 
-    async def _clear_namespace(self) -> None:
-        pattern = f"{self._keys.ns}:*"
-        keys = [key async for key in self._redis.scan_iter(match=pattern)]
-        if keys:
-            await self._redis.delete(*keys)
+    async def _activate(self, namespace: str, slot: str) -> None:
+        """Point readers at ``slot``; retire the slot they used before."""
+        previous = await self._redis.set(
+            ReferenceDataKeys.active_pointer(namespace), slot, get=True
+        )
+        if isinstance(previous, str | bytes):
+            retired = ReferenceDataKeys(namespace, slot=_text(previous))
+            await self._expire_matching(f"{retired.ns}:*", RETIRED_SLOT_TTL_SECONDS)
+        # The flat pre-slot layout is superseded once a slot is active.
+        await self._delete_flat_layout(namespace)
+
+    async def _drop_abandoned_slots(self, namespace: str) -> None:
+        """Delete slots of loads that died mid-way.
+
+        A loading slot's meta carries :data:`LOADING_SLOT_TTL_SECONDS`; the
+        final meta written on success has none. A slot without meta whose
+        keys never got a retirement TTL is therefore an abandoned load,
+        while a load still running elsewhere keeps its meta alive.
+        """
+        active = await self._redis.get(ReferenceDataKeys.active_pointer(namespace))
+        prefix = f"{namespace}:data:"
+        alive: dict[str, bool] = {}
+        doomed: list[Any] = []
+        async for key in self._redis.scan_iter(match=f"{prefix}*", count=1000):
+            slot = _text(key)[len(prefix) :].split(":", 1)[0]
+            if active is not None and slot == _text(active):
+                continue
+            if slot not in alive:
+                meta = ReferenceDataKeys(namespace, slot=slot).meta
+                alive[slot] = bool(await self._redis.exists(meta))
+            if alive[slot] or await self._redis.ttl(key) > 0:
+                continue  # a load in progress, or a retired slot on its way out
+            doomed.append(key)
+            if len(doomed) >= _DELETE_BATCH:
+                await self._redis.unlink(*doomed)
+                doomed.clear()
+        if doomed:
+            await self._redis.unlink(*doomed)
+
+    async def _delete_flat_layout(self, namespace: str) -> None:
+        slotted = (f"{namespace}:data:", ReferenceDataKeys.active_pointer(namespace))
+        doomed: list[Any] = []
+        async for key in self._redis.scan_iter(match=f"{namespace}:*", count=1000):
+            if _text(key).startswith(slotted):
+                continue
+            doomed.append(key)
+            if len(doomed) >= _DELETE_BATCH:
+                await self._redis.unlink(*doomed)
+                doomed.clear()
+        if doomed:
+            await self._redis.unlink(*doomed)
+
+    async def _expire_matching(self, pattern: str, seconds: int) -> None:
+        pipe = _ChunkedPipeline(self._redis)
+        async for key in self._redis.scan_iter(match=pattern, count=1000):
+            pipe.expire(key, seconds)
+        await pipe.execute()
+
+
+def _text(value: bytes | str) -> str:
+    return value.decode() if isinstance(value, bytes) else value
+
+
+class _ChunkedPipeline:
+    """A non-transactional pipeline sent in chunks of ``chunk`` commands.
+
+    One MULTI/EXEC holding the whole snapshot would block Redis for every
+    other client while it ran; slot writes need no atomicity, the pointer
+    switch provides it.
+    """
+
+    def __init__(self, redis_client: Redis, chunk: int = _PIPELINE_CHUNK) -> None:
+        self._redis = redis_client
+        self._chunk = chunk
+        self._pipes: list[Any] = []
+        self._queued = chunk  # start a pipeline on the first command
+
+    def __getattr__(self, name: str) -> Any:
+        def queue(*args: Any, **kwargs: Any) -> None:
+            if self._queued >= self._chunk:
+                self._pipes.append(self._redis.pipeline(transaction=False))
+                self._queued = 0
+            getattr(self._pipes[-1], name)(*args, **kwargs)
+            self._queued += 1
+
+        return queue
+
+    async def execute(self) -> None:
+        pipes, self._pipes, self._queued = self._pipes, [], self._chunk
+        for pipe in pipes:
+            await pipe.execute()
 
 
 class RedisReferenceReader:
@@ -732,7 +851,16 @@ class RedisReferenceReader:
         namespace: str = DEFAULT_NAMESPACE,
     ) -> None:
         self._redis = redis_client
-        self._keys = ReferenceDataKeys(namespace)
+        self._namespace = namespace
+
+    async def _active_keys(self) -> ReferenceDataKeys:
+        """Keys of the snapshot slot the active pointer names right now.
+
+        Without a pointer the snapshot predates slots (or was seeded
+        directly by tests) and lives flat under the namespace.
+        """
+        slot = await self._redis.get(ReferenceDataKeys.active_pointer(self._namespace))
+        return ReferenceDataKeys(self._namespace, slot=_text(slot) if slot else None)
 
     async def is_ready(self) -> bool:
         meta = await self.get_meta()
@@ -747,14 +875,17 @@ class RedisReferenceReader:
         return generation is None or meta.get("source_generation") == generation
 
     async def get_meta(self) -> dict[str, Any]:
-        return _json_loads(await self._redis.get(self._keys.meta), {})
+        keys = await self._active_keys()
+        return _json_loads(await self._redis.get(keys.meta), {})
 
     async def get_station(self, station_id: int) -> dict[str, Any] | None:
-        raw = await self._redis.hget(self._keys.stations_by_id, str(station_id))
+        keys = await self._active_keys()
+        raw = await self._redis.hget(keys.stations_by_id, str(station_id))
         return _json_loads(raw, None)
 
     async def get_station_by_code(self, code: str) -> dict[str, Any] | None:
-        station_id = await self._redis.hget(self._keys.stations_by_code, code)
+        keys = await self._active_keys()
+        station_id = await self._redis.hget(keys.stations_by_code, code)
         if station_id is None:
             return None
         return await self.get_station(int(station_id))
@@ -762,12 +893,14 @@ class RedisReferenceReader:
     async def list_stations(
         self, page: int, size: int
     ) -> tuple[list[dict[str, Any]], int]:
-        ids = await self._get_ids(self._keys.station_ids)
+        keys = await self._active_keys()
+        ids = await self._get_ids(keys.station_ids)
         total = len(ids)
         page_ids = ids[(page - 1) * size : (page - 1) * size + size]
-        return await self._get_hash_payloads(self._keys.stations_by_id, page_ids), total
+        return await self._get_hash_payloads(keys.stations_by_id, page_ids), total
 
     async def search_stations(self, query: str, limit: int) -> list[dict[str, Any]]:
+        keys = await self._active_keys()
         tokens = list(dict.fromkeys(_TOKEN_RE.findall(query.lower())))
         if not tokens:
             return []
@@ -775,15 +908,13 @@ class RedisReferenceReader:
         for token in tokens:
             members = {
                 member.decode() if isinstance(member, bytes) else str(member)
-                for member in await self._redis.smembers(
-                    self._keys.station_search(token)
-                )
+                for member in await self._redis.smembers(keys.station_search(token))
             }
             station_ids = members if station_ids is None else station_ids & members
         if not station_ids:
             return []
         payloads = await self._get_hash_payloads(
-            self._keys.stations_by_id,
+            keys.stations_by_id,
             sorted(int(station_id) for station_id in station_ids),
         )
         normalised_query = _normalise_text(query)
@@ -801,7 +932,8 @@ class RedisReferenceReader:
         return payloads[:limit]
 
     async def get_route(self, route_id: int) -> dict[str, Any] | None:
-        raw = await self._redis.hget(self._keys.routes_by_id, str(route_id))
+        keys = await self._active_keys()
+        raw = await self._redis.hget(keys.routes_by_id, str(route_id))
         return _json_loads(raw, None)
 
     async def list_routes(
@@ -810,20 +942,23 @@ class RedisReferenceReader:
         size: int,
         route_type: str | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
+        keys = await self._active_keys()
         if route_type:
-            ids = await self._get_set_ids(self._keys.routes_by_type(route_type))
+            ids = await self._get_set_ids(keys.routes_by_type(route_type))
         else:
-            ids = await self._get_ids(self._keys.route_ids)
+            ids = await self._get_ids(keys.route_ids)
         total = len(ids)
         page_ids = ids[(page - 1) * size : (page - 1) * size + size]
-        return await self._get_hash_payloads(self._keys.routes_by_id, page_ids), total
+        return await self._get_hash_payloads(keys.routes_by_id, page_ids), total
 
     async def get_train(self, train_id: int) -> dict[str, Any] | None:
-        raw = await self._redis.hget(self._keys.trains_by_id, str(train_id))
+        keys = await self._active_keys()
+        raw = await self._redis.hget(keys.trains_by_id, str(train_id))
         return _json_loads(raw, None)
 
     async def get_train_by_number(self, train_number: str) -> dict[str, Any] | None:
-        train_id = await self._redis.hget(self._keys.trains_by_number, train_number)
+        keys = await self._active_keys()
+        train_id = await self._redis.hget(keys.trains_by_number, train_number)
         if train_id is None:
             return None
         return await self.get_train(int(train_id))
@@ -835,18 +970,20 @@ class RedisReferenceReader:
         train_type: str | None = None,
         route_id: int | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
+        keys = await self._active_keys()
         if train_type:
-            ids = await self._get_set_ids(self._keys.trains_by_type(train_type))
+            ids = await self._get_set_ids(keys.trains_by_type(train_type))
         elif route_id is not None:
-            ids = await self._get_set_ids(self._keys.trains_by_route(route_id))
+            ids = await self._get_set_ids(keys.trains_by_route(route_id))
         else:
-            ids = await self._get_ids(self._keys.train_ids)
+            ids = await self._get_ids(keys.train_ids)
         total = len(ids)
         page_ids = ids[(page - 1) * size : (page - 1) * size + size]
-        return await self._get_hash_payloads(self._keys.trains_by_id, page_ids), total
+        return await self._get_hash_payloads(keys.trains_by_id, page_ids), total
 
     async def get_schedule(self, schedule_id: int) -> dict[str, Any] | None:
-        raw = await self._redis.hget(self._keys.schedules_by_id, str(schedule_id))
+        keys = await self._active_keys()
+        raw = await self._redis.hget(keys.schedules_by_id, str(schedule_id))
         return _json_loads(raw, None)
 
     async def list_schedules(
@@ -857,19 +994,20 @@ class RedisReferenceReader:
         station_id: int | None = None,
         day_of_week: int | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
+        keys = await self._active_keys()
         if train_id is not None:
             payloads: list[dict[str, Any]] = _json_loads(
-                await self._redis.get(self._keys.schedules_by_train(train_id)),
+                await self._redis.get(keys.schedules_by_train(train_id)),
                 [],
             )
         elif station_id is not None:
             payloads = _json_loads(
-                await self._redis.get(self._keys.schedules_by_station(station_id)),
+                await self._redis.get(keys.schedules_by_station(station_id)),
                 [],
             )
         else:
-            ids = await self._get_ids(self._keys.schedule_ids)
-            payloads = await self._get_hash_payloads(self._keys.schedules_by_id, ids)
+            ids = await self._get_ids(keys.schedule_ids)
+            payloads = await self._get_hash_payloads(keys.schedules_by_id, ids)
         if day_of_week is not None:
             payloads = [
                 payload
@@ -886,8 +1024,9 @@ class RedisReferenceReader:
         train_id: int,
         day_of_week: int | None = None,
     ) -> list[dict[str, Any]]:
+        keys = await self._active_keys()
         payloads: list[dict[str, Any]] = _json_loads(
-            await self._redis.get(self._keys.schedules_by_train(train_id)), []
+            await self._redis.get(keys.schedules_by_train(train_id)), []
         )
         if day_of_week is not None:
             payloads = [
@@ -904,8 +1043,9 @@ class RedisReferenceReader:
         station_id: int,
         day_of_week: int | None = None,
     ) -> list[dict[str, Any]]:
+        keys = await self._active_keys()
         payloads: list[dict[str, Any]] = _json_loads(
-            await self._redis.get(self._keys.schedules_by_station(station_id)),
+            await self._redis.get(keys.schedules_by_station(station_id)),
             [],
         )
         if day_of_week is not None:
@@ -919,10 +1059,11 @@ class RedisReferenceReader:
         return payloads
 
     async def get_station_ids_with_schedules(self) -> set[int]:
-        ids = await self._get_ids(self._keys.schedule_ids)
+        keys = await self._active_keys()
+        ids = await self._get_ids(keys.schedule_ids)
         if not ids:
             return set()
-        payloads = await self._get_hash_payloads(self._keys.schedules_by_id, ids)
+        payloads = await self._get_hash_payloads(keys.schedules_by_id, ids)
         station_ids: set[int] = set()
         for payload in payloads:
             station_id = payload.get("station_id")
@@ -953,12 +1094,13 @@ class RedisReferenceReader:
         self,
         train_ids: list[int],
     ) -> dict[int, list[dict[str, Any]]]:
+        keys = await self._active_keys()
         grouped: dict[int, list[dict[str, Any]]] = {}
         if not train_ids:
             return grouped
         pipe = self._redis.pipeline()
         for train_id in train_ids:
-            pipe.get(self._keys.schedules_by_train(train_id))
+            pipe.get(keys.schedules_by_train(train_id))
         raw_payloads = await pipe.execute()
         for train_id, raw in zip(train_ids, raw_payloads, strict=False):
             grouped[train_id] = _json_loads(raw, [])
@@ -968,11 +1110,12 @@ class RedisReferenceReader:
         self,
         train_ids: list[int],
     ) -> dict[int, dict[str, Any]]:
+        keys = await self._active_keys()
         if not train_ids:
             return {}
         pipe = self._redis.pipeline()
         for train_id in train_ids:
-            pipe.get(self._keys.train_geometry(train_id))
+            pipe.get(keys.train_geometry(train_id))
         raw_payloads = await pipe.execute()
         return {
             train_id: _json_loads(raw, {})
@@ -980,24 +1123,27 @@ class RedisReferenceReader:
         }
 
     async def get_network_edges(self) -> list[dict[str, Any]]:
-        return _json_loads(await self._redis.get(self._keys.network_edges), [])
+        keys = await self._active_keys()
+        return _json_loads(await self._redis.get(keys.network_edges), [])
 
     async def get_network_nodes(self) -> list[dict[str, Any]]:
-        return _json_loads(await self._redis.get(self._keys.network_nodes), [])
+        keys = await self._active_keys()
+        return _json_loads(await self._redis.get(keys.network_nodes), [])
 
     async def get_topology(self) -> dict[str, Any]:
-        return _json_loads(await self._redis.get(self._keys.topology), {})
+        keys = await self._active_keys()
+        return _json_loads(await self._redis.get(keys.topology), {})
 
     async def get_adjacency(
         self, *, include_synthetic: bool = True
     ) -> dict[str, list[int]]:
-        key = (
-            self._keys.adjacency if include_synthetic else self._keys.physical_adjacency
-        )
+        keys = await self._active_keys()
+        key = keys.adjacency if include_synthetic else keys.physical_adjacency
         return _json_loads(await self._redis.get(key), {})
 
     async def get_route_edges(self, route_id: int) -> list[dict[str, Any]]:
-        return _json_loads(await self._redis.get(self._keys.route_edges(route_id)), [])
+        keys = await self._active_keys()
+        return _json_loads(await self._redis.get(keys.route_edges(route_id)), [])
 
     async def get_all_trains_for_simulation(
         self,
@@ -1005,9 +1151,10 @@ class RedisReferenceReader:
         skip: int,
         limit: int,
     ) -> list[dict[str, Any]]:
-        ids = await self._get_ids(self._keys.train_ids)
+        keys = await self._active_keys()
+        ids = await self._get_ids(keys.train_ids)
         return await self._get_hash_payloads(
-            self._keys.trains_by_id,
+            keys.trains_by_id,
             ids[skip : skip + limit],
         )
 
@@ -1043,11 +1190,12 @@ class RedisReferenceReader:
 
         Values are ``None`` for trains without a usable plan.
         """
+        keys = await self._active_keys()
         if not train_ids:
             return {}
         pipe = self._redis.pipeline()
         for train_id in train_ids:
-            pipe.get(self._keys.movement_plan_by_train(train_id))
+            pipe.get(keys.movement_plan_by_train(train_id))
         raw_values = await pipe.execute()
         result: dict[int, PlannedTrainRun | None] = {}
         for train_id, raw in zip(train_ids, raw_values, strict=False):

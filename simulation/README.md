@@ -20,7 +20,10 @@ Every `PUBLISH_INTERVAL_SECONDS` the worker:
    within one lease TTL;
 2. makes sure the **reference snapshot** (`sim:ref:v1:*`) exists and matches
    the generation `raildbsetup` last published, rebuilding it from PostgreSQL
-   under a lock otherwise;
+   under a lock otherwise. A rebuild writes into a fresh slot
+   (`sim:ref:v1:data:{slot}:*`) and switches the `sim:ref:v1:active` pointer
+   only when the slot is complete, so readers keep the previous snapshot during
+   the load and after a failed one;
 3. runs the `TrajectoryEngine` for every train that is running or about to
    depart, applying live delays from `tts:train_delays`;
 4. writes trajectories, stop sequences and map payloads in one Redis

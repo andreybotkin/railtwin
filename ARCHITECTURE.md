@@ -103,7 +103,8 @@ sequenceDiagram
     W->>R: GET reference-data generation
     alt generation changed or snapshot missing
         W->>P: load stations, routes, trains, schedules, plans
-        W->>R: write sim:ref:v1:* snapshot
+        W->>R: write snapshot into a new slot sim:ref:v1:data:{slot}:*
+        W->>R: SET sim:ref:v1:active {slot} GET; EXPIRE old slot 120 s
     end
     W->>R: GET tts:train_delays
     W->>W: build trajectories (physics, LegCache)
@@ -150,7 +151,7 @@ payload shapes are Pydantic models in
 | `train:stopsequence:{id}` | worker | gateway | `list[StopSequenceItem]` |
 | `train:route:{id}` | worker | gateway | `TrainRoute`, the whole route polyline; rewritten only when it changes, TTL 1 h |
 | `map:stations:all`, `map:network_edges:all`, `system:topology:metadata` | worker | gateway | map payloads |
-| `sim:ref:v1:*` | worker | simulation-api, worker | reference-data snapshot |
+| `sim:ref:v1:active`, `sim:ref:v1:data:{slot}:*` | worker | simulation-api, worker | reference-data snapshot; a reload writes a new slot and then switches the pointer, the old slot expires after 120 s |
 | `system:reference-data:generation` | raildbsetup | worker | load marker |
 | `tts:train_delays` | collector | worker | `{train_number: minutes}`, TTL 2 h |
 | `system:locks:simulation-worker-leader` | worker | worker | leader lease (`SET NX PX`) |
