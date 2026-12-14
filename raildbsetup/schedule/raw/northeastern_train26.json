@@ -1,8 +1,48 @@
 {
   "name": "Special Express No. 26",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=26&lang=eng",
+  "badge": "sleeper",
+  "distance": "614",
+  "photoalbum": "https://www.thaitrainguide.com/trains/cnr-sleeper",
+  "type": "Locomotive",
+  "prices": [
+    {
+      "class": "1st",
+      "min": 1350,
+      "max": 2350
+    },
+    {
+      "class": "2nd",
+      "min": 894,
+      "max": 994
+    }
+  ],
+  "prices_note": "Prices are for the full route and vary by seat type.",
+  "prices_url": "../farecalculator.html",
+  "facilities": {
+    "classes": [
+      "1st",
+      "2nd"
+    ],
+    "climate": "ac",
+    "seating": [
+      "sleeper-beds"
+    ],
+    "dining": true,
+    "luggage": true,
+    "toilet": true,
+    "carriages": [
+      "1st-class-cabin",
+      "2nd-class-sleeper"
+    ],
+    "photos": {
+      "1st-class-cabin": "../photos/1st-class-sleeper-cnr/",
+      "2nd-class-sleeper": "../photos/2nd-class-sleeper-cnr/",
+      "toilets": "../photos/2nd-class-cnr-toilet/"
+    }
+  },
   "notes": [
-    "Special Express service with air-conditioned sleeping cars using a CNR trainset. It runs from Nong Khai to Bangkok (Krung Thep Aphiwat). There are 1st Class private cabins and shared 2nd Class cars. One car is designed for wheelchair users and includes a wheelchair lift and accessible toilets. There is also a women-only car for women and young children. This train has a dining car. Advance booking is recommended, as this is a popular train and route."
+    "A Special Express overnight service operated by a modern air-conditioned CNR trainset, running from Nong Khai to Bangkok (Krung Thep Aphiwat Central Terminal). The train offers 1st Class private cabins for one or two passengers and open-plan 2nd Class sleeper carriages with individual berths along each side, each with privacy curtains, reading lights, and its own power outlet. Seats in 2nd Class are converted into beds by staff in the evening, with clean bedding provided, and lower berths are generally preferred as they are further from the lights and air-conditioning vents and include a window. One carriage is specially designed for wheelchair users, with a lift and accessible toilets, while another is reserved for women and young children. A dining car serves hot meals and drinks during the journey. Toilets are Western-style, similar to those found on aeroplanes, and the 1st Class carriage also includes a hot-water shower room. Carry-on sized luggage can be stored under the seats, while larger suitcases are typically placed in the aisle. CCTV operates throughout the train, contributing to a high level of safety. This is one of the most comfortable and popular overnight options on this route, so advance booking is strongly recommended.  The reverse journey from Bangkok to Nong Khai operates as <a href=\"https://www.thaitracks.com/timetable/trains.html?id=25\">Special Express No. 25</a>."
   ],
   "timetable": [
     {

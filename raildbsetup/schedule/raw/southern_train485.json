@@ -1,16 +1,20 @@
 {
   "name": "Local No. 485",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=485&lang=eng",
+  "type": "Locomotive",
   "notes": [
-    "Local service between Kanchanaburi and Nam Tok.",
-    "Tickets can be purchased on the day of travel.",
-    "Stops at all stations along the route."
+    "This is an early morning ordinary service operating between Kanchanaburi and Nam Tok along the historic Death Railway, built during World War II by Prisoners of War and forced Asian labourers. Departing around sunrise, it offers some of the most atmospheric views on the line as the train passes through misty countryside and along the famous wooden viaduct at Tham Krasae. It is also typically less crowded than the main services from Bangkok, making it a good option for early risers seeking a quieter journey. The train uses 3rd Class carriages with fans and open windows, and tickets are bought at the station shortly before departure with no reserved seating. The return journey to Kanchanaburi is operated by <a href=\"https://www.thaitracks.com/timetable/trains.html?id=486\">Ordinary No. 486</a>"
   ],
   "timetable": [
     {
       "station": "Kanchanaburi",
       "arrival": "-",
       "departure": "06:02"
+    },
+    {
+      "station": "Saphan Kwae Yai",
+      "arrival": "06:06",
+      "departure": "06:07"
     },
     {
       "station": "Khao Pun",
@@ -66,6 +70,11 @@
       "station": "Lumsum",
       "arrival": "07:21",
       "departure": "07:22"
+    },
+    {
+      "station": "Saphan Tam Krasae",
+      "arrival": "07:27",
+      "departure": "07:28"
     },
     {
       "station": "Wang Pho",

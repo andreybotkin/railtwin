@@ -158,10 +158,38 @@ class ScheduleService:
         if not station:
             return None
 
+        terminals = await self._terminals(
+            sorted({int(s["train_id"]) for s in schedules})
+        )
+        responses = []
+        for payload in schedules:
+            response = self._payload_to_response(payload)
+            origin, destination = terminals.get(response.train_id, (None, None))
+            responses.append(
+                response.model_copy(
+                    update={"origin": origin, "destination": destination}
+                )
+            )
         return StationScheduleResponse(
             station=StationSummary.model_validate(station),
-            schedules=[self._payload_to_response(s) for s in schedules],
+            schedules=responses,
         )
+
+    async def _terminals(
+        self, train_ids: list[int]
+    ) -> dict[int, tuple[StationSummary | None, StationSummary | None]]:
+        """First and last stop of each train, from one pipelined Redis read."""
+        by_train = await self.reader.get_schedules_by_trains(train_ids)
+        terminals: dict[int, tuple[StationSummary | None, StationSummary | None]] = {}
+        for train_id, stops in by_train.items():
+            if not stops:
+                continue
+            ordered = sorted(stops, key=lambda stop: stop.get("sequence", 0))
+            terminals[train_id] = (
+                _station_summary(ordered[0]),
+                _station_summary(ordered[-1]),
+            )
+        return terminals
 
     async def get_upcoming_departures(
         self,
@@ -188,3 +216,8 @@ class ScheduleService:
             limit=limit,
         )
         return [self._payload_to_response(s) for s in schedules]
+
+
+def _station_summary(stop: dict[str, Any]) -> StationSummary | None:
+    station = stop.get("station")
+    return StationSummary.model_validate(station) if station else None

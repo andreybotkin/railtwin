@@ -118,3 +118,72 @@ def test_requests_get_a_request_id_and_metrics_are_exposed(client: TestClient) -
 
     assert response.headers["X-Request-ID"] == "abc-123"
     assert "http_requests_total" in client.get("/metrics").text
+
+
+def _stop(train_id: int, sequence: int, station: dict, time: str) -> dict:
+    summary = {key: station[key] for key in ("id", "name", "name_th", "code")}
+    return {
+        "id": train_id * 100 + sequence,
+        "train_id": train_id,
+        "station_id": station["id"],
+        "station_name": station["name"],
+        "arrival_time": time,
+        "departure_time": time,
+        "arrival_day_offset": 0,
+        "departure_day_offset": 0,
+        "day_of_week": None,
+        "platform": None,
+        "sequence": sequence,
+        "route_station_id": None,
+        "distance_from_origin_km": None,
+        "route_progress": None,
+        "train": {
+            "id": train_id,
+            "train_number": str(train_id),
+            "train_type": "rapid",
+            "name": None,
+        },
+        "station": summary,
+    }
+
+
+def test_station_schedule_tells_each_trains_direction(
+    client: TestClient, seed: fakeredis.FakeRedis
+) -> None:
+    """Every service at a station carries its run's first and last stop."""
+    _load_reference_data(seed)
+    ayutthaya = {
+        **BANGKOK,
+        "id": 2,
+        "name": "Ayutthaya",
+        "name_th": "อยุธยา",
+        "code": "AYA",
+    }
+    chiang_mai = {
+        **BANGKOK,
+        "id": 3,
+        "name": "Chiang Mai",
+        "name_th": "เชียงใหม่",
+        "code": "CMI",
+    }
+    northbound = [
+        _stop(7, 1, BANGKOK, "08:00:00"),
+        _stop(7, 2, ayutthaya, "09:30:00"),
+        _stop(7, 3, chiang_mai, "20:00:00"),
+    ]
+    southbound = [
+        _stop(8, 1, chiang_mai, "06:00:00"),
+        _stop(8, 2, ayutthaya, "16:30:00"),
+        _stop(8, 3, BANGKOK, "18:00:00"),
+    ]
+    seed.set(KEYS.schedules_by_train(7), json.dumps(northbound))
+    seed.set(KEYS.schedules_by_train(8), json.dumps(southbound))
+    seed.set(KEYS.schedules_by_station(2), json.dumps([northbound[1], southbound[1]]))
+
+    response = client.get("/api/v1/schedules/station/2")
+
+    assert response.status_code == 200
+    by_train = {s["train_id"]: s for s in response.json()["schedules"]}
+    assert by_train[7]["origin"]["code"] == "BKK"
+    assert by_train[7]["destination"]["name_th"] == "เชียงใหม่"
+    assert by_train[8]["destination"]["code"] == "BKK"

@@ -902,10 +902,14 @@ export interface components {
       departure_day_offset: number;
       /** Departure Time */
       departure_time: string | null;
+      /** @description Last stop of the train's run; set on station schedules. */
+      destination: components['schemas']['StationSummary'] | null;
       /** Distance From Origin Km */
       distance_from_origin_km: number | null;
       /** Id */
       id: number;
+      /** @description First stop of the train's run; set on station schedules, where it tells the direction of each service. */
+      origin: components['schemas']['StationSummary'] | null;
       /** Platform */
       platform: string | null;
       /** Route Progress */
@@ -1046,6 +1050,7 @@ export interface components {
      *         id: Station ID.
      *         name: Station name.
      *         code: Station code.
+     *         name_th: Thai station name, when known.
      */
     StationSummary: {
       /** Code */
@@ -1054,6 +1059,8 @@ export interface components {
       id: number;
       /** Name */
       name: string;
+      /** Name Th */
+      name_th: string | null;
     };
     /**
      * TrainListResponse

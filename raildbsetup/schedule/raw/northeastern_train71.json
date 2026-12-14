@@ -1,10 +1,38 @@
 {
   "name": "Express No. 71",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=71&lang=eng",
+  "distance": "568",
+  "type": "DMU Railcar",
+  "prices": [
+    {
+      "class": "2nd",
+      "subtype": "air",
+      "min": 479,
+      "max": 479
+    },
+    {
+      "class": "3rd",
+      "subtype": "fan",
+      "min": 245,
+      "max": 245
+    }
+  ],
+  "prices_note": "Prices are for the full route and vary by seat type.",
+  "prices_url": "../farecalculator.html",
+  "facilities": {
+    "classes": [
+      "2nd",
+      "3rd"
+    ],
+    "climate": "mixed",
+    "seating": [
+      "seats"
+    ],
+    "dining": false,
+    "luggage": true
+  },
   "notes": [
-    "Express service with air-conditioned cars.",
-    "Advance booking is recommended.",
-    "Runs Bangkok (Krung Thep Aphiwat) to Ubon Ratchathani."
+    "A daytime Rapid service operating between Bangkok (Krung Thep Aphiwat Central Terminal) and Ubon Ratchathani using an older diesel railcar. The train consists of two carriages with 3rd Class seating featuring open windows and fans, plus one 2nd Class air-conditioned carriage. In this carriage, seats are fixed and do not rotate, so about half face the direction of travel while the remainder face backward. This service is slower and more basic than the modern <a href=\"https://www.thaitracks.com/timetable/trains.html?id=21\">Special Express No. 21</a>, but it offers a breezy open-window experience that some travellers prefer. It is a practical option for those who do not mind simpler facilities and a longer journey, while passengers seeking a more comfortable air-conditioned ride may wish to choose the newer Special Express service instead."
   ],
   "timetable": [
     {

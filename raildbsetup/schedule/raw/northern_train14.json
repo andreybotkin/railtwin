@@ -1,8 +1,66 @@
 {
   "name": "Special Express No. 14",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=14&lang=eng",
+  "badge": "sleeper",
+  "distance": "744",
+  "type": "Locomotive",
+  "prices": [
+    {
+      "class": "1st",
+      "min": 1246,
+      "max": 1946
+    },
+    {
+      "class": "2nd",
+      "min": 768,
+      "max": 838
+    },
+    {
+      "class": "2nd",
+      "subtype": "fan",
+      "min": 468,
+      "max": 468
+    },
+    {
+      "class": "3rd",
+      "subtype": "fan",
+      "min": 310,
+      "max": 310
+    }
+  ],
+  "prices_note": "Prices are for the full route and vary by seat type.",
+  "prices_url": "../farecalculator.html",
+  "facilities": {
+    "classes": [
+      "1st",
+      "2nd",
+      "3rd"
+    ],
+    "climate": "mixed",
+    "seating": [
+      "seats",
+      "sleeper-beds"
+    ],
+    "dining": true,
+    "luggage": true,
+    "toilet": true,
+    "carriages": [
+      "1st-class-cabin",
+      "2nd-class-sleeper",
+      "2nd-class-seat-fan",
+      "3rd-class-seat-fan"
+    ],
+    "photos": {
+      "1st-class-cabin": "../photos/1st-class-cabin/",
+      "2nd-class-sleeper": "../photos/2nd-class-sleeper/",
+      "2nd-class-seat-fan": "../photos/2nd-class-seat-fan/",
+      "3rd-class-seat-fan": "../photos/3rd-class-seat-fan/",
+      "dining-car": "../photos/dining-car-fan/",
+      "toilets": "../photos/toilets/"
+    }
+  },
   "notes": [
-    "Special Express service with air-conditioned sleeping cars. It runs from Chiang Mai to Bangkok (Krung Thep Aphiwat). There are 1st Class private cabins and shared 2nd Class sleeper cars. There are also 2nd and 3rd Class cars with seats, fans and open windows. This train has a dining car. Advance booking is recommended, as this is a popular route."
+    "A Special Express overnight service using older air-conditioned sleeper carriages, running from Chiang Mai to Bangkok (Krung Thep Aphiwat Central Terminal) on the same route as the newer CNR trainset. This mixed train includes 1st Class private cabins for one or two passengers and open-plan 2nd Class sleeper carriages with individual berths and privacy curtains, as well as 2nd and 3rd Class seated cars with fans and open windows for budget travellers. Bedding is provided in the sleeper cars, but power outlets are limited and not guaranteed for each berth, so bringing a power bank is recommended. Toilets are a mix of Western and squat styles. In sleeper carriages, luggage is typically stored on racks or in the aisle, while seated cars have overhead racks. A dining car serves hot meals and drinks during the journey. Although older and less modern than the CNR service, this train remains a popular and economical option on this route, so advance booking is recommended, especially during busy travel periods. The return journey from Bangkok to Chiang Mai operates as  <a href=\"https://www.thaitracks.com/timetable/trains.html?id=13\">Special Express No. 13</a>."
   ],
   "timetable": [
     {

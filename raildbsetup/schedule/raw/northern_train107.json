@@ -1,10 +1,44 @@
 {
   "name": "Rapid No. 107",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=107&lang=eng",
+  "badge": "sleeper",
+  "distance": "527",
+  "type": "QSY Locomotive",
+  "prices": [
+    {
+      "class": "2nd",
+      "min": 616,
+      "max": 706
+    },
+    {
+      "class": "2nd",
+      "subtype": "fan",
+      "min": 316,
+      "max": 316
+    },
+    {
+      "class": "3rd",
+      "subtype": "fan",
+      "min": 199,
+      "max": 199
+    }
+  ],
+  "prices_note": "Prices are for the full route and vary by seat type.",
+  "prices_url": "../farecalculator.html",
+  "facilities": {
+    "classes": [
+      "2nd",
+      "3rd"
+    ],
+    "climate": "mixed",
+    "seating": [
+      "seats, sleeper-beds"
+    ],
+    "dining": false,
+    "luggage": true
+  },
   "notes": [
-    "Rapid service.",
-    "Advance booking is recommended.",
-    "Runs Bangkok (Krung Thep Aphiwat) to Den Chai."
+    "A Rapid service operating between Bangkok (Krung Thep Aphiwat Central Terminal) and Den Chai, about 200 kilometres south of Chiang Mai. This mixed train includes 2nd Class air-conditioned sleeper carriages as well as 2nd and 3rd Class seated cars with fans and open windows. There is no dining car, so passengers in the sleeper carriages should bring their own food and drinks, although food vendors regularly board the seated cars at stations along the route. Toilets are a mix of Western-style and squat types. While slower and more basic than the Special Express and Express services, this train provides a useful option for travellers heading to destinations in northern Thailand south of Chiang Mai."
   ],
   "timetable": [
     {

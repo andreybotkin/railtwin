@@ -1,8 +1,44 @@
 {
   "name": "Rapid No. 133",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=133&lang=eng",
+  "badge": "international",
+  "distance": "614",
+  "type": "QSY Locomotive",
+  "prices": [
+    {
+      "class": "2nd",
+      "min": 784,
+      "max": 874
+    },
+    {
+      "class": "2nd",
+      "subtype": "air",
+      "min": 574,
+      "max": 574
+    },
+    {
+      "class": "3rd",
+      "subtype": "fan",
+      "min": 281,
+      "max": 281
+    }
+  ],
+  "prices_note": "Prices are for the full route and vary by seat type.",
+  "prices_url": "../farecalculator.html",
+  "facilities": {
+    "classes": [
+      "2nd",
+      "3rd"
+    ],
+    "climate": "mixed",
+    "seating": [
+      "seats, sleeper-beds"
+    ],
+    "dining": false,
+    "luggage": true
+  },
   "notes": [
-    "Overnight Rapid service with mixed seating and sleeping cars. It runs from Bangkok (Krung Thep Aphiwat) to Vientiane (Khamsavath) in Laos. Thai immigration is done at Nong Khai Station and Laos immigration at Vientiane (Khamsavath) Station. The train has 2nd and 3rd Class seats with fans, 2nd Class seats with air-conditioning, and 2nd class sleeper carriages. Advance booking is recommended as there are only two sleeper carriages. Your alternative is to take Special Express No. 25 and then switch to this train in Nong Khai to cross the border."
+    "An overnight Rapid international service operating between Bangkok (Krung Thep Aphiwat Central Terminal) and Vientiane (Khamsavath) in Laos, using a mix of seating and sleeping cars. The train includes 3rd Class seated carriages with fans and open windows, air-conditioned 2nd Class seating, and a limited number of 2nd Class sleeper carriages. Thai immigration is completed at Nong Khai Station before the train crosses the Mekong River, while Lao immigration takes place on arrival at Vientiane (Khamsavath) Station. As there are only two sleeper carriages, advance booking is strongly recommended. An alternative option is to travel on <a href=\"https://www.thaitracks.com/timetable/trains.html?id=25\">Special Express No. 25</a> to Nong Khai and transfer there to this train for the cross-border section. The return journey from to Bangkok operates as  <a href=\"https://www.thaitracks.com/timetable/trains.html?id=10\">Rapid No. 134</a>."
   ],
   "timetable": [
     {

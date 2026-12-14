@@ -954,6 +954,17 @@
             ],
             "title": "Departure Time"
           },
+          "destination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last stop of the train's run; set on station schedules."
+          },
           "distance_from_origin_km": {
             "anyOf": [
               {
@@ -969,6 +980,17 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First stop of the train's run; set on station schedules, where it tells the direction of each service."
           },
           "platform": {
             "anyOf": [
@@ -1077,7 +1099,9 @@
           "train_id",
           "station_id",
           "train",
-          "station"
+          "station",
+          "origin",
+          "destination"
         ],
         "title": "ScheduleResponse",
         "type": "object"
@@ -1274,7 +1298,7 @@
         "type": "object"
       },
       "StationSummary": {
-        "description": "Minimal station info for use in other responses.\n\nAttributes:\n    id: Station ID.\n    name: Station name.\n    code: Station code.",
+        "description": "Minimal station info for use in other responses.\n\nAttributes:\n    id: Station ID.\n    name: Station name.\n    code: Station code.\n    name_th: Thai station name, when known.",
         "properties": {
           "code": {
             "title": "Code",
@@ -1287,12 +1311,24 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "name_th": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Th"
           }
         },
         "required": [
           "id",
           "name",
-          "code"
+          "code",
+          "name_th"
         ],
         "title": "StationSummary",
         "type": "object"

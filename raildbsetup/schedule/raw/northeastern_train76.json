@@ -1,10 +1,38 @@
 {
   "name": "Express No. 76",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=76&lang=eng",
+  "distance": "568",
+  "type": "DMU Railcar",
+  "prices": [
+    {
+      "class": "2nd",
+      "subtype": "air",
+      "min": 494,
+      "max": 494
+    },
+    {
+      "class": "3rd",
+      "subtype": "fan",
+      "min": 251,
+      "max": 251
+    }
+  ],
+  "prices_note": "Prices are for the full route and vary by seat type.",
+  "prices_url": "../farecalculator.html",
+  "facilities": {
+    "classes": [
+      "2nd",
+      "3rd"
+    ],
+    "climate": "mixed",
+    "seating": [
+      "seats"
+    ],
+    "dining": false,
+    "luggage": true
+  },
   "notes": [
-    "Daytime Express service with air-conditioned cars.",
-    "Advance booking is recommended.",
-    "Runs Nong Khai to Bangkok (Krung Thep Aphiwat)."
+    "A daytime Rapid service operating between Nong Khai and Bangkok (Krung Thep Aphiwat Central Terminal) using an older diesel railcar. The train typically consists of two carriages with 3rd Class seating featuring open windows and fans, plus one 2nd Class air-conditioned carriage. Seats are fixed and do not rotate, so about half face the direction of travel while the remainder face backward. This service is slower and more basic than the modern Special Express options on the route, but it offers a breezy open-window experience that some travellers prefer. It is a practical choice for those who do not mind simpler facilities and a longer journey while travelling through the Northeast."
   ],
   "timetable": [
     {

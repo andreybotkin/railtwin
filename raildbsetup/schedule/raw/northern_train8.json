@@ -1,8 +1,40 @@
 {
   "name": "Special Express No. 8",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=8&lang=eng",
+  "badge": "express",
+  "distance": "744",
+  "type": "Daewoo DMU",
+  "prices": [
+    {
+      "class": "2nd",
+      "min": 558,
+      "max": 558
+    }
+  ],
+  "prices_note": "Prices are for the full route and vary by seat type.",
+  "prices_url": "../farecalculator.html",
+  "facilities": {
+    "classes": [
+      "2nd"
+    ],
+    "climate": "ac",
+    "seating": [
+      "seats"
+    ],
+    "dining": false,
+    "luggage": true,
+    "toilet": true,
+    "carriages": [
+      "2nd-class-seat-ac"
+    ],
+    "photos": {
+      "2nd-class-seat-ac": "../photos/2nd-class-seat-ac-daewoo/",
+      "luggage": "../photos/luggage-daewoo/",
+      "toilets": "../photos/toilets-daewoo/"
+    }
+  },
   "notes": [
-    "Special Express service with three air-conditioned seating cars. It runs from Chiang Mai to Bangkok (Krung Thep Aphiwat) during the day. This is a Daewoo diesel railcar with reclining seats that face direction of travel. It is the fastest train on this route. Advance booking is recommended."
+    "A Special Express daytime service operated by a three-car air-conditioned Daewoo diesel railcar, running from Chiang Mai to Bangkok (Krung Thep Aphiwat). This train features comfortable reclining seats that face the direction of travel, generous legroom, drop-down tables, and curtains to block strong sunlight, making it one of the most comfortable daytime options and also the fastest on this route. It is popular with travellers heading to Phitsanulok, Nakhon Sawan, Lop Buri, and Ayutthaya. Luggage can be stored on overhead racks, with additional space for larger suitcases at one end of each carriage. There is no onboard catering; staff may be able to arrange for meals to be brought onboard around lunchtime, but this is not guaranteed, so passengers are advised to bring their own food, snacks, and drinks. Power outlets are extremely limited, so bringing a power bank is recommended. Advance booking is advised, especially on public holidays. The reverse journey to Chiang Mai operates as <a href=\"https://www.thaitracks.com/timetable/trains.html?id=8\">Special Express No. 8</a>."
   ],
   "timetable": [
     {

@@ -111,6 +111,7 @@ class StationSummary(WireModel):
         id: Station ID.
         name: Station name.
         code: Station code.
+        name_th: Thai station name, when known.
     """
 
     model_config = ConfigDict(from_attributes=True)
@@ -118,6 +119,7 @@ class StationSummary(WireModel):
     id: int
     name: str
     code: str
+    name_th: str | None = None
 
 
 class NearbyStation(WireModel):

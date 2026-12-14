@@ -2,6 +2,8 @@
   "name": "Special Express No. 45",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=45&lang=eng",
   "station_list": "https://www.railway.co.th/SRTTimetable/stationList?Startstation=1001&lang=eng",
+  "badge": "sleeper",
+  "type": "Locomotive",
   "notes": [
     "Special Express overnight sleeper service. It runs from Bangkok (Krung Thep Aphiwat) to Padang Besar. This train provides air-conditioned second-class sleepers and is popular for travelers heading to the Malaysian border. Advance booking is highly recommended as there are only two sleeper carriages. At Hat Yai Junction, they will add a couple of 3rd Class carriages for people to cross the border. Tickets for these carriages cost 50 baht and can only be bought at the station."
   ],

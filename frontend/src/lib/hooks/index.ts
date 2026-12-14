@@ -16,6 +16,7 @@ import type {
 export { useTrajectoryStream } from './useTrajectoryStream';
 export { useBottomSheetDrag } from './useBottomSheetDrag';
 export type { SheetType } from './useBottomSheetDrag';
+export { useStationDeepLink } from './useStationDeepLink';
 
 export function useStationSchedule(
   stationId: number | null

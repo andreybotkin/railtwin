@@ -995,7 +995,8 @@ export default function RailMap({ onLocateReady }: RailMapProps) {
       duration: 900,
     });
     requestFlyTo(null);
-  }, [flyTo, requestFlyTo]);
+    // styleRevision: a request made before the map existed is served once it does.
+  }, [flyTo, requestFlyTo, styleRevision]);
 
   const locating = useRef(false);
   const locate = useCallback(() => {

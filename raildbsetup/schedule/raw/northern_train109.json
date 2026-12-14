@@ -1,10 +1,44 @@
 {
   "name": "Rapid No. 109",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=109&lang=eng",
+  "badge": "sleeper",
+  "distance": "744",
+  "type": "QSY Locomotive",
+  "prices": [
+    {
+      "class": "2nd",
+      "min": 688,
+      "max": 758
+    },
+    {
+      "class": "2nd",
+      "subtype": "fan",
+      "min": 388,
+      "max": 388
+    },
+    {
+      "class": "3rd",
+      "subtype": "fan",
+      "min": 230,
+      "max": 230
+    }
+  ],
+  "prices_note": "Prices are for the full route and vary by seat type.",
+  "prices_url": "../farecalculator.html",
+  "facilities": {
+    "classes": [
+      "2nd",
+      "3rd"
+    ],
+    "climate": "mixed",
+    "seating": [
+      "seats, sleeper-beds"
+    ],
+    "dining": false,
+    "luggage": true
+  },
   "notes": [
-    "Rapid service.",
-    "Advance booking is recommended.",
-    "Runs Bangkok (Krung Thep Aphiwat) to Chiang Mai."
+    "A Rapid overnight service with air-conditioned sleeping cars, running from Bangkok (Krung Thep Aphiwat Central Terminal) to Chiang Mai. Similar in layout to the Express service, this mixed train offers open-plan 2nd Class air-conditioned sleeper carriages with individual berths and privacy curtains, along with 2nd and 3rd Class seated cars with fans and open windows for budget travellers, and there are no 1st Class cabins. Bedding is provided in the sleeper cars, though power outlets are limited and not guaranteed for each berth, so bringing a power bank is recommended. Toilets are typically a mix of Western and squat styles. Unlike the faster services, there is no dining car, so passengers in the sleeper carriage should bring their own food and drinks. Food vendors will board the other carriages throughout the night. The train arrives in Chiang Mai very early in the morning at around 4:00 am, which many travellers find inconvenient, though it may suit those connecting onward or looking for a lower-fare option. Advance booking is still recommended during busy travel periods.<BR><BR>&#128653; <a href=\"https://12go.asia/en/travel/bangkok/chiang-mai/?z=1325\" target=\"_blank\">Alternative Transport</a> | &#128716; <a href=\"https://www.trip.com/t/aA8nQAAGpT2\" target=\"_blank\">Hotels in Chiang Mai</a> | &#10024; <a href=\"https://gyg.me/YMybwH4O\" target=\"_blank\">What to do</a>"
   ],
   "timetable": [
     {

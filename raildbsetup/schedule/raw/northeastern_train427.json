@@ -1,10 +1,10 @@
 {
   "name": "Local No. 427",
   "link": "",
+  "distance": "311",
+  "type": "RHN DMU",
   "notes": [
-    "Local service with 3rd class seating cars.",
-    "Tickets can be purchased on the day of travel.",
-    "Runs Nakhon Ratchasima to Ubon Ratchathani."
+    "This is a local diesel railcar that runs between Nakhon Ratchasima and Ubon Ratchathani. It has 3rd Class carriages with fans and open windows. Major stops include Buri Ram, Surin, and Si Sa Ket. Tickets can only be bought at the station and only up to two hours before departure. You cannot buy tickets on D-Ticket. There is no reserved seating and so tickets never sell out. The reverse journey to Nakhon Ratchasima is done by <a href=\"https://www.thaitracks.com/timetable/trains.html?id=426\">Local No. 426</a> train."
   ],
   "timetable": [
     {

@@ -1,10 +1,38 @@
 {
   "name": "Rapid No. 136",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=136&lang=eng",
+  "distance": "568",
+  "type": "Locomotive",
+  "prices": [
+    {
+      "class": "2nd",
+      "subtype": "fan",
+      "min": 329,
+      "max": 329
+    },
+    {
+      "class": "3rd",
+      "subtype": "fan",
+      "min": 205,
+      "max": 205
+    }
+  ],
+  "prices_note": "Prices are for the full route and vary by seat type.",
+  "prices_url": "../farecalculator.html",
+  "facilities": {
+    "classes": [
+      "2nd",
+      "3rd"
+    ],
+    "climate": "fans",
+    "seating": [
+      "seats"
+    ],
+    "dining": false,
+    "luggage": true
+  },
   "notes": [
-    "Daytime Rapid service with mixed seating cars.",
-    "Advance booking is recommended.",
-    "Runs Ubon Ratchathani to Bangkok (Krung Thep Aphiwat)."
+    "A daytime Rapid service operating between Ubon Ratchathani and Bangkok (Krung Thep Aphiwat Central Terminal), hauled by a diesel locomotive and using only 2nd and 3rd Class seated carriages with fans and open windows. The train has no air-conditioning or dining car, but food vendors frequently board at stations along the route selling meals, snacks, and drinks. Toilets are the usual mix of Western-style and squat types. In 2nd Class there are fewer seats (48 compared with 76 in 3rd Class), all facing the direction of travel with slight recline and generous legroom, offering a more comfortable ride than 3rd Class. While slower and more basic than the air-conditioned <a href=\"https://www.thaitracks.com/timetable/trains.html?id=22\">Special Express No. 22</a> - which complete the journey significantly faster - this train provides an economical daytime option and a classic open-window rail experience through northeastern Thailand. The reverse journey operates as <a href=\"https://www.thaitracks.com/timetable/trains.html?id=135\">Rapid No. 135</a>."
   ],
   "timetable": [
     {

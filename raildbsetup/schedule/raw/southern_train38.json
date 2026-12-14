@@ -2,6 +2,8 @@
   "name": "Special Express No. 38",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=38&lang=eng",
   "station_list": "https://www.railway.co.th/SRTTimetable/StationList?StartStation=9270&lang=eng",
+  "badge": "sleeper",
+  "type": "Locomotive",
   "notes": [
     "Special Express service with air-conditioned sleeping and seating accommodations.",
     "Runs from Su-Ngai Kolok to Bangkok (Krung Thep Aphiwat).",

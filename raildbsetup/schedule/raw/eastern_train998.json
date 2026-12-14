@@ -1,7 +1,8 @@
 {
   "name": "Express No. 998",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=998&lang=eng",
-  "notes": "This popular weekend beach train is a British made Sprinter diesel railcar. This has 2nd Class carriages with air-conditioning and reclining seats. Tickets can be bought at the station or on DTicket up to 30 days in advance. The return journey back to Bangkok is done by No. 997 train. Please note, this train only runs at the weekends.",
+  "frequency": "weekends",
+  "notes": "This popular weekend beach train is a British made Sprinter diesel railcar. This has 2nd Class carriages with air-conditioning and reclining seats. Tickets can be bought at the station or on DTicket up to 30 days in advance. The return journey back to Bangkok (Hua Lamphong) is done by No. 997 train. Please note, this train only runs at the weekends.",
   "timetable": [
     {
       "station": "Chuk Samet",

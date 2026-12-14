@@ -1,6 +1,11 @@
 {
   "name": "Ordinary No. 258",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=258&lang=eng",
+  "distance": "193",
+  "type": "Locomotive",
+  "notes": [
+    "This is the afternoon ordinary service operating between Nam Tok in Kanchanaburi and Thon Buri in Bangkok along the historic Death Railway, built during World War II by Prisoners of War and forced Asian labourers. This later departure is better suited for sightseeing, as it passes the most scenic sections of the line, including the wooden viaduct at Tham Krasae, during daylight hours. Best views are on the right. Tickets can only be bought at the station shortly before departure and are not available on DTicket. There is no reserved seating, so tickets do not sell out. The train uses 3rd Class carriages with fans and open windows, offering a simple but atmospheric journey back to Bangkok. The outbound journey from Bangkok is operated by <a href=\"https://www.thaitracks.com/timetable/trains.html?id=257\">Ordinary No. 257</a>."
+  ],
   "timetable": [
     {
       "station": "Nam Tok",
