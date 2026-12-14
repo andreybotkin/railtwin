@@ -61,7 +61,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.settings = settings
         app.state.redis = redis
         app.state.reader = RedisReferenceReader(
-            redis, namespace=settings.reference_data_namespace
+            redis, namespace=settings.reference_data_namespace, cache_network=True
         )
         app.state.session_factory = create_session_factory(engine)
         logger.info("api_started", version=settings.app_version)

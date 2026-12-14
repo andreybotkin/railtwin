@@ -23,6 +23,7 @@ import * as THREE from 'three';
 import type { Trajectory } from '@/types';
 import { layoutConsist, type VehiclePose } from '@/lib/consist-layout';
 import { routeLineFor, windowDistanceAt, type LonLat } from '@/lib/route-line';
+import { mercatorX, mercatorY } from '@/lib/mercator';
 import { getTrajectoryFrameAt } from '@/lib/trajectory-interpolation';
 
 /** Below this zoom a carriage is a few pixels; trains are drawn as points. */
@@ -143,6 +144,10 @@ export class TrainsLayer3D implements CustomLayerInterface {
   private readonly quaternion = new THREE.Quaternion();
   private readonly scale = new THREE.Vector3();
   private readonly zAxis = new THREE.Vector3(0, 0, 1);
+  private readonly projection = new THREE.Matrix4();
+  private readonly local = new THREE.Matrix4();
+  private readonly localScale = new THREE.Vector3();
+  private readonly counts = new Array<number>(PARTS.length).fill(0);
   private readonly palette = new Map<string, TrainColors>();
 
   constructor(private readonly options: TrainsLayerOptions) {
@@ -248,12 +253,18 @@ export class TrainsLayer3D implements CustomLayerInterface {
       for (const pose of poses) vehicles.push({ pose, colors, selected });
     }
 
+    // The loops below run for every vehicle on every frame: they reuse
+    // scratch objects instead of allocating (no per-vehicle closures,
+    // MercatorCoordinate instances or matrices).
     this.ensureCapacity(vehicles.length);
-    const counts = new Array<number>(PARTS.length).fill(0);
+    const counts = this.counts.fill(0);
     for (const { pose, colors } of vehicles) {
-      const m = MercatorCoordinate.fromLngLat([pose.lon, pose.lat], 0);
       // Metres east / north of the origin.
-      this.position.set((m.x - origin.x) / metre, -(m.y - origin.y) / metre, 0);
+      this.position.set(
+        (mercatorX(pose.lon) - origin.x) / metre,
+        -(mercatorY(pose.lat) - origin.y) / metre,
+        0
+      );
       this.quaternion.setFromAxisAngle(this.zAxis, -pose.bearing * DEG);
       this.vehicleMatrix.compose(
         this.position,
@@ -261,8 +272,9 @@ export class TrainsLayer3D implements CustomLayerInterface {
         this.scale.set(1, 1, 1)
       );
 
-      PARTS.forEach((part, index) => {
-        if (part.vehicles !== 'all' && part.vehicles !== pose.kind) return;
+      for (let index = 0; index < PARTS.length; index++) {
+        const part = PARTS[index];
+        if (part.vehicles !== 'all' && part.vehicles !== pose.kind) continue;
         const mesh = this.meshes[index];
         const length = Math.max(1, pose.lengthM - part.inset);
         if (part.name === 'cab' || part.name === 'headlight') {
@@ -291,24 +303,25 @@ export class TrainsLayer3D implements CustomLayerInterface {
             pose.kind === 'locomotive' ? colors.locomotive : colors.car
           );
         }
-      });
+      }
     }
 
-    this.meshes.forEach((mesh, index) => {
+    for (let index = 0; index < this.meshes.length; index++) {
+      const mesh = this.meshes[index];
       mesh.count = counts[index];
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    });
+    }
 
     // Mercator 0..1 world → clip space (MapLibre's documented matrix for
     // simple mercator-only custom layers).
-    const projection = new THREE.Matrix4().fromArray(
+    this.projection.fromArray(
       args.defaultProjectionData.mainMatrix as unknown as number[]
     );
-    const local = new THREE.Matrix4()
+    this.local
       .makeTranslation(origin.x, origin.y, origin.z)
-      .scale(new THREE.Vector3(metre, -metre, metre));
-    this.camera.projectionMatrix = projection.multiply(local);
+      .scale(this.localScale.set(metre, -metre, metre));
+    this.camera.projectionMatrix.multiplyMatrices(this.projection, this.local);
 
     renderer.resetState();
     renderer.render(this.scene, this.camera);

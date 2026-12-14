@@ -57,6 +57,8 @@ const panelInner = {
   boxShadow: '0 0 0 1px var(--panel-inner-ring)',
 } as const;
 
+const NO_TRAJECTORIES: ReadonlyMap<number, Trajectory> = new Map();
+
 export default function StationInfoSheet() {
   const t = useTranslations();
   const locale = useLocale();
@@ -64,7 +66,10 @@ export default function StationInfoSheet() {
 
   const selectedStationId = useRailwayStore((s) => s.selectedStationId);
   const topology = useRailwayStore((s) => s.topology);
-  const trajectories = useRailwayStore((s) => s.trajectories);
+  // Closed, the sheet must not re-render on every trajectory publication.
+  const trajectories = useRailwayStore((s) =>
+    s.selectedStationId === null ? NO_TRAJECTORIES : s.trajectories
+  );
   const selectStation = useRailwayStore((s) => s.selectStation);
   const { data: schedule, isLoading } = useStationSchedule(selectedStationId);
 

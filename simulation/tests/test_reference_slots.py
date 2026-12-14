@@ -212,3 +212,36 @@ async def test_writes_are_sent_in_chunks(redis: FakeAsyncRedis) -> None:
     await pipe.execute()
     assert await redis.get(f"{NAMESPACE}:chunk:4") == "4"
     assert pipe._pipes == []
+
+
+async def test_network_is_parsed_once_per_slot(
+    redis: FakeAsyncRedis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(_FakeRepo, "get_all_edges", _edges_returning([{"id": 1}]))
+    await _loader(redis).load()
+    reader = RedisReferenceReader(redis, namespace=NAMESPACE, cache_network=True)
+
+    first = await reader.get_network_edges()
+    assert first == [{"id": 1}]
+    assert await reader.get_network_edges() is first
+
+    monkeypatch.setattr(_FakeRepo, "get_all_edges", _edges_returning([{"id": 2}]))
+    await _loader(redis).load()
+
+    assert await reader.get_network_edges() == [{"id": 2}]
+
+
+async def test_the_flat_layout_is_never_cached(redis: FakeAsyncRedis) -> None:
+    flat = ReferenceDataKeys(NAMESPACE)
+    reader = RedisReferenceReader(redis, namespace=NAMESPACE, cache_network=True)
+    await redis.set(flat.network_edges, '[{"id": 1}]')
+    assert await reader.get_network_edges() == [{"id": 1}]
+    await redis.set(flat.network_edges, '[{"id": 2}]')
+    assert await reader.get_network_edges() == [{"id": 2}]
+
+
+def _edges_returning(edges: list[dict[str, Any]]) -> Any:
+    async def get_all_edges(self: _FakeRepo, **_: Any) -> list[Any]:
+        return edges
+
+    return get_all_edges

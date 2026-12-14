@@ -16,7 +16,6 @@ with 1013 instead of holding a growing send buffer.
 from __future__ import annotations
 
 import asyncio
-import json
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -24,7 +23,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 from prometheus_client import Counter, Gauge
 from starlette.websockets import WebSocketState
 
-from app.broadcaster import Generation, now_ms
+from app.broadcaster import Generation, dump_json, join_array, now_ms
 from app.viewport import BBox
 
 if TYPE_CHECKING:
@@ -49,10 +48,6 @@ _CLOSE_TIMEOUT_SECONDS = 1.0
 
 class _SlowConsumerError(Exception):
     """The client did not accept a frame within the send timeout."""
-
-
-def _dump(message: dict[str, Any]) -> str:
-    return json.dumps(message, separators=(",", ":"))
 
 
 class TrajectorySession:
@@ -134,38 +129,33 @@ class TrajectorySession:
                 generation = self._broadcaster.current
 
     async def _send_snapshot(self, generation: Generation) -> None:
-        selected = self._viewport.select(generation.trajectories, self._bbox)
-        await self._send(
-            {
-                "source": "snapshot",
-                "content": [generation.trajectories[i] for i in sorted(selected)],
-                "timestamp": now_ms(),
-            }
+        # Built from pre-serialised fragments: no per-session json.dumps.
+        selected = self._viewport.select(generation.heads, self._bbox)
+        await self._send_text(
+            f'{{"source":"snapshot","content":{generation.array(selected)},'
+            f'"timestamp":{now_ms()}}}'
         )
         self._sent = {i: generation.versions[i] for i in selected}
         self._needs_snapshot = False
         self._last_snapshot_at = time.monotonic()
 
     async def _send_delta(self, generation: Generation) -> None:
-        selected = self._viewport.select(generation.trajectories, self._bbox)
+        selected = self._viewport.select(generation.heads, self._bbox)
         updated = [
             i for i in sorted(selected) if self._sent.get(i) != generation.versions[i]
         ]
         deleted = sorted(set(self._sent) - selected)
         if not updated and not deleted:
             return
-        await self._send(
-            {
-                "source": "delta",
-                "updated": [generation.trajectories[i] for i in updated],
-                "deleted": deleted,
-                "timestamp": now_ms(),
-            }
+        fragments = join_array(generation.fragments[i] for i in updated)
+        await self._send_text(
+            f'{{"source":"delta","updated":{fragments},'
+            f'"deleted":{dump_json(deleted)},"timestamp":{now_ms()}}}'
         )
         self._sent = {i: generation.versions[i] for i in selected}
 
     async def _send(self, message: dict[str, Any]) -> None:
-        await self._send_text(_dump(message))
+        await self._send_text(dump_json(message))
 
     async def _send_text(self, text: str) -> None:
         if self._ws.application_state is not WebSocketState.CONNECTED:

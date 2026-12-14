@@ -4,8 +4,10 @@ One background task per gateway process reads ``train:trajectories:latest``
 when the simulation worker announces a new generation on the
 ``railtwin:trajectories:updated`` channel (with a periodic refresh as a safety
 net for missed notifications). Every WebSocket session then works off the same
-immutable, already-parsed :class:`Generation`, so Redis load and JSON parsing
-are O(1) per tick instead of O(connected clients).
+immutable :class:`Generation`, which holds each trajectory already serialised
+as a JSON fragment and its head position. Redis load, JSON parsing *and*
+serialisation are O(1) per tick instead of O(connected clients); a session
+only filters ids and joins fragments.
 """
 
 from __future__ import annotations
@@ -20,10 +22,13 @@ from typing import TYPE_CHECKING, Any
 
 from prometheus_client import Counter, Gauge
 
+from app.viewport import head_position
 from railtwin_core import redis_keys
 from railtwin_core.observability import get_logger
 
 if TYPE_CHECKING:
+    from collections.abc import Collection, Iterable
+
     from redis.asyncio import Redis
 
     from app.read_model import ReadModel
@@ -38,23 +43,52 @@ ACTIVE_TRAINS = Gauge(
 )
 
 
+def dump_json(value: object) -> str:
+    return json.dumps(value, separators=(",", ":"))
+
+
 @dataclass(frozen=True, slots=True)
 class Generation:
     """An immutable snapshot of every active trajectory."""
 
     number: int
-    trajectories: dict[int, dict[str, Any]] = field(default_factory=dict)
+    # Each trajectory serialised once, as a compact JSON object.
+    fragments: dict[int, str] = field(default_factory=dict)
     # Per-train version used to compute deltas (the producer's generated_at_ms).
     versions: dict[int, int] = field(default_factory=dict)
+    heads: dict[int, tuple[float, float] | None] = field(default_factory=dict)
+    # Every fragment, by train id, as one JSON array: the unfiltered snapshot.
+    all_json: str = "[]"
 
     @classmethod
     def from_payload(cls, number: int, payload: list[dict[str, Any]]) -> Generation:
         trajectories = {int(item["train_id"]): item for item in payload}
-        versions = {
-            train_id: int(item.get("generated_at_ms") or 0)
-            for train_id, item in trajectories.items()
+        fragments = {
+            train_id: dump_json(trajectories[train_id])
+            for train_id in sorted(trajectories)
         }
-        return cls(number=number, trajectories=trajectories, versions=versions)
+        return cls(
+            number=number,
+            fragments=fragments,
+            versions={
+                train_id: int(item.get("generated_at_ms") or 0)
+                for train_id, item in trajectories.items()
+            },
+            heads={
+                train_id: head_position(item) for train_id, item in trajectories.items()
+            },
+            all_json=join_array(fragments.values()),
+        )
+
+    def array(self, train_ids: Collection[int]) -> str:
+        """The fragments of ``train_ids`` (all known) as a JSON array, by id."""
+        if len(train_ids) == len(self.fragments):
+            return self.all_json
+        return join_array(self.fragments[i] for i in sorted(train_ids))
+
+
+def join_array(fragments: Iterable[str]) -> str:
+    return "[" + ",".join(fragments) + "]"
 
 
 class TrajectoryBroadcaster:
@@ -113,7 +147,7 @@ class TrajectoryBroadcaster:
                 self._generation = generation
                 self._changed.notify_all()
             GENERATIONS.inc()
-            ACTIVE_TRAINS.set(len(generation.trajectories))
+            ACTIVE_TRAINS.set(len(generation.fragments))
 
     async def _poll(self) -> None:
         while True:

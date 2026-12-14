@@ -849,9 +849,15 @@ class RedisReferenceReader:
         redis_client: Redis,
         *,
         namespace: str = DEFAULT_NAMESPACE,
+        cache_network: bool = False,
     ) -> None:
         self._redis = redis_client
         self._namespace = namespace
+        # A slot never changes once active, so values parsed from it stay
+        # valid until the pointer moves. Callers must not mutate them.
+        self._cache_network = cache_network
+        self._cache_slot: str | None = None
+        self._cache: dict[str, Any] = {}
 
     async def _active_keys(self) -> ReferenceDataKeys:
         """Keys of the snapshot slot the active pointer names right now.
@@ -1124,22 +1130,47 @@ class RedisReferenceReader:
 
     async def get_network_edges(self) -> list[dict[str, Any]]:
         keys = await self._active_keys()
-        return _json_loads(await self._redis.get(keys.network_edges), [])
+        edges: list[dict[str, Any]] = await self._slot_json(
+            keys, keys.network_edges, []
+        )
+        return edges
 
     async def get_network_nodes(self) -> list[dict[str, Any]]:
         keys = await self._active_keys()
-        return _json_loads(await self._redis.get(keys.network_nodes), [])
+        nodes: list[dict[str, Any]] = await self._slot_json(
+            keys, keys.network_nodes, []
+        )
+        return nodes
 
     async def get_topology(self) -> dict[str, Any]:
         keys = await self._active_keys()
-        return _json_loads(await self._redis.get(keys.topology), {})
+        topology: dict[str, Any] = await self._slot_json(keys, keys.topology, {})
+        return topology
 
     async def get_adjacency(
         self, *, include_synthetic: bool = True
     ) -> dict[str, list[int]]:
         keys = await self._active_keys()
         key = keys.adjacency if include_synthetic else keys.physical_adjacency
-        return _json_loads(await self._redis.get(key), {})
+        adjacency: dict[str, list[int]] = await self._slot_json(keys, key, {})
+        return adjacency
+
+    async def _slot_json(self, keys: ReferenceDataKeys, key: str, default: Any) -> Any:
+        """``key``'s parsed value, cached per slot when ``cache_network`` is on.
+
+        The flat pre-slot layout is rewritten in place, so it is never cached;
+        an empty value is not cached either, in case it is still being written.
+        """
+        if not self._cache_network or keys.slot is None:
+            return _json_loads(await self._redis.get(key), default)
+        if keys.slot != self._cache_slot:
+            self._cache_slot, self._cache = keys.slot, {}
+        if key not in self._cache:
+            raw = await self._redis.get(key)
+            if raw is None:
+                return default
+            self._cache[key] = _json_loads(raw, default)
+        return self._cache[key]
 
     async def get_route_edges(self, route_id: int) -> list[dict[str, Any]]:
         keys = await self._active_keys()

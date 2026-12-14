@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
+from typing import Any
 
 import fakeredis
 import pytest
@@ -190,3 +191,39 @@ def test_station_schedule_tells_each_trains_direction(
     assert by_train[7]["previous_station"]["code"] == "BKK"
     assert by_train[7]["next_station"]["code"] == "CMI"
     assert by_train[8]["next_station"]["code"] == "BKK"
+
+
+def _edge(edge_id: int, kind: str, coords: list[list[float]]) -> dict[str, Any]:
+    return {
+        "type": "Feature",
+        "id": edge_id,
+        "geometry": {"type": "LineString", "coordinates": coords},
+        "properties": {"edge_kind": kind},
+    }
+
+
+def test_network_edges_are_filtered_by_bbox_and_kind(
+    client: TestClient, seed: fakeredis.FakeRedis
+) -> None:
+    _load_reference_data(seed)
+    seed.set(
+        KEYS.network_edges,
+        json.dumps(
+            [
+                _edge(1, "track", [[100.4, 13.6], [100.6, 13.8]]),
+                _edge(2, "track", [[98.9, 18.7], [99.0, 18.8]]),
+                _edge(3, "operational_link", [[100.5, 13.7], [100.55, 13.75]]),
+            ]
+        ),
+    )
+    bbox = {"min_lon": 100.0, "min_lat": 13.0, "max_lon": 101.0, "max_lat": 14.0}
+
+    def ids(**params: Any) -> list[int]:
+        body = client.get("/api/v1/network/edges", params=params).json()
+        return [feature["id"] for feature in body["features"]]
+
+    assert ids() == [1, 2]
+    assert ids(**bbox) == [1]
+    assert ids(**bbox, include_synthetic=True) == [1, 3]
+    # A partial box is no box.
+    assert ids(min_lon=100.0) == [1, 2]

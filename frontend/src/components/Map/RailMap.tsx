@@ -616,7 +616,13 @@ export default function RailMap({ onLocateReady }: RailMapProps) {
   const setViewportBbox = useRailwayStore((s) => s.setViewportBbox);
   const selectTrain = useRailwayStore((s) => s.selectTrain);
   const selectStation = useRailwayStore((s) => s.selectStation);
-  const trajectories = useRailwayStore((s) => s.trajectories);
+  // Only the selected train re-renders the map; the whole set changes on every
+  // publication and goes to the layers through store subscriptions instead.
+  const selectedTrajectory = useRailwayStore((s) =>
+    s.selectedTrainId === null
+      ? null
+      : (s.trajectories.get(s.selectedTrainId) ?? null)
+  );
   const selectedTrainId = useRailwayStore((s) => s.selectedTrainId);
   const selectedStationId = useRailwayStore((s) => s.selectedStationId);
   const flyTo = useRailwayStore((s) => s.flyTo);
@@ -633,7 +639,6 @@ export default function RailMap({ onLocateReady }: RailMapProps) {
 
   // Latest values for map event handlers and the animation loop.
   const live = useRef({
-    trajectories,
     selectedTrainId,
     selectedStationId,
     theme: theme as MapTheme,
@@ -644,7 +649,6 @@ export default function RailMap({ onLocateReady }: RailMapProps) {
   // Layout effects run before the effects below, so handlers see this render.
   useLayoutEffect(() => {
     live.current = {
-      trajectories,
       selectedTrainId,
       selectedStationId,
       theme: theme as MapTheme,
@@ -855,15 +859,19 @@ export default function RailMap({ onLocateReady }: RailMapProps) {
   }, [selectedStationId, styleRevision]);
 
   // ── Trains and the selected route ──────────────────────────────────────────
-  const selectedTrajectory =
-    selectedTrainId === null
-      ? null
-      : (trajectories.get(selectedTrainId) ?? null);
   const { data: selectedRoute } = useTrainRoute(selectedTrainId);
 
   useEffect(() => {
-    trainsLayerRef.current?.setTrajectories(Array.from(trajectories.values()));
-  }, [trajectories, styleRevision]);
+    const feed = (trajectories: Map<number, Trajectory>) =>
+      trainsLayerRef.current?.setTrajectories(
+        Array.from(trajectories.values())
+      );
+    feed(useRailwayStore.getState().trajectories);
+    return useRailwayStore.subscribe((state, previous) => {
+      if (state.trajectories !== previous.trajectories)
+        feed(state.trajectories);
+    });
+  }, [styleRevision]);
 
   useEffect(() => {
     trainsLayerRef.current?.setSelected(selectedTrainId);
@@ -895,6 +903,7 @@ export default function RailMap({ onLocateReady }: RailMapProps) {
       const map = mapRef.current;
       if (!map || !map.isStyleLoaded()) return;
       const state = live.current;
+      const { trajectories } = useRailwayStore.getState();
       const wallClock = Date.now();
 
       // Points only matter below the 3D zoom; 4 updates/s is smooth enough.
@@ -904,7 +913,7 @@ export default function RailMap({ onLocateReady }: RailMapProps) {
           map,
           SRC.trains,
           trainPointFeatures(
-            state.trajectories.values(),
+            trajectories.values(),
             wallClock,
             state.selectedTrainId
           )
@@ -924,7 +933,7 @@ export default function RailMap({ onLocateReady }: RailMapProps) {
             map,
             SRC.trainLabels,
             trainLabelFeatures(
-              state.trajectories.values(),
+              trajectories.values(),
               heads,
               wallClock,
               state.selectedTrainId,
@@ -953,7 +962,7 @@ export default function RailMap({ onLocateReady }: RailMapProps) {
       const trajectory =
         state.selectedTrainId === null
           ? undefined
-          : state.trajectories.get(state.selectedTrainId);
+          : trajectories.get(state.selectedTrainId);
       if (!trajectory) {
         labelRef.current?.remove();
         labelRef.current = null;

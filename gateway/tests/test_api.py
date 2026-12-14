@@ -118,5 +118,5 @@ def _wait_for_generation(client: TestClient) -> None:
 
     broadcaster = client.app.state.gateway.broadcaster
     deadline = time.monotonic() + 2
-    while not broadcaster.current.trajectories and time.monotonic() < deadline:
+    while not broadcaster.current.fragments and time.monotonic() < deadline:
         time.sleep(0.02)

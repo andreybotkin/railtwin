@@ -67,6 +67,7 @@ interface RailwayState {
   viewSettings: MapViewSettings;
 
   setTopology: (snapshot: MapSnapshot | null) => void;
+  /** Takes ownership of `next`: the caller must not mutate it afterwards. */
   setTrajectories: (next: Map<number, Trajectory>) => void;
   upsertTrajectory: (trajectory: Trajectory) => void;
   removeTrajectory: (trainId: number) => void;
@@ -89,7 +90,7 @@ export const useRailwayStore = create<RailwayState>((set) => ({
   viewSettings: loadViewSettings(),
 
   setTopology: (snapshot) => set({ topology: snapshot }),
-  setTrajectories: (next) => set({ trajectories: new Map(next) }),
+  setTrajectories: (next) => set({ trajectories: next }),
   upsertTrajectory: (trajectory) =>
     set((state) => {
       const next = new Map(state.trajectories);

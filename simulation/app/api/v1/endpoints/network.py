@@ -13,6 +13,43 @@ from app.api.dependencies import ReaderDep
 
 router = APIRouter()
 
+type Bounds = tuple[float, float, float, float]
+
+# Geometry bounds per feature list, reused while the reader hands out the same
+# (slot-cached) list object; holding the list keeps its id from being reused.
+_bounds_cache: dict[str, tuple[list[dict[str, Any]], list[Bounds | None]]] = {}
+
+
+def _bounds_of(kind: str, features: list[dict[str, Any]]) -> list[Bounds | None]:
+    cached = _bounds_cache.get(kind)
+    if cached is not None and cached[0] is features:
+        return cached[1]
+    bounds = [_geometry_bounds(feature.get("geometry", {})) for feature in features]
+    _bounds_cache[kind] = (features, bounds)
+    return bounds
+
+
+def _within(
+    kind: str,
+    features: list[dict[str, Any]],
+    box: tuple[float | None, float | None, float | None, float | None],
+) -> list[dict[str, Any]]:
+    """``features`` intersecting ``box``; all of them unless every side is given."""
+    min_lon, min_lat, max_lon, max_lat = box
+    if min_lon is None or min_lat is None or max_lon is None or max_lat is None:
+        return features
+    return [
+        feature
+        for feature, bounds in zip(features, _bounds_of(kind, features), strict=True)
+        if bounds is not None
+        and not (
+            bounds[2] < min_lon
+            or bounds[0] > max_lon
+            or bounds[3] < min_lat
+            or bounds[1] > max_lat
+        )
+    ]
+
 
 def _feature_collection(features: list[dict[str, Any]]) -> dict[str, Any]:
     return {"type": "FeatureCollection", "features": features}
@@ -39,18 +76,9 @@ async def get_nodes(
     max_lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
 ) -> dict[str, Any]:
     features = await reader.get_network_nodes()
-    if (
-        min_lon is not None
-        and min_lat is not None
-        and max_lon is not None
-        and (max_lat is not None)
-    ):
-        features = [
-            feature
-            for feature in features
-            if _in_bbox(feature.get("geometry", {}), min_lon, min_lat, max_lon, max_lat)
-        ]
-    return _feature_collection(features)
+    return _feature_collection(
+        _within("nodes", features, (min_lon, min_lat, max_lon, max_lat))
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -75,23 +103,16 @@ async def get_edges(
     max_lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
     include_synthetic: bool = False,
 ) -> dict[str, Any]:
-    features = await reader.get_network_edges()
+    features = _within(
+        "edges",
+        await reader.get_network_edges(),
+        (min_lon, min_lat, max_lon, max_lat),
+    )
     if not include_synthetic:
         features = [
             feature
             for feature in features
             if feature.get("properties", {}).get("edge_kind") == "track"
-        ]
-    if (
-        min_lon is not None
-        and min_lat is not None
-        and max_lon is not None
-        and (max_lat is not None)
-    ):
-        features = [
-            feature
-            for feature in features
-            if _in_bbox(feature.get("geometry", {}), min_lon, min_lat, max_lon, max_lat)
         ]
     return _feature_collection(features)
 
@@ -188,22 +209,3 @@ def _geometry_bounds(
     if not lons or not lats:
         return None
     return min(lons), min(lats), max(lons), max(lats)
-
-
-def _in_bbox(
-    geometry: dict[str, Any],
-    min_lon: float,
-    min_lat: float,
-    max_lon: float,
-    max_lat: float,
-) -> bool:
-    bounds = _geometry_bounds(geometry)
-    if bounds is None:
-        return False
-    geom_min_lon, geom_min_lat, geom_max_lon, geom_max_lat = bounds
-    return not (
-        geom_max_lon < min_lon
-        or geom_min_lon > max_lon
-        or geom_max_lat < min_lat
-        or geom_min_lat > max_lat
-    )

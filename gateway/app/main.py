@@ -15,7 +15,6 @@ Responsibilities (see ``docs/architecture.md``):
 from __future__ import annotations
 
 import hashlib
-import json
 from collections import Counter
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -191,10 +190,8 @@ async def list_trajectories(
     if bbox is not None and parsed is None:
         raise HTTPException(400, "bbox must be minLon,minLat,maxLon,maxLat")
     generation = state.broadcaster.current
-    selected = state.viewport.select(generation.trajectories, parsed)
-    body = json.dumps(
-        [generation.trajectories[i] for i in sorted(selected)], separators=(",", ":")
-    )
+    selected = state.viewport.select(generation.heads, parsed)
+    body = generation.array(selected)
     return Response(
         body, media_type=JSON, headers={"X-Trajectory-Count": str(len(selected))}
     )

@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any, Self
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 type Trajectory = dict[str, Any]
 
@@ -78,16 +81,16 @@ class ViewportFilter:
     min_buffer_degrees: float
 
     def select(
-        self, trajectories: dict[int, Trajectory], bbox: BBox | None
+        self, heads: Mapping[int, tuple[float, float] | None], bbox: BBox | None
     ) -> set[int]:
+        """Ids whose head position (see :func:`head_position`) is in view."""
         if bbox is None:
-            return set(trajectories)
+            return set(heads)
         area = bbox.expanded(
             ratio=self.buffer_ratio, min_degrees=self.min_buffer_degrees
         )
-        selected: set[int] = set()
-        for train_id, trajectory in trajectories.items():
-            head = head_position(trajectory)
-            if head is not None and area.contains(*head):
-                selected.add(train_id)
-        return selected
+        return {
+            train_id
+            for train_id, head in heads.items()
+            if head is not None and area.contains(*head)
+        }
