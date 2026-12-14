@@ -14,7 +14,7 @@ import { getTrajectoryFrameAt } from '@/lib/trajectory-interpolation';
 import { getRouteColor, getTrainTypeColor } from '@/lib/utils';
 
 /** Well-known interchange stations, drawn larger. */
-const MAJOR_STATIONS = new Set([
+export const MAJOR_STATIONS: ReadonlySet<string> = new Set([
   'BKK',
   'BSG',
   'CNX',
@@ -208,6 +208,63 @@ export function trainPointFeatures(
           ? frame.rotation
           : (frame.rotation + 180) % 360,
         selected: trajectory.train_id === selectedId,
+      },
+    });
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+export interface LabelText {
+  minutes: string;
+  arriving: string;
+}
+
+/** "12 min → Ayutthaya", "arriving → Ayutthaya", or "" without a next stop. */
+export function nextStopText(
+  trajectory: Trajectory,
+  nowMs: number,
+  locale: string,
+  text: LabelText
+): string {
+  const { meta } = trajectory;
+  const next =
+    locale === 'th' && meta.next_station_th
+      ? meta.next_station_th
+      : meta.next_station;
+  if (!next) return '';
+  if (meta.eta_next_ms === null) return `→ ${next}`;
+  const minutes = Math.round((meta.eta_next_ms - nowMs) / 60_000);
+  const eta = minutes <= 0 ? text.arriving : `${minutes} ${text.minutes}`;
+  return `${eta} → ${next}`;
+}
+
+/**
+ * Labels above every train at street zoom (the selected one has its own,
+ * richer label). Anchored at the locomotive the 3D layer drew last frame.
+ */
+export function trainLabelFeatures(
+  trajectories: Iterable<Trajectory>,
+  heads: ReadonlyMap<number, { lon: number; lat: number }>,
+  nowMs: number,
+  selectedId: number | null,
+  locale: string,
+  text: LabelText
+): FeatureCollection<Point> {
+  const features: FeatureCollection<Point>['features'] = [];
+  for (const trajectory of trajectories) {
+    if (trajectory.train_id === selectedId) continue;
+    const head = heads.get(trajectory.train_id);
+    if (!head) continue;
+    const next = nextStopText(trajectory, nowMs, locale, text);
+    features.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [head.lon, head.lat] },
+      properties: {
+        id: trajectory.train_id,
+        label: next
+          ? `${trajectory.meta.train_number}  ${next}`
+          : trajectory.meta.train_number,
+        delayed: trajectory.meta.delay_minutes > 0,
       },
     });
   }

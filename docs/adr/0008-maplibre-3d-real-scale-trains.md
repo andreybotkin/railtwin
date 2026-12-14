@@ -40,6 +40,7 @@ what real scale needs: the route polyline, the head position in metres
 - MapLibre 6 starts its tile worker from a separate file; `prebuild` copies
   it to `public/vendor/`.
 - The trains layer repaints every frame only while a visible train moves.
-- Trains follow the trajectory's `route_coords`, the network layer follows
-  the topology edges. Where the two polylines differ, a train rides beside
-  the drawn line; aligning them is a data task.
+- Track lines lie on the ground while carriage bodies stand 0.9–3.5 m
+  above it, so in a pitched view a train looks shifted toward the horizon
+  from the line it runs on. That is perspective, not a data error: the
+  trajectory's `route_coords` coincide with the network edges.

@@ -43,7 +43,8 @@ interface PartSpec {
   base: number;
   inset: number;
   vehicles: 'all' | 'car' | 'locomotive';
-  color: 'body' | THREE.ColorRepresentation;
+  /** `body` and `roof` are tinted per train; anything else is fixed. */
+  color: 'body' | 'roof' | THREE.ColorRepresentation;
   emissive?: THREE.ColorRepresentation;
 }
 
@@ -91,7 +92,9 @@ const PARTS: PartSpec[] = [
     base: 3.45,
     inset: 0.8,
     vehicles: 'all',
-    color: '#c9ccd1',
+    // A light tint of the livery: from above the roof is what identifies a
+    // train, and plain grey reads as a platform.
+    color: 'roof',
   },
   {
     name: 'headlight',
@@ -108,6 +111,7 @@ const PARTS: PartSpec[] = [
 interface TrainColors {
   car: THREE.Color;
   locomotive: THREE.Color;
+  roof: THREE.Color;
 }
 
 export interface TrainsLayerOptions {
@@ -275,7 +279,9 @@ export class TrainsLayer3D implements CustomLayerInterface {
         this.matrix.multiplyMatrices(this.vehicleMatrix, this.partMatrix);
         const i = counts[index]++;
         mesh.setMatrixAt(i, this.matrix);
-        if (part.color === 'body') {
+        if (part.color === 'roof') {
+          mesh.setColorAt(i, colors.roof);
+        } else if (part.color === 'body') {
           mesh.setColorAt(
             i,
             pose.kind === 'locomotive' ? colors.locomotive : colors.car
@@ -327,7 +333,8 @@ export class TrainsLayer3D implements CustomLayerInterface {
       const car = new THREE.Color(base);
       if (selected) car.offsetHSL(0, 0.05, 0.12);
       const locomotive = car.clone().offsetHSL(0, 0, -0.12);
-      colors = { car, locomotive };
+      const roof = car.clone().lerp(new THREE.Color('#ffffff'), 0.45);
+      colors = { car, locomotive, roof };
       this.palette.set(key, colors);
     }
     return colors;
@@ -345,18 +352,22 @@ export class TrainsLayer3D implements CustomLayerInterface {
       // Unit box with its base on z = 0, scaled per instance.
       const geometry = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
       const material = new THREE.MeshLambertMaterial({
-        color: part.color === 'body' ? '#ffffff' : part.color,
+        color: tinted(part)
+          ? '#ffffff'
+          : (part.color as THREE.ColorRepresentation),
         emissive: part.emissive ?? '#000000',
       });
       const mesh = new THREE.InstancedMesh(geometry, material, capacity);
       mesh.frustumCulled = false;
       mesh.count = 0;
-      if (part.color === 'body') {
-        mesh.setColorAt(0, new THREE.Color('#ffffff'));
-      }
+      if (tinted(part)) mesh.setColorAt(0, new THREE.Color('#ffffff'));
       this.scene.add(mesh);
       return mesh;
     });
     this.capacity = capacity;
   }
+}
+
+function tinted(part: PartSpec): boolean {
+  return part.color === 'body' || part.color === 'roof';
 }

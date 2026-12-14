@@ -69,7 +69,8 @@ src/
 │   ├── trajectory-protocol.ts
 │   ├── trajectory-interpolation.ts
 │   ├── route-line.ts        polyline measured once, queried in metres
-│   └── consist-layout.ts    real-scale vehicle placement along the rail
+│   ├── consist-layout.ts    real-scale vehicle placement along the rail
+│   └── platforms.ts         3D station platforms snapped to the track
 ├── messages/{en,th}.json    translations (next-intl, cookie-based locale)
 └── types/                   generated API types and domain aliases
 ```

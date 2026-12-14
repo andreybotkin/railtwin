@@ -20,6 +20,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -41,6 +42,12 @@ import {
   type MapViewSettings,
 } from '@/lib/stores/railway-store';
 import { getTrajectoryFrameAt } from '@/lib/trajectory-interpolation';
+import {
+  platformFeatures,
+  TrackIndex,
+  type PlatformStation,
+} from '@/lib/platforms';
+import type { LonLat } from '@/lib/route-line';
 import { getTrainTypeColor } from '@/lib/utils';
 
 import {
@@ -54,7 +61,11 @@ import {
 import {
   delayColor,
   emptyCollection,
+  MAJOR_STATIONS,
   networkFeatures,
+  nextStopText,
+  trainLabelFeatures,
+  type LabelText,
   selectedRouteFeatures,
   stationFeatures,
   stopFeatures,
@@ -140,6 +151,8 @@ const SRC = {
   route: 'rt-selected-route',
   stops: 'rt-stops',
   trains: 'rt-train-points',
+  platforms: 'rt-platforms',
+  trainLabels: 'rt-train-labels',
 } as const;
 
 const DASH_SEQUENCE: number[][] = [
@@ -198,6 +211,12 @@ function addOverlay(map: MapLibreMap, theme: MapTheme, buildings: boolean) {
     clusterRadius: 40,
   });
   map.addSource(SRC.trains, { type: 'geojson', data: emptyCollection() });
+  map.addSource(SRC.platforms, { type: 'geojson', data: emptyCollection() });
+  map.addSource(SRC.trainLabels, {
+    type: 'geojson',
+    data: emptyCollection(),
+  });
+  addPillImage(map);
 
   if (buildings) map.addLayer(buildingsLayer(theme));
 
@@ -221,6 +240,27 @@ function addOverlay(map: MapLibreMap, theme: MapTheme, buildings: boolean) {
       'line-color': ['get', 'color'],
       'line-opacity': 0.85,
       'line-width': trackWidth(3, 4.5),
+    },
+  });
+
+  // Platforms on both sides of the track; low, like most SRT platforms.
+  map.addLayer({
+    id: 'rt-platforms',
+    type: 'fill-extrusion',
+    source: SRC.platforms,
+    minzoom: 14,
+    paint: {
+      'fill-extrusion-color': dark ? '#64748b' : '#d4d0c8',
+      'fill-extrusion-height': 0.9,
+      'fill-extrusion-opacity': [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        14,
+        0,
+        14.6,
+        0.95,
+      ],
     },
   });
 
@@ -426,6 +466,61 @@ function addOverlay(map: MapLibreMap, theme: MapTheme, buildings: boolean) {
       'text-halo-width': 1.5,
     },
   });
+
+  // "133  4 min → Ayutthaya" over every train at street zoom.
+  map.addLayer({
+    id: 'rt-train-labels',
+    type: 'symbol',
+    source: SRC.trainLabels,
+    minzoom: TRAIN_LABELS_MIN_ZOOM,
+    layout: {
+      'text-field': ['get', 'label'],
+      'text-font': LABEL_FONT_BOLD,
+      'text-size': 12,
+      'text-max-width': 40,
+      'text-anchor': 'bottom',
+      'text-offset': [0, -1.6],
+      'icon-image': PILL_IMAGE,
+      'icon-text-fit': 'both',
+      'icon-text-fit-padding': [3, 8, 3, 8],
+      'text-optional': false,
+    },
+    paint: {
+      'text-color': '#ffffff',
+      'icon-opacity': 0.92,
+    },
+  });
+}
+
+const PILL_IMAGE = 'rt-pill';
+const TRAIN_LABELS_MIN_ZOOM = 14;
+
+/** A stretchable dark pill behind train labels (9-slice, 2x pixel ratio). */
+function addPillImage(map: MapLibreMap) {
+  if (map.hasImage(PILL_IMAGE)) return;
+  const w = 64;
+  const h = 40;
+  const r = 20;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+  ctx.beginPath();
+  ctx.roundRect(0, 0, w, h, r);
+  ctx.fill();
+  map.addImage(PILL_IMAGE, ctx.getImageData(0, 0, w, h), {
+    pixelRatio: 2,
+    stretchX: [[r, w - r]],
+    stretchY: [[r - 2, r + 2]],
+    content: [r / 2, 6, w - r / 2, h - 6],
+  });
+}
+
+/** The label strings of the current locale. */
+function labelText(t: (key: string) => string): LabelText {
+  return { minutes: t('minutesShort'), arriving: t('arriving') };
 }
 
 function setSourceData(map: MapLibreMap, id: string, data: GeoJSON.GeoJSON) {
@@ -484,25 +579,17 @@ function labelHtml(
   trajectory: Trajectory,
   nowMs: number,
   locale: string,
-  t: (key: string) => string
+  text: LabelText
 ): string {
   const { meta } = trajectory;
-  const next =
-    locale === 'th' && meta.next_station_th
-      ? meta.next_station_th
-      : meta.next_station;
   const color = getTrainTypeColor(meta.train_type);
-  let eta = '';
-  if (meta.eta_next_ms !== null) {
-    const minutes = Math.round((meta.eta_next_ms - nowMs) / 60_000);
-    eta = minutes <= 0 ? t('arriving') : `${minutes} ${t('minutesShort')}`;
-  }
   const delay =
     meta.delay_minutes > 0
       ? `<span class="rt-label-delay" style="background:${delayColor(meta.delay_minutes)}">+${meta.delay_minutes}</span>`
       : '';
+  const next = nextStopText(trajectory, nowMs, locale, text);
   const route = next
-    ? `<span class="rt-label-next">${eta ? `${escapeHtml(eta)} → ` : ''}${escapeHtml(next)}</span>`
+    ? `<span class="rt-label-next">${escapeHtml(next)}</span>`
     : '';
   return `<span class="rt-label-number" style="background:${color}">${escapeHtml(meta.train_number)}</span>${delay}${route}`;
 }
@@ -721,17 +808,34 @@ export default function RailMap({ onLocateReady }: RailMapProps) {
     }
   }, [viewSettings.buildings, styleRevision, theme]);
 
+  // Platforms depend on the topology only: snap every station once.
+  const platforms = useMemo(() => {
+    if (!topology) return emptyCollection();
+    const index = new TrackIndex(
+      topology.network_edges.features.map(
+        (edge) => edge.geometry.coordinates as unknown as LonLat[]
+      )
+    );
+    const stations: PlatformStation[] = topology.stations.map((station) => ({
+      id: station.id,
+      major: MAJOR_STATIONS.has(station.code),
+      coordinates: station.location.coordinates as unknown as LonLat,
+    }));
+    return platformFeatures(stations, index);
+  }, [topology]);
+
   // ── Static data → sources ──────────────────────────────────────────────────
   useEffect(() => {
     const map = mapRef.current;
     if (!map || styleRevision === 0) return;
     setSourceData(map, SRC.network, networkFeatures(topology?.network_edges));
+    setSourceData(map, SRC.platforms, platforms);
     setSourceData(
       map,
       SRC.stations,
       stationFeatures(topology?.stations ?? [], locale)
     );
-  }, [topology, locale, styleRevision]);
+  }, [topology, platforms, locale, styleRevision]);
 
   // Selected station highlight.
   useEffect(() => {
@@ -772,6 +876,8 @@ export default function RailMap({ onLocateReady }: RailMapProps) {
     let lastPoints = 0;
     let lastDash = 0;
     let lastLabel = 0;
+    let lastTrainLabels = 0;
+    let trainLabelsShown = false;
     let dashStep = 0;
 
     const tick = (now: number) => {
@@ -793,6 +899,33 @@ export default function RailMap({ onLocateReady }: RailMapProps) {
             state.selectedTrainId
           )
         );
+      }
+
+      // Labels over every train at street zoom, anchored at the locomotive.
+      if (map.getZoom() >= TRAIN_LABELS_MIN_ZOOM) {
+        if (now - lastTrainLabels > 150) {
+          lastTrainLabels = now;
+          trainLabelsShown = true;
+          const heads = new Map<number, { lon: number; lat: number }>();
+          for (const [id, poses] of trainsLayerRef.current?.poses ?? []) {
+            if (poses[0]) heads.set(id, poses[0]);
+          }
+          setSourceData(
+            map,
+            SRC.trainLabels,
+            trainLabelFeatures(
+              state.trajectories.values(),
+              heads,
+              wallClock,
+              state.selectedTrainId,
+              state.locale,
+              labelText(state.t)
+            )
+          );
+        }
+      } else if (trainLabelsShown) {
+        trainLabelsShown = false;
+        setSourceData(map, SRC.trainLabels, emptyCollection());
       }
 
       if (state.selectedTrainId !== null && now - lastDash > 70) {
@@ -844,7 +977,7 @@ export default function RailMap({ onLocateReady }: RailMapProps) {
           trajectory,
           wallClock,
           state.locale,
-          state.t as (key: string) => string
+          labelText(state.t)
         );
       }
     };
