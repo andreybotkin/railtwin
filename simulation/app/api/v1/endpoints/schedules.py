@@ -10,10 +10,8 @@ from fastapi import APIRouter, HTTPException, Query, status
 
 from app.api.dependencies import ScheduleServiceDep
 from app.schemas.schedule import (
-    ScheduleCreate,
     ScheduleListResponse,
     ScheduleResponse,
-    ScheduleUpdate,
     StationScheduleResponse,
     TrainScheduleResponse,
 )
@@ -192,86 +190,3 @@ async def get_schedule(
             detail=f"Schedule with id {schedule_id} not found",
         )
     return schedule
-
-
-@router.post(
-    "",
-    response_model=ScheduleResponse,
-    status_code=status.HTTP_201_CREATED,
-    summary="Create a schedule",
-    description="Create a new schedule entry.",
-)
-async def create_schedule(
-    service: ScheduleServiceDep,
-    data: ScheduleCreate,
-) -> ScheduleResponse:
-    """Create a new schedule entry.
-
-    Args:
-        service: Schedule service dependency.
-        data: Schedule creation data.
-
-    Returns:
-        Created ScheduleResponse.
-    """
-    return await service.create_schedule(data)
-
-
-@router.patch(
-    "/{schedule_id}",
-    response_model=ScheduleResponse,
-    summary="Update a schedule",
-    description="Update an existing schedule entry.",
-)
-async def update_schedule(
-    service: ScheduleServiceDep,
-    schedule_id: int,
-    data: ScheduleUpdate,
-) -> ScheduleResponse:
-    """Update an existing schedule.
-
-    Args:
-        service: Schedule service dependency.
-        schedule_id: Schedule ID.
-        data: Update data.
-
-    Returns:
-        Updated ScheduleResponse.
-
-    Raises:
-        HTTPException: If schedule not found.
-    """
-    schedule = await service.update_schedule(schedule_id, data)
-    if not schedule:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Schedule with id {schedule_id} not found",
-        )
-    return schedule
-
-
-@router.delete(
-    "/{schedule_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete a schedule",
-    description="Delete a schedule entry.",
-)
-async def delete_schedule(
-    service: ScheduleServiceDep,
-    schedule_id: int,
-) -> None:
-    """Delete a schedule entry.
-
-    Args:
-        service: Schedule service dependency.
-        schedule_id: Schedule ID.
-
-    Raises:
-        HTTPException: If schedule not found.
-    """
-    deleted = await service.delete_schedule(schedule_id)
-    if not deleted:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Schedule with id {schedule_id} not found",
-        )

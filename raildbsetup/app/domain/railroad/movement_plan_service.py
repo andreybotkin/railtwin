@@ -11,6 +11,7 @@ See docs/precomputed-movement-plan.md for the full design rationale.
 
 from __future__ import annotations
 
+import itertools
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -43,7 +44,7 @@ _SPEED_MAX_KMH = 200.0
 
 @dataclass(slots=True)
 class StopInput:
-    """Flat stop record assembled by the repository from DB schedule + route_station rows."""
+    """Flat stop record assembled from a schedule row and its route station."""
 
     schedule_id: int
     sequence: int
@@ -248,16 +249,16 @@ def _resolve_stop(
 
 
 def _check_distance_monotonicity(resolved: list[_ResolvedStop]) -> str | None:
-    """Return WARN_NON_MONOTONIC_DISTANCE when distances change direction more than once.
+    """Return WARN_NON_MONOTONIC_DISTANCE when stop distances change direction.
 
-    A pure ascending or pure descending sequence is valid (reverse-direction train).
-    Only a sequence that is both ascending and descending at different points is flagged.
+    A purely ascending or descending sequence is valid (a reverse-direction
+    train); only one that both ascends and descends is flagged.
     """
     dists = [r.distance_m for r in resolved if r.distance_m is not None]
     if len(dists) < 2:
         return None
-    ascending = sum(1 for a, b in zip(dists, dists[1:], strict=False) if b > a)
-    descending = sum(1 for a, b in zip(dists, dists[1:], strict=False) if b < a)
+    ascending = sum(1 for a, b in itertools.pairwise(dists) if b > a)
+    descending = sum(1 for a, b in itertools.pairwise(dists) if b < a)
     if ascending > 0 and descending > 0:
         return WARN_NON_MONOTONIC_DISTANCE
     return None
@@ -286,7 +287,6 @@ def _build_segments(
     seq = 0
 
     for i, stop in enumerate(resolved):
-
         # ---- Dwell segment ----
         # Emit when both arrival and departure are present and departure > arrival.
         if (
@@ -559,7 +559,7 @@ def build_movement_plan(
     ]
     known_times = [t for t in abs_times if t is not None]
     if len(known_times) >= 2 and not all(
-        a <= b for a, b in zip(known_times, known_times[1:], strict=False)
+        a <= b for a, b in itertools.pairwise(known_times)
     ):
         run_warnings.append(WARN_NON_MONOTONIC_TIME)
 

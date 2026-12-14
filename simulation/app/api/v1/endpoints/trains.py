@@ -10,10 +10,8 @@ from fastapi import APIRouter, HTTPException, Query, status
 
 from app.api.dependencies import TrainServiceDep
 from app.schemas.train import (
-    TrainCreate,
     TrainListResponse,
     TrainResponse,
-    TrainUpdate,
 )
 
 router = APIRouter()
@@ -81,86 +79,3 @@ async def get_train(
             detail=f"Train with id {train_id} not found",
         )
     return train
-
-
-@router.post(
-    "",
-    response_model=TrainResponse,
-    status_code=status.HTTP_201_CREATED,
-    summary="Create a train",
-    description="Create a new train.",
-)
-async def create_train(
-    service: TrainServiceDep,
-    data: TrainCreate,
-) -> TrainResponse:
-    """Create a new train.
-
-    Args:
-        service: Train service dependency.
-        data: Train creation data.
-
-    Returns:
-        Created TrainResponse.
-    """
-    return await service.create_train(data)
-
-
-@router.patch(
-    "/{train_id}",
-    response_model=TrainResponse,
-    summary="Update a train",
-    description="Update an existing train.",
-)
-async def update_train(
-    service: TrainServiceDep,
-    train_id: int,
-    data: TrainUpdate,
-) -> TrainResponse:
-    """Update an existing train.
-
-    Args:
-        service: Train service dependency.
-        train_id: Train ID.
-        data: Update data.
-
-    Returns:
-        Updated TrainResponse.
-
-    Raises:
-        HTTPException: If train not found.
-    """
-    train = await service.update_train(train_id, data)
-    if not train:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Train with id {train_id} not found",
-        )
-    return train
-
-
-@router.delete(
-    "/{train_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete a train",
-    description="Delete a train.",
-)
-async def delete_train(
-    service: TrainServiceDep,
-    train_id: int,
-) -> None:
-    """Delete a train.
-
-    Args:
-        service: Train service dependency.
-        train_id: Train ID.
-
-    Raises:
-        HTTPException: If train not found.
-    """
-    deleted = await service.delete_train(train_id)
-    if not deleted:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Train with id {train_id} not found",
-        )

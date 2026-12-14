@@ -1,0 +1,56 @@
+# Shared Ruff configuration for every Python package in the repository.
+line-length = 88
+target-version = "py314"
+extend-exclude = ["**/alembic/versions/*.py"]
+
+[lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "N",        # pep8-naming
+    "UP",       # pyupgrade
+    "S",        # flake8-bandit
+    "B",        # flake8-bugbear
+    "A",        # flake8-builtins
+    "C4",       # flake8-comprehensions
+    "DTZ",      # flake8-datetimez
+    "T20",      # flake8-print
+    "RET",      # flake8-return
+    "SIM",      # flake8-simplify
+    "TC",       # flake8-type-checking
+    "PTH",      # flake8-use-pathlib
+    "ASYNC",    # flake8-async
+    "RUF",      # ruff-specific rules
+    "PL",       # pylint (subset)
+    "ERA",      # eradicate commented-out code
+]
+ignore = [
+    "PLR0917", # FastAPI handlers take many query parameters by design
+    "PLR0911", "PLR0912", "PLR0913", "PLR0915",  # complexity is reviewed manually
+    "PLR2004",                                   # magic values are domain constants
+    "RUF001", "RUF002", "RUF003",                # Thai text is intentional
+]
+
+[lint.per-file-ignores]
+"**/tests/**/*.py" = ["S101", "PLR2004", "S105", "S106", "PLC0415", "TC"]
+# Offline data tools: progress goes to stdout, long literals are data.
+"**/scripts/*.py" = ["T201", "E501", "ASYNC240"]
+# FastAPI resolves parameter annotations at runtime (dependency injection), so
+# imports used only in route signatures must stay real imports.
+"**/app/api/**/*.py" = ["TC001", "TC002", "TC003"]
+"**/app/main.py" = ["TC001", "TC002", "TC003"]
+
+[lint.isort]
+known-first-party = ["app", "railtwin_core"]
+
+[lint.flake8-type-checking]
+runtime-evaluated-base-classes = [
+    "pydantic.BaseModel",
+    "railtwin_core.contracts.WireModel",
+    "railtwin_core.contracts._base.WireModel",
+    "sqlalchemy.orm.DeclarativeBase",
+]
+
+[format]
+docstring-code-format = true

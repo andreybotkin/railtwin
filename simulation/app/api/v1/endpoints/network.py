@@ -1,16 +1,15 @@
 """Network topology API endpoints.
 
 Returns railway graph data (nodes, edges) as GeoJSON FeatureCollections.
-All endpoints accept an optional bounding-box filter (min_lon, min_lat,
-max_lon, max_lat); when omitted the full dataset is returned.
+Node and edge listings accept an optional bounding box (``min_lon``,
+``min_lat``, ``max_lon``, ``max_lat``); without it the full dataset is returned.
 """
 
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query
 
-from app.api.dependencies import get_redis
-from app.services.reference_data import RedisReferenceReader
+from app.api.dependencies import ReaderDep
 
 router = APIRouter()
 
@@ -33,18 +32,23 @@ def _feature_collection(features: list[dict[str, Any]]) -> dict[str, Any]:
     ),
 )
 async def get_nodes(
+    reader: ReaderDep,
     min_lon: Annotated[float | None, Query(ge=-180, le=180)] = None,
     min_lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
     max_lon: Annotated[float | None, Query(ge=-180, le=180)] = None,
     max_lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
 ) -> dict[str, Any]:
-    reader = RedisReferenceReader(get_redis())
     features = await reader.get_network_nodes()
-    if all(v is not None for v in (min_lon, min_lat, max_lon, max_lat)):
+    if (
+        min_lon is not None
+        and min_lat is not None
+        and max_lon is not None
+        and (max_lat is not None)
+    ):
         features = [
             feature
             for feature in features
-            if _in_bbox(feature.get("geometry", {}), min_lon, min_lat, max_lon, max_lat)  # type: ignore[arg-type]
+            if _in_bbox(feature.get("geometry", {}), min_lon, min_lat, max_lon, max_lat)
         ]
     return _feature_collection(features)
 
@@ -64,13 +68,13 @@ async def get_nodes(
     ),
 )
 async def get_edges(
+    reader: ReaderDep,
     min_lon: Annotated[float | None, Query(ge=-180, le=180)] = None,
     min_lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
     max_lon: Annotated[float | None, Query(ge=-180, le=180)] = None,
     max_lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
     include_synthetic: bool = False,
 ) -> dict[str, Any]:
-    reader = RedisReferenceReader(get_redis())
     features = await reader.get_network_edges()
     if not include_synthetic:
         features = [
@@ -78,11 +82,16 @@ async def get_edges(
             for feature in features
             if feature.get("properties", {}).get("edge_kind") == "track"
         ]
-    if all(v is not None for v in (min_lon, min_lat, max_lon, max_lat)):
+    if (
+        min_lon is not None
+        and min_lat is not None
+        and max_lon is not None
+        and (max_lat is not None)
+    ):
         features = [
             feature
             for feature in features
-            if _in_bbox(feature.get("geometry", {}), min_lon, min_lat, max_lon, max_lat)  # type: ignore[arg-type]
+            if _in_bbox(feature.get("geometry", {}), min_lon, min_lat, max_lon, max_lat)
         ]
     return _feature_collection(features)
 
@@ -100,8 +109,7 @@ async def get_edges(
         "Use this to build client-side graph structures for pathfinding."
     ),
 )
-async def get_graph() -> dict[str, Any]:
-    reader = RedisReferenceReader(get_redis())
+async def get_graph(reader: ReaderDep) -> dict[str, Any]:
     adjacency = await reader.get_adjacency()
     physical_adjacency = await reader.get_adjacency(include_synthetic=False)
     nodes = await reader.get_network_nodes()
@@ -123,10 +131,9 @@ async def get_graph() -> dict[str, Any]:
         "component counts and station snapping diagnostics."
     ),
 )
-async def get_topology_metadata() -> dict[str, Any]:
-    reader = RedisReferenceReader(get_redis())
+async def get_topology_metadata(reader: ReaderDep) -> dict[str, Any]:
     metadata = await reader.get_topology()
-    if metadata is None:
+    if not metadata:
         return {"status": "missing"}
     return metadata
 
@@ -144,8 +151,7 @@ async def get_topology_metadata() -> dict[str, Any]:
         "route, together with their direction (forward/reverse)."
     ),
 )
-async def get_route_edges(route_id: int) -> dict[str, Any]:
-    reader = RedisReferenceReader(get_redis())
+async def get_route_edges(route_id: int, reader: ReaderDep) -> dict[str, Any]:
     sequence = await reader.get_route_edges(route_id)
     return {"route_id": route_id, "edges": sequence}
 

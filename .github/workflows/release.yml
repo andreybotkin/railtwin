@@ -1,0 +1,111 @@
+# main -> CI -> images (tagged with the commit SHA, scanned) -> production.
+#
+# Every component is built and deployed at the same SHA, so a release is one
+# immutable version of the whole system and a rollback is one command:
+#   ./deploy.sh --tag <previous sha>
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force_reload:
+        description: Reload all reference data (raildbsetup all --force)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false # never interrupt a deployment half-way
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    name: Image ${{ matrix.component }}
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        component: [simulation, gateway, raildbsetup, raildatacollector, frontend]
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/railtwin/${{ matrix.component }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.component == 'frontend' && 'frontend' || '.' }}
+          file: ${{ matrix.component }}/Dockerfile
+          load: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://api.rthfi.com
+            NEXT_PUBLIC_WS_URL=wss://api.rthfi.com
+            NEXT_PUBLIC_CARTO_API_KEY=${{ matrix.component == 'frontend' && secrets.CARTO_API || '' }}
+      - name: Fail on fixable critical vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Push
+        run: |
+          docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:latest"
+          docker push --all-tags "$IMAGE"
+
+  deploy:
+    name: Deploy to production
+    needs: images
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e # v5.2.0
+        with:
+          version: v1.34.1
+      - name: Configure cluster access
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG }}
+        run: |
+          install -m 700 -d "$HOME/.kube"
+          printf '%s' "$KUBECONFIG_B64" | base64 -d > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
+      - name: Deploy ${{ github.sha }}
+        env:
+          FORCE_RELOAD: ${{ inputs.force_reload && '--force-reload' || '' }}
+        run: ./deploy.sh --tag "$GITHUB_SHA" $FORCE_RELOAD
+
+  notify:
+    name: Notify
+    needs: [ci, images, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: appleboy/telegram-action@68ac04bda0e0f4755e24649161566b4b6732cc83 # v1.1.2
+        with:
+          to: ${{ secrets.TELEGRAM_CHAT_ID }}
+          token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          format: markdown
+          message: |
+            ${{ needs.deploy.result == 'success' && '✅' || '❌' }} *RailTwin release* `${{ github.sha }}`
+            CI: ${{ needs.ci.result }} · images: ${{ needs.images.result }} · deploy: ${{ needs.deploy.result }}
+            [Pipeline run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})

@@ -1,13 +1,22 @@
+# Internal, read-only query API over the reference data. Stateless and
+# horizontally scalable (see hpa.yaml); reachable only from the gateway.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: simulation
+  name: simulation-api
   namespace: railway
   labels:
     app.kubernetes.io/name: simulation
     app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: railtwin
 spec:
   replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
   selector:
     matchLabels:
       app.kubernetes.io/name: simulation
@@ -17,47 +26,21 @@ spec:
       labels:
         app.kubernetes.io/name: simulation
         app.kubernetes.io/component: api
+        app.kubernetes.io/part-of: railtwin
     spec:
       imagePullSecrets:
         - name: ghcr-registry-secret
-      initContainers:
-        - name: wait-for-postgres
-          image: busybox:1.36
-          command:
-            - sh
-            - -c
-            - |
-              until nc -z postgres-service 5432; do
-                echo "Waiting for postgres..."
-                sleep 3
-              done
-              echo "Postgres is ready"
-        - name: wait-for-raildbsetup
-          image: busybox:1.36
-          command:
-            - sh
-            - -c
-            - |
-              until wget -qO- http://raildbsetup-service:8003/health >/dev/null 2>&1; do
-                echo "Waiting for raildbsetup service..."
-                sleep 5
-              done
-              echo "Raildbsetup service is available"
-        - name: wait-for-redis
-          image: busybox:1.36
-          command:
-            - sh
-            - -c
-            - |
-              until nc -z redis-service 6379; do
-                echo "Waiting for redis..."
-                sleep 3
-              done
-              echo "Redis is ready"
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
-        - name: simulation
-          image: ghcr.io/andreybotkin/railtwin/simulation:latest
-          imagePullPolicy: Always
+        - name: api
+          image: railtwin/simulation
+          command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-server-header"]
           ports:
             - containerPort: 8000
               name: http
@@ -66,39 +49,53 @@ spec:
                 name: simulation-config
             - secretRef:
                 name: simulation-secrets
+          # /ready fails until the worker has loaded the reference data into
+          # Redis, so a fresh cluster simply waits here.
           startupProbe:
             httpGet:
               path: /ready
-              port: 8000
-            periodSeconds: 10
-            timeoutSeconds: 10
-            failureThreshold: 60
-          resources:
-            requests:
-              memory: "256Mi"
-              cpu: "100m"
-            limits:
-              memory: "512Mi"
-              cpu: "500m"
-          livenessProbe:
-            httpGet:
-              path: /health
-              port: 8000
-            initialDelaySeconds: 90
-            periodSeconds: 30
-            timeoutSeconds: 5
-            failureThreshold: 3
+              port: http
+            periodSeconds: 5
+            failureThreshold: 120
           readinessProbe:
             httpGet:
               path: /ready
-              port: 8000
-            initialDelaySeconds: 60
+              port: http
             periodSeconds: 10
             timeoutSeconds: 3
-            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 192Mi
+            limits:
+              memory: 384Mi
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
       affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: tip.io/region
+                    operator: In
+                    values:
+                      - ger
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
             - weight: 100
@@ -106,4 +103,5 @@ spec:
                 labelSelector:
                   matchLabels:
                     app.kubernetes.io/name: simulation
+                    app.kubernetes.io/component: api
                 topologyKey: kubernetes.io/hostname

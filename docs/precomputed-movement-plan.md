@@ -1,8 +1,19 @@
 # Precomputed Movement Plan
 
-**Status:** Completed & Fully Integrated
-**Author:** Automated Analysis & Updates, May 2026
+**Status:** Implemented; runtime replay is behind `MOVEMENT_PLAN_RUNTIME_ENABLED`.
+**Date:** May 2026 (current-state note updated December 2026)
 **Scope:** Full-system implementation of precomputed movement plans for high-performance trajectory resolution.
+
+> **Current state (December 2026).** Plans are built by `raildbsetup plans`
+> and exposed through the internal `/api/v1/movement-plans` diagnostics.
+> At runtime, however, every train currently resolves `station_graph`
+> geometry from the topology graph, which the replay path does not cover, so
+> the worker takes the physics path even with
+> `MOVEMENT_PLAN_RUNTIME_ENABLED=true`. The physics path is fast enough
+> (see [physics-simulation.md](physics-simulation.md#performance)), so
+> extending replay to `station_graph` geometry is an optimisation, not a
+> requirement. Sections 5 and 6 below are the original implementation plan
+> and refer to file paths of the 1.x layout.
 
 ---
 
@@ -75,15 +86,23 @@ gives the full ordered, directed polyline for a route.
 `RouteRepository._get_graph_payloads()` already builds:
 ```python
 {
-  route_id: {
-    "coords": [...],          # merged [lon, lat] from edge geometries
-    "distance_km": ...,
-    "segments": [             # per edge
-      {"edge_id", "sequence", "direction",
-       "from_station_id", "to_station_id",
-       "length_km", "start_km", "end_km", "coords"}
-    ]
-  }
+    route_id: {
+        "coords": [...],  # merged [lon, lat] from edge geometries
+        "distance_km": ...,
+        "segments": [  # per edge
+            {
+                "edge_id",
+                "sequence",
+                "direction",
+                "from_station_id",
+                "to_station_id",
+                "length_km",
+                "start_km",
+                "end_km",
+                "coords",
+            }
+        ],
+    }
 }
 ```
 This payload is cached 5 min in-process and serialised to Redis by

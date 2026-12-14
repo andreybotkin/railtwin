@@ -1,9 +1,8 @@
 """Authoritative trajectory builder.
 
 Given a train, its schedule and the underlying track geometry, this module
-produces a :class:`app.domain.trajectory.Trajectory` covering the next
-``settings.trajectory_lookahead_seconds`` of motion, sampled every
-``settings.trajectory_step_seconds``.
+produces a :class:`railtwin_core.contracts.Trajectory` covering the next
+``lookahead_seconds`` of motion, sampled every ``step_seconds``.
 
 Pure functions — no database, no Redis, no clock access outside of ``_now_ms``
 (which is trivially injectable through the ``now_unix_ms`` keyword for tests).
@@ -12,27 +11,14 @@ Pure functions — no database, no Redis, no clock access outside of ``_now_ms``
 from __future__ import annotations
 
 import time as _time
-from collections.abc import Iterable
 from itertools import pairwise
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
-from geoalchemy2.shape import to_shape
-from shapely.geometry import Point
-
-from app.core.config import settings
-from app.domain.trajectory import (
-    ConsistSpec,
-    Trajectory,
-    TrajectoryAnchor,
-    TrajectoryFrame,
-    TrajectoryMeta,
-    TrajectoryStatus,
-    resolve_consist,
-)
-from app.models.database.models import Schedule, Train
+from app.domain.consist import resolve_consist
 from app.services import geo_utils, schedule_utils
 from app.services.train_physics import (
     InfeasibleLegError,
+    LegCache,
     MotionState,
     TrackProfile,
     TrainPhysicsSpec,
@@ -41,12 +27,38 @@ from app.services.train_physics import (
     simulate_leg,
     state_at,
 )
+from railtwin_core.contracts import (
+    ConsistSpec,
+    StopSequenceItem,
+    StopState,
+    Trajectory,
+    TrajectoryAnchor,
+    TrajectoryFrame,
+    TrajectoryMeta,
+    TrajectoryStatus,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from app.domain.reference import ScheduleStop, TrainRef
 
 __all__ = [
+    "DEFAULT_LOOKAHEAD_SECONDS",
+    "DEFAULT_STEP_SECONDS",
+    "MINUTES_PER_DAY",
     "build_stop_sequence",
     "build_trajectory",
     "train_type_color",
 ]
+
+MINUTES_PER_DAY = 24 * 60
+DEFAULT_LOOKAHEAD_SECONDS = 600
+DEFAULT_STEP_SECONDS = 10
+# A stop counts as passed one minute after its (delayed) departure.
+_PASSED_GRACE_MINUTES = 1
+# Without explicit dwell times a train is "boarding" within ±2 min of the stop.
+_BOARDING_WINDOW_MINUTES = 2
 
 # Colour palette mirrors ``frontend/src/lib/utils.ts`` — keep in sync.
 _TRAIN_TYPE_COLORS: dict[str, str] = {
@@ -65,23 +77,23 @@ def train_type_color(train_type: str | None) -> str:
 
 
 # --------------------------------------------------------------------------- #
-# Schedule helpers                                                             #
+# Schedule helpers                                                            #
 # --------------------------------------------------------------------------- #
 
 
-def _station_name(schedule: Schedule) -> str:
+def _station_name(schedule: ScheduleStop) -> str:
     name = schedule.station.name if schedule.station else None
     return name or schedule.station_name or ""
 
 
-def _station_name_th(schedule: Schedule) -> str | None:
+def _station_name_th(schedule: ScheduleStop) -> str | None:
     if schedule.station:
-        return getattr(schedule.station, "name_th", None) or None
+        return schedule.station.name_th or None
     return None
 
 
 def _is_dwell_window(
-    schedule: Schedule,
+    schedule: ScheduleStop,
     *,
     current_minutes: float,
     delay: int,
@@ -92,19 +104,19 @@ def _is_dwell_window(
     return (arrival + delay) <= current_minutes <= (departure + delay)
 
 
-def _absolute_event_minutes(schedule: Schedule, *, event: str) -> int | None:
+def _absolute_event_minutes(schedule: ScheduleStop, *, event: str) -> int | None:
     if event == "arrival":
         if schedule.arrival_time is None:
             return None
         return (
             schedule_utils.time_to_minutes(schedule.arrival_time)
-            + int(schedule.arrival_day_offset) * 24 * 60
+            + int(schedule.arrival_day_offset) * MINUTES_PER_DAY
         )
     if schedule.departure_time is None:
         return None
     return (
         schedule_utils.time_to_minutes(schedule.departure_time)
-        + int(schedule.departure_day_offset) * 24 * 60
+        + int(schedule.departure_day_offset) * MINUTES_PER_DAY
     )
 
 
@@ -113,31 +125,8 @@ def _absolute_event_minutes(schedule: Schedule, *, event: str) -> int | None:
 # --------------------------------------------------------------------------- #
 
 
-def _polyline_length_m(coords: list[list[float]]) -> float:
-    total = 0.0
-    for i in range(len(coords) - 1):
-        total += geo_utils.haversine_km(
-            coords[i][0], coords[i][1], coords[i + 1][0], coords[i + 1][1]
-        )
-    return total * 1000.0
-
-
-def _cumulative_length_m(coords: list[list[float]]) -> list[float]:
-    cum = [0.0]
-    running = 0.0
-    for i in range(len(coords) - 1):
-        running += (
-            geo_utils.haversine_km(
-                coords[i][0], coords[i][1], coords[i + 1][0], coords[i + 1][1]
-            )
-            * 1000.0
-        )
-        cum.append(running)
-    return cum
-
-
-def _bearing_at_fraction(coords: list[list[float]], fraction: float) -> float:
-    if len(coords) < 2:
+def _bearing_at_fraction(line: geo_utils.Polyline, fraction: float) -> float:
+    if len(line.coords) < 2:
         return 0.0
     anchor = max(0.0, min(1.0, fraction))
     delta = 0.002
@@ -147,27 +136,23 @@ def _bearing_at_fraction(coords: list[list[float]], fraction: float) -> float:
     else:
         start = anchor
         end = anchor + delta
-    lon_a, lat_a = geo_utils.interpolate_position(coords, start)
-    lon_b, lat_b = geo_utils.interpolate_position(coords, end)
+    lon_a, lat_a = line.point_at(start)
+    lon_b, lat_b = line.point_at(end)
     return geo_utils.great_circle_bearing((lon_a, lat_a), (lon_b, lat_b))
 
 
-def _station_coord(schedule: Schedule) -> tuple[float, float] | None:
+def _station_coord(schedule: ScheduleStop) -> tuple[float, float] | None:
     """Return ``(lon, lat)`` for the schedule's station, if available."""
 
-    station = getattr(schedule, "station", None)
-    if station is None or getattr(station, "location", None) is None:
+    station = schedule.station
+    if station is None:
         return None
-    try:
-        point = cast(Point, to_shape(station.location))
-    except Exception:  # noqa: BLE001 - pathological geometry payloads
-        return None
-    return float(point.x), float(point.y)
+    return station.lon, station.lat
 
 
 def _stop_fractions(
-    schedules: list[Schedule],
-    polyline: list[list[float]],
+    schedules: list[ScheduleStop],
+    polyline: geo_utils.Polyline,
     route_distance_km: float | None,
     route_stop_positions: list[dict[str, Any]] | None = None,
 ) -> list[float] | None:
@@ -202,28 +187,22 @@ def _stop_fractions(
     raw_reference: list[float | None] = []
     graph_positions_complete = True
     for schedule in schedules:
-        graph_distance = graph_positions_by_id.get(int(getattr(schedule, "id", -1)))
+        graph_distance = graph_positions_by_id.get(schedule.id or -1)
         if graph_distance is None:
-            graph_distance = graph_positions_by_sequence.get(
-                int(getattr(schedule, "sequence", -1))
-            )
+            graph_distance = graph_positions_by_sequence.get(schedule.sequence)
         if graph_distance is not None and route_distance_km and route_distance_km > 0:
             raw_reference.append(graph_distance / (route_distance_km * 1000.0))
             continue
         if route_stop_positions:
             graph_positions_complete = False
         if route_distance_km and route_distance_km > 0:
-            dist = getattr(schedule, "route_station_distance_from_start", None)
-            route_station = getattr(schedule, "route_station", None)
-            if dist is None and route_station is not None:
-                dist = getattr(route_station, "distance_from_start", None)
+            dist = schedule.route_distance_from_start_km
             if dist is not None:
                 raw_reference.append(float(dist) / route_distance_km)
                 continue
 
-        progress = getattr(schedule, "route_progress", None)
-        if progress is not None:
-            raw_reference.append(float(progress))
+        if schedule.route_progress is not None:
+            raw_reference.append(schedule.route_progress)
             continue
 
         raw_reference.append(None)
@@ -258,9 +237,9 @@ def _stop_fractions(
                 elif right_val is not None:
                     temp_reference[i] = right_val
 
-        reference = [max(0.0, min(1.0, cast(float, r))) for r in temp_reference]
+        reference = [max(0.0, min(1.0, cast("float", r))) for r in temp_reference]
 
-    if total_stops < 2 or len(polyline) < 2:
+    if total_stops < 2 or len(polyline.coords) < 2:
         return reference
 
     projected: list[float | None] = []
@@ -270,9 +249,6 @@ def _stop_fractions(
             projected.append(None)
             continue
         _, frac = geo_utils.project_onto_polyline(polyline, *coord)
-        if frac is None:
-            projected.append(None)
-            continue
         projected.append(max(0.0, min(1.0, float(frac))))
 
     if route_stop_positions:
@@ -287,8 +263,8 @@ def _stop_fractions(
     ascending = resolved[-1] >= resolved[0]
     epsilon = 1e-7
     for index, (left, right) in enumerate(pairwise(resolved)):
-        left_station = getattr(schedules[index], "station_id", None)
-        right_station = getattr(schedules[index + 1], "station_id", None)
+        left_station = schedules[index].station_id
+        right_station = schedules[index + 1].station_id
         same_station = left_station is not None and left_station == right_station
         delta = right - left
         if same_station:
@@ -309,12 +285,12 @@ def _stop_fractions(
 
 
 def _find_bounding_stops(
-    schedules: list[Schedule],
+    schedules: list[ScheduleStop],
     *,
     step_minutes: float,
     delay: int,
 ) -> tuple[int | None, int | None]:
-    """Return ``(prev_index, next_index)`` for the segment enclosing ``step_minutes``."""
+    """Return ``(prev_index, next_index)`` of the stops around ``step_minutes``."""
 
     if not schedules:
         return None, None
@@ -343,9 +319,9 @@ def _find_bounding_stops(
 
 def _compute_frame(
     *,
-    schedules: list[Schedule],
+    schedules: list[ScheduleStop],
     stop_fractions: list[float],
-    route_coords: list[list[float]],
+    route_line: geo_utils.Polyline,
     route_length_m: float,
     step_minutes: float,
     step_unix_ms: int,
@@ -353,6 +329,7 @@ def _compute_frame(
     physics: TrainPhysicsSpec,
     track_profile: TrackProfile,
     motion_cache: dict[tuple[int, int], list[MotionState]],
+    leg_cache: LegCache | None,
 ) -> TrajectoryFrame | None:
     """Return a single :class:`TrajectoryFrame` for ``step_minutes`` or ``None``."""
 
@@ -398,6 +375,7 @@ def _compute_frame(
                         duration * 60.0,
                         physics,
                         track_profile,
+                        cache=leg_cache,
                     )
                 except InfeasibleLegError:
                     return None
@@ -411,8 +389,8 @@ def _compute_frame(
             speed_kmh = state.speed_mps * 3.6
         status = "moving"
 
-    lon, lat = geo_utils.interpolate_position(route_coords, geom_fraction)
-    rotation = _bearing_at_fraction(route_coords, geom_fraction)
+    lon, lat = route_line.point_at(geom_fraction)
+    rotation = _bearing_at_fraction(route_line, geom_fraction)
 
     return TrajectoryFrame(
         t_ms=step_unix_ms,
@@ -450,7 +428,7 @@ def _compute_frame(
 
 def _build_anchors(
     *,
-    schedules: list[Schedule],
+    schedules: list[ScheduleStop],
     stop_fractions: list[float],
     current_minutes: float,
     delay: int,
@@ -490,22 +468,21 @@ def _compute_bounds(
 
 
 def _fallback_route_from_stations(
-    schedules: list[Schedule],
-) -> tuple[list[list[float]], float] | None:
+    schedules: list[ScheduleStop],
+) -> list[list[float]] | None:
     coords: list[list[float]] = []
     for schedule in schedules:
         if schedule.station is None:
             return None
-        point = cast(Point, to_shape(schedule.station.location))
-        coords.append([float(point.x), float(point.y)])
+        coords.append([schedule.station.lon, schedule.station.lat])
     if len(coords) < 2:
         return None
-    return coords, _polyline_length_m(coords)
+    return coords
 
 
 def build_trajectory(
-    train: Train,
-    schedules: list[Schedule],
+    train: TrainRef,
+    schedules: list[ScheduleStop],
     route_coords: list[list[float]] | None,
     route_distance_km: float | None = None,
     *,
@@ -515,11 +492,15 @@ def build_trajectory(
     topology_version: str | None = None,
     route_segments: list[dict[str, Any]] | None = None,
     route_stop_positions: list[dict[str, Any]] | None = None,
+    lookahead_seconds: int = DEFAULT_LOOKAHEAD_SECONDS,
+    step_seconds: int = DEFAULT_STEP_SECONDS,
+    leg_cache: LegCache | None = None,
 ) -> Trajectory | None:
     """Return a :class:`Trajectory` for ``train`` at ``current_minutes`` or ``None``.
 
     The function performs no I/O.  Callers provide pre-fetched domain objects
     and the server clock in ``now_unix_ms`` (defaults to ``time.time()``).
+    A long-lived ``leg_cache`` lets repeated calls reuse solved legs.
     """
 
     if not schedules or len(schedules) < 2:
@@ -542,12 +523,14 @@ def build_trajectory(
         fallback = _fallback_route_from_stations(schedules)
         if fallback is None:
             return None
-        polyline, _ = fallback
+        polyline = fallback
 
+    # Built once per train: every frame samples this line several times.
+    route_line = geo_utils.Polyline(polyline)
     route_length_m = (
         float(route_distance_km) * 1000.0
         if route_distance_km and route_distance_km > 0
-        else _polyline_length_m(polyline)
+        else route_line.length_km * 1000.0
     )
     if route_length_m <= 0:
         return None
@@ -555,7 +538,7 @@ def build_trajectory(
     effective_distance_km = route_length_m / 1000.0
     stop_fractions = _stop_fractions(
         schedules,
-        polyline,
+        route_line,
         effective_distance_km,
         route_stop_positions,
     )
@@ -565,8 +548,8 @@ def build_trajectory(
     track_profile = build_track_profile(polyline, route_length_m, route_segments)
     motion_cache: dict[tuple[int, int], list[MotionState]] = {}
 
-    lookahead = settings.trajectory_lookahead_seconds
-    step = settings.trajectory_step_seconds
+    lookahead = lookahead_seconds
+    step = step_seconds
     now_ms = now_unix_ms if now_unix_ms is not None else int(_time.time() * 1000)
 
     frames: list[TrajectoryFrame] = []
@@ -577,7 +560,7 @@ def build_trajectory(
         frame = _compute_frame(
             schedules=schedules,
             stop_fractions=stop_fractions,
-            route_coords=polyline,
+            route_line=route_line,
             route_length_m=route_length_m,
             step_minutes=step_minutes,
             step_unix_ms=step_unix_ms,
@@ -585,6 +568,7 @@ def build_trajectory(
             physics=physics,
             track_profile=track_profile,
             motion_cache=motion_cache,
+            leg_cache=leg_cache,
         )
         if frame is None:
             if i == 0:
@@ -731,14 +715,13 @@ def build_trajectory(
 
 
 def build_stop_sequence(
-    schedules: list[Schedule],
+    schedules: list[ScheduleStop],
     *,
     delay: int,
     current_minutes: float,
-) -> list[dict[str, Any]]:
-    """Return the list of upcoming stops with a ``state`` for each."""
-
-    result: list[dict[str, Any]] = []
+) -> list[StopSequenceItem]:
+    """Annotate every timetable stop with its live state (passed, boarding, pending)."""
+    result: list[StopSequenceItem] = []
     for schedule in schedules:
         arrival, departure = schedule_utils.get_arrival_departure_minutes(schedule)
         stop_mins = departure if departure is not None else arrival
@@ -758,31 +741,32 @@ def build_stop_sequence(
             and adjusted_departure > adjusted_arrival
             and adjusted_arrival <= current_minutes <= adjusted_departure
         ):
-            state = "BOARDING"
+            state = StopState.BOARDING
         elif (
-            adjusted_reference is not None and adjusted_reference + 1 < current_minutes
+            adjusted_reference is not None
+            and adjusted_reference + _PASSED_GRACE_MINUTES < current_minutes
         ):
-            state = "PASSED"
-        elif abs(adjusted_stop - current_minutes) <= 2:
-            state = "BOARDING"
+            state = StopState.PASSED
+        elif abs(adjusted_stop - current_minutes) <= _BOARDING_WINDOW_MINUTES:
+            state = StopState.BOARDING
         else:
-            state = "PENDING"
+            state = StopState.PENDING
 
         result.append(
-            {
-                "station_name": _station_name(schedule),
-                "station_name_th": _station_name_th(schedule),
-                "sequence": schedule.sequence,
-                "aimed_arrival_minutes": (
-                    arrival % (24 * 60) if arrival is not None else None
+            StopSequenceItem(
+                station_name=_station_name(schedule),
+                station_name_th=_station_name_th(schedule),
+                sequence=schedule.sequence,
+                aimed_arrival_minutes=(
+                    arrival % MINUTES_PER_DAY if arrival is not None else None
                 ),
-                "aimed_departure_minutes": (
-                    departure % (24 * 60) if departure is not None else None
+                aimed_departure_minutes=(
+                    departure % MINUTES_PER_DAY if departure is not None else None
                 ),
-                "arrival_day_offset": schedule.arrival_day_offset,
-                "departure_day_offset": schedule.departure_day_offset,
-                "delay_minutes": delay,
-                "state": state,
-            }
+                arrival_day_offset=schedule.arrival_day_offset,
+                departure_day_offset=schedule.departure_day_offset,
+                delay_minutes=delay,
+                state=state,
+            )
         )
     return result

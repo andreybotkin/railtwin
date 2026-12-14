@@ -1,0 +1,77 @@
+import pytest
+from pydantic import TypeAdapter, ValidationError
+
+from railtwin_core.contracts import (
+    ConsistSpec,
+    MapSnapshot,
+    Trajectory,
+    TrajectoryStreamMessage,
+)
+
+
+def _trajectory(**overrides: object) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "train_id": 7,
+        "generated_at_ms": 1_000,
+        "valid_until_ms": 2_000,
+        "route_coords": [(100.0, 13.0), (100.1, 13.1)],
+        "route_length_m": 15_000.0,
+        "frames": [
+            {
+                "t_ms": 1_000,
+                "lon": 100.0,
+                "lat": 13.0,
+                "geom_fraction": 0.0,
+                "head_distance_m": 0.0,
+                "rotation_deg": 45.0,
+                "speed_kmh": 60.0,
+            }
+        ],
+        "consist": ConsistSpec.build(
+            locomotive_length_m=20, car_count=2, car_length_m=24
+        ).model_dump(),
+        "meta": {
+            "train_id": 7,
+            "train_number": "7",
+            "train_type": "express",
+            "color": "#ff0000",
+            "route_progress_pct": 0,
+            "segment_progress_pct": 0,
+        },
+        "bounds": (100.0, 13.0, 100.1, 13.1),
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_consist_total_length_is_derived() -> None:
+    consist = ConsistSpec.build(locomotive_length_m=20, car_count=3, car_length_m=24)
+    assert consist.total_length_m == 92
+
+
+def test_trajectory_round_trips_through_json() -> None:
+    trajectory = Trajectory.model_validate(_trajectory())
+    assert Trajectory.model_validate_json(trajectory.model_dump_json()) == trajectory
+
+
+def test_trajectory_rejects_inverted_validity_window() -> None:
+    with pytest.raises(ValidationError, match="valid_until_ms"):
+        Trajectory.model_validate(_trajectory(valid_until_ms=10))
+
+
+def test_stream_messages_are_discriminated_by_source() -> None:
+    adapter: TypeAdapter[object] = TypeAdapter(TrajectoryStreamMessage)
+    delta = adapter.validate_python(
+        {"source": "delta", "updated": [], "deleted": [3], "timestamp": 1}
+    )
+    assert type(delta).__name__ == "TrajectoryDeltaMessage"
+    with pytest.raises(ValidationError):
+        adapter.validate_python({"source": "unknown", "timestamp": 1})
+
+
+def test_empty_map_snapshot_is_a_valid_feature_collection() -> None:
+    snapshot = MapSnapshot()
+    assert snapshot.model_dump()["network_edges"] == {
+        "type": "FeatureCollection",
+        "features": [],
+    }

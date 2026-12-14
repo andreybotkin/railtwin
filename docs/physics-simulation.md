@@ -75,11 +75,13 @@ the former 2 km corridor admitted stations from nearby branches.
 ## Output and rollout
 
 Every trajectory frame includes `elevation_m`, signed `grade_permille`, and
-`speed_limit_kmh` in addition to velocity. Existing clients remain compatible
-because the gateway supplies defaults for older cached frames.
+`speed_limit_kmh` in addition to velocity. The fields have defaults in
+`railtwin_core.contracts.TrajectoryFrame`, so frames produced before they
+existed still validate.
 
-After deploying the migration and loading DEM/limit data, refresh the simulation
-reference-data snapshot so Redis receives the new edge and train attributes.
+After loading new DEM or speed-limit data, `raildbsetup` publishes a new
+reference-data generation and the worker rebuilds its Redis snapshot on the
+next tick; no restart is needed.
 Re-run the railroad and schedule initialization as well: timetable validation
 now quarantines source files with backwards travel times, and movement plans
 with non-monotonic geometry/time or suspicious speed are marked `invalid`.
@@ -88,3 +90,24 @@ The current canonical snapshot contains backwards inter-station times in trains
 279, 416, 418, 420, and 430. They are intentionally skipped during schedule
 initialization until their upstream TTS values can be verified; the simulator
 must not invent corrected times.
+
+## Performance
+
+A full tick re-solves every active train, so two caches keep it well inside
+the 20 s publish interval (~2.6 s warm, ~5.5 s cold):
+
+- **`geo_utils.Polyline`** stores a route's coordinates with cumulative
+  distances and a longitude scale computed once. `point_at(fraction)` and
+  projections use binary search instead of re-measuring the line.
+- **`train_physics.LegCache`** is an LRU (4 096 entries) of solved legs keyed
+  by `(start_m, end_m, duration_s, consist, track fingerprint)`, with
+  distances and duration rounded to millimetres and milliseconds. The
+  fingerprint is a hash of the `TrackProfile` values, so new elevation or
+  speed-limit data invalidates entries automatically. Infeasible legs are
+  cached as `None`, so an impossible timetable entry is solved once, not
+  once per tick.
+- `TrackProfile.elevation_at` bisects precomputed distance and elevation
+  arrays.
+
+The cache lives in the worker's `TrajectoryEngine`; it is per process and
+needs no invalidation beyond the key.

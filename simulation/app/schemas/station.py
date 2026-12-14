@@ -6,10 +6,12 @@ API endpoints with proper validation and serialization.
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
+
+from railtwin_core.contracts import WireModel
 
 
-class GeoJSONPoint(BaseModel):
+class GeoJSONPoint(WireModel):
     """GeoJSON Point geometry schema.
 
     Attributes:
@@ -26,7 +28,7 @@ class GeoJSONPoint(BaseModel):
     )
 
 
-class StationFacilities(BaseModel):
+class StationFacilities(WireModel):
     """Station facilities schema.
 
     Attributes:
@@ -44,7 +46,7 @@ class StationFacilities(BaseModel):
     wifi: bool = False
 
 
-class StationBase(BaseModel):
+class StationBase(WireModel):
     """Base schema for Station.
 
     Attributes:
@@ -62,31 +64,6 @@ class StationBase(BaseModel):
     city: str | None = Field(None, max_length=100)
     province: str | None = Field(None, max_length=100)
     facilities: StationFacilities | None = None
-
-
-class StationCreate(StationBase):
-    """Schema for creating a new station.
-
-    Attributes:
-        location: Geographic coordinates as [longitude, latitude].
-    """
-
-    location: GeoJSONPoint
-
-
-class StationUpdate(BaseModel):
-    """Schema for updating an existing station.
-
-    All fields are optional for partial updates.
-    """
-
-    name: str | None = Field(None, min_length=1, max_length=255)
-    name_th: str | None = Field(None, max_length=255)
-    code: str | None = Field(None, min_length=1, max_length=10)
-    city: str | None = Field(None, max_length=100)
-    province: str | None = Field(None, max_length=100)
-    facilities: StationFacilities | None = None
-    location: GeoJSONPoint | None = None
 
 
 class StationResponse(StationBase):
@@ -109,7 +86,7 @@ class StationResponse(StationBase):
     updated_at: datetime
 
 
-class StationListResponse(BaseModel):
+class StationListResponse(WireModel):
     """Schema for paginated station list response.
 
     Attributes:
@@ -127,7 +104,7 @@ class StationListResponse(BaseModel):
     pages: int
 
 
-class StationSummary(BaseModel):
+class StationSummary(WireModel):
     """Minimal station info for use in other responses.
 
     Attributes:
@@ -141,3 +118,10 @@ class StationSummary(BaseModel):
     id: int
     name: str
     code: str
+
+
+class NearbyStation(WireModel):
+    """A station and its great-circle distance from the query point."""
+
+    station: StationResponse
+    distance_m: float

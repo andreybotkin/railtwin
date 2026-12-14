@@ -1,45 +1,68 @@
-# Thailand Railway Digital Twin - Backend Dockerfile
-# Multi-stage build for production optimization
+# syntax=docker/dockerfile:1.7
+# Simulation image: one image, two processes.
+#
+#   API     uvicorn app.main:app  (default command, port 8000)
+#   worker  python -m app.worker  (port 9100: /health, /ready, /metrics)
+#
+# Build from the repository root: the service depends on the workspace package
+# packages/railtwin-core and on the single workspace lock file.
+#
+#   docker build -f simulation/Dockerfile -t railtwin-simulation .
 
-# Stage 1: Build dependencies
-FROM python:3.12-slim AS builder
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+ARG PYTHON_VERSION=3.14
+
+FROM ghcr.io/astral-sh/uv:0.11.0 AS uv
+
+# --------------------------------------------------------------------------- #
+# Builder: resolve the locked dependency set into /app/.venv                  #
+# --------------------------------------------------------------------------- #
+FROM python:${PYTHON_VERSION}-slim AS builder
+COPY --from=uv /uv /usr/local/bin/uv
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_PROJECT_ENVIRONMENT=/app/.venv
 
 WORKDIR /app
 
-# Install Python dependencies
-ENV UV_PROJECT_ENVIRONMENT=/opt/venv
+# Third-party dependencies first: this layer is rebuilt only when uv.lock
+# changes. uv needs every workspace member's manifest to read the lock file.
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-install-project
+COPY packages/railtwin-core/pyproject.toml packages/railtwin-core/
+COPY simulation/pyproject.toml simulation/
+COPY gateway/pyproject.toml gateway/
+COPY raildbsetup/pyproject.toml raildbsetup/
+COPY raildatacollector/pyproject.toml raildatacollector/
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --package railtwin-simulation --no-install-workspace
 
-COPY . .
-RUN uv sync --frozen
+# Then the workspace code.
+COPY packages/railtwin-core packages/railtwin-core
+COPY simulation simulation
+# Installed as wheels (--no-editable): the runtime image needs only the venv.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --package railtwin-simulation --no-editable
 
-# Stage 2: Production image
-FROM python:3.12-slim AS production
+# --------------------------------------------------------------------------- #
+# Runtime: slim, non-root                                                      #
+# --------------------------------------------------------------------------- #
+FROM python:${PYTHON_VERSION}-slim AS runtime
 
-WORKDIR /app
+RUN groupadd --system --gid 10001 app \
+    && useradd --system --uid 10001 --gid app --no-create-home app
 
-# All native dependencies are provided as locked manylinux wheels. asyncpg does
-# not use libpq at runtime.
-RUN useradd --create-home --shell /bin/bash appuser
+COPY --from=builder --chown=app:app /app/.venv /app/.venv
 
-# Copy virtual environment from builder
-COPY --from=builder --chown=appuser:appuser /opt/venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
+ENV PATH="/app/.venv/bin:$PATH" \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
-# Copy application code
-COPY --chown=appuser:appuser . .
+USER 10001:10001
 
-# Switch to non-root user
-USER appuser
+EXPOSE 8000 9100
 
-# Expose port
-EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD python -c "import httpx; httpx.get('http://localhost:8000/health')" || exit 1
-
-# Run application
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--log-level", "warning"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-server-header"]

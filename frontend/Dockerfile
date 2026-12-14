@@ -1,15 +1,21 @@
-# Thailand Railway Digital Twin - Frontend Dockerfile
-# Multi-stage build for production optimization
+# syntax=docker/dockerfile:1.7
+# RailTwin frontend: Next.js standalone server.
+#
+#   docker build -t railtwin-frontend frontend \
+#     --build-arg NEXT_PUBLIC_API_URL=https://api.example.com \
+#     --build-arg NEXT_PUBLIC_WS_URL=wss://api.example.com
+#
+# NEXT_PUBLIC_* values are compiled into the bundle, so they are build args.
 
 # Stage 1: Dependencies
 FROM node:22-alpine AS deps
 WORKDIR /app
 
-# Install the exact lock-file dependency graph. Network retries make clean
-# cluster builds resilient to short registry interruptions without allowing
-# package versions to drift.
+# The exact lock-file graph. Install scripts are skipped: the build needs none
+# of them, and not running third-party code at install time is safer.
 COPY package.json package-lock.json ./
-RUN npm ci --legacy-peer-deps \
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --ignore-scripts --no-audit --no-fund \
     --fetch-retries=5 \
     --fetch-retry-mintimeout=20000 \
     --fetch-retry-maxtimeout=120000
@@ -42,16 +48,15 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# Create non-root user
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nextjs
+RUN addgroup --system --gid 1001 nodejs \
+    && adduser --system --uid 1001 --ingroup nodejs nextjs
 
 # Copy built application
-COPY --from=builder /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
-USER nextjs
+USER 1001:1001
 
 EXPOSE 3000
 

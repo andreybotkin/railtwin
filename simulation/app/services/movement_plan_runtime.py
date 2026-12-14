@@ -1,7 +1,7 @@
 """Runtime movement plan resolver.
 
 Converts a precomputed :class:`~app.domain.movement_plan.PlannedTrainRun`
-into a :class:`~app.domain.trajectory.Trajectory` without any I/O.
+into a :class:`~railtwin_core.contracts.Trajectory` without any I/O.
 
 Design principles
 -----------------
@@ -19,34 +19,40 @@ Design principles
   span midnight by adding ``day_offset * 1440``.
 * **Meta fields** — station names and ETA are derived from *schedules* (the
   same objects already loaded in the simulation hot path) so the
-  :class:`~app.domain.trajectory.TrajectoryMeta` is identical to the one
+  :class:`~railtwin_core.contracts.TrajectoryMeta` is identical to the one
   produced by ``build_trajectory()``.
 """
 
 from __future__ import annotations
 
 import time as _time
-from collections.abc import Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from app.core.config import settings as _settings
-from app.core.logging import get_logger
-from app.domain.movement_plan import PlannedTrainRun
-from app.domain.trajectory import (
+from app.domain.consist import resolve_consist
+from app.services import geo_utils
+from app.services.trajectory_service import (
+    DEFAULT_LOOKAHEAD_SECONDS,
+    DEFAULT_STEP_SECONDS,
+    _bearing_at_fraction,
+    _find_bounding_stops,
+    _station_name,
+    _station_name_th,
+    train_type_color,
+)
+from railtwin_core.contracts import (
     Trajectory,
     TrajectoryAnchor,
     TrajectoryFrame,
     TrajectoryMeta,
     TrajectoryStatus,
-    resolve_consist,
 )
-from app.services import geo_utils
-from app.services.trajectory_service import (
-    _bearing_at_fraction,
-    _station_name,
-    _station_name_th,
-    train_type_color,
-)
+from railtwin_core.observability.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from app.domain.movement_plan import PlannedMovementSegment, PlannedTrainRun
+    from app.domain.reference import ScheduleStop, TrainRef
 
 logger = get_logger(__name__)
 
@@ -73,7 +79,7 @@ def _frame_status(segment_type: str) -> TrajectoryStatus:
 
 
 def _compute_geom_fraction(
-    segment: Any,
+    segment: PlannedMovementSegment,
     effective: float,
 ) -> float | None:
     """Return the geom_fraction for *effective* within *segment*.
@@ -113,7 +119,7 @@ def _compute_geom_fraction(
     return max(lo, min(hi, fraction))
 
 
-def _speed_kmh(segment: Any, route_length_m: float) -> float:
+def _speed_kmh(segment: PlannedMovementSegment, route_length_m: float) -> float:
     """Derive speed for a move segment."""
     if segment.segment_type == "dwell":
         return 0.0
@@ -143,8 +149,8 @@ def _speed_kmh(segment: Any, route_length_m: float) -> float:
 
 def _build_plan_anchors(
     *,
-    segments: list[Any],
-    schedules: list[Any],
+    segments: list[PlannedMovementSegment],
+    schedules: list[ScheduleStop],
     delay: int,
     current_minutes: float,
     now_unix_ms: int,
@@ -157,14 +163,9 @@ def _build_plan_anchors(
     # Build fast lookup: schedule.id → (station_name, station_id)
     sched_lookup: dict[int, tuple[str, int | None]] = {}
     for sched in schedules:
-        sid = getattr(sched, "id", None)
-        if sid is None:
+        if sched.id is None:
             continue
-        name = _station_name(sched)
-        station_id = getattr(sched, "station_id", None)
-        if station_id is not None:
-            station_id = int(station_id)
-        sched_lookup[int(sid)] = (name, station_id)
+        sched_lookup[sched.id] = (_station_name(sched), sched.station_id)
 
     anchors: list[TrajectoryAnchor] = []
     for seg in segments:
@@ -236,14 +237,12 @@ def _build_plan_anchors(
 
 
 def _meta_station_names(
-    schedules: list[Any],
+    schedules: list[ScheduleStop],
     *,
     current_minutes: float,
     delay: int,
 ) -> tuple[str | None, str | None, str | None, str | None, str | None, str | None]:
     """Return (origin, dest, origin_th, dest_th, prev, next) station names."""
-    from app.services.trajectory_service import _find_bounding_stops
-
     origin = _station_name(schedules[0]) if schedules else None
     dest = _station_name(schedules[-1]) if schedules else None
     origin_th = _station_name_th(schedules[0]) if schedules else None
@@ -313,13 +312,13 @@ def resolve_trajectory(
     route_length_m: float,
     current_minutes: float,
     delay_minutes: int,
-    train: Any,
-    schedules: list[Any],
+    train: TrainRef,
+    schedules: list[ScheduleStop],
     route_segments: list[dict[str, Any]] | None = None,
     topology_version: str | None = None,
     now_unix_ms: int | None = None,
-    lookahead_seconds: int | None = None,
-    step_seconds: int | None = None,
+    lookahead_seconds: int = DEFAULT_LOOKAHEAD_SECONDS,
+    step_seconds: int = DEFAULT_STEP_SECONDS,
 ) -> Trajectory | None:
     """Return a :class:`Trajectory` from a precomputed movement plan, or ``None``.
 
@@ -341,8 +340,7 @@ def resolve_trajectory(
     delay_minutes:
         TTS delay in minutes.
     train:
-        SimpleNamespace (or ORM instance) with ``id``, ``train_number``,
-        ``train_type``, ``name``, ``operator``.
+        The train whose metadata is attached to the trajectory.
     schedules:
         Schedule entries in sequence order — used only for meta extraction
         (origin/destination/prev/next station names, ETA).
@@ -353,9 +351,9 @@ def resolve_trajectory(
     now_unix_ms:
         Override for ``time.time()`` in milliseconds (useful in tests).
     lookahead_seconds:
-        Override for ``settings.trajectory_lookahead_seconds``.
+        How far ahead frames are generated.
     step_seconds:
-        Override for ``settings.trajectory_step_seconds``.
+        Spacing between consecutive frames.
     """
     if not planned_run.is_usable():
         return None
@@ -366,14 +364,9 @@ def resolve_trajectory(
     if route_length_m <= 0:
         return None
 
-    lookahead = (
-        lookahead_seconds
-        if lookahead_seconds is not None
-        else _settings.trajectory_lookahead_seconds
-    )
-    step = (
-        step_seconds if step_seconds is not None else _settings.trajectory_step_seconds
-    )
+    route_line = geo_utils.Polyline(route_coords)
+    lookahead = lookahead_seconds
+    step = step_seconds
 
     now_ms = now_unix_ms if now_unix_ms is not None else int(_time.time() * 1000)
     effective = _effective_minutes(current_minutes, delay_minutes)
@@ -413,8 +406,8 @@ def resolve_trajectory(
             return None
 
         geom_fraction = max(0.0, min(1.0, geom_fraction))
-        lon, lat = geo_utils.interpolate_position(route_coords, geom_fraction)
-        rotation = _bearing_at_fraction(route_coords, geom_fraction)
+        lon, lat = route_line.point_at(geom_fraction)
+        rotation = _bearing_at_fraction(route_line, geom_fraction)
         speed = _speed_kmh(seg, route_length_m) if seg.segment_type == "move" else 0.0
         status: TrajectoryStatus = _frame_status(seg.segment_type)
 
@@ -466,8 +459,6 @@ def resolve_trajectory(
 
     next_name_th: str | None = None
     if schedules:
-        from app.services.trajectory_service import _find_bounding_stops
-
         _, next_idx = _find_bounding_stops(
             schedules, step_minutes=current_minutes, delay=delay_minutes
         )
@@ -506,17 +497,16 @@ def resolve_trajectory(
     else:
         segment_progress = 0.0
 
-    consist = resolve_consist(getattr(train, "train_type", None))
-    color = train_type_color(getattr(train, "train_type", None))
+    consist = resolve_consist(train.train_type)
+    color = train_type_color(train.train_type)
 
     meta = TrajectoryMeta(
-        train_id=int(train.id),
-        train_number=str(train.train_number),
-        train_type=str(getattr(train, "train_type", "") or ""),
-        train_name=getattr(train, "name", None),
+        train_id=train.id,
+        train_number=train.train_number,
+        train_type=train.train_type,
+        train_name=train.name,
         color=color,
-        operator=getattr(train, "operator", "State Railway of Thailand")
-        or "State Railway of Thailand",
+        operator=train.operator,
         origin_station=origin,
         destination_station=dest,
         origin_station_th=origin_th,
@@ -543,7 +533,7 @@ def resolve_trajectory(
         train_id=int(train.id),
         generated_at_ms=now_ms,
         valid_until_ms=valid_until_ms,
-        route_coords=[[float(p[0]), float(p[1])] for p in route_coords],
+        route_coords=[(float(p[0]), float(p[1])) for p in route_coords],
         route_length_m=route_length_m,
         frames=frames,
         anchors=anchors,

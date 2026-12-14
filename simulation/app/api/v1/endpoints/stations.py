@@ -9,10 +9,9 @@ from fastapi import APIRouter, HTTPException, Query, status
 
 from app.api.dependencies import StationServiceDep
 from app.schemas.station import (
-    StationCreate,
+    NearbyStation,
     StationListResponse,
     StationResponse,
-    StationUpdate,
 )
 
 router = APIRouter()
@@ -68,7 +67,7 @@ async def search_stations(
 
 @router.get(
     "/nearby",
-    response_model=list[dict],
+    response_model=list[NearbyStation],
     summary="Find nearby stations",
     description="Find stations within a radius of a location.",
 )
@@ -80,7 +79,7 @@ async def find_nearby_stations(
         float, Query(ge=0.1, le=100, description="Radius in km")
     ] = 10.0,
     limit: Annotated[int, Query(ge=1, le=50, description="Max results")] = 10,
-) -> list[dict]:
+) -> list[NearbyStation]:
     """Find stations near a location.
 
     Args:
@@ -130,86 +129,3 @@ async def get_station(
             detail=f"Station with id {station_id} not found",
         )
     return station
-
-
-@router.post(
-    "",
-    response_model=StationResponse,
-    status_code=status.HTTP_201_CREATED,
-    summary="Create a station",
-    description="Create a new railway station.",
-)
-async def create_station(
-    service: StationServiceDep,
-    data: StationCreate,
-) -> StationResponse:
-    """Create a new station.
-
-    Args:
-        service: Station service dependency.
-        data: Station creation data.
-
-    Returns:
-        Created StationResponse.
-    """
-    return await service.create_station(data)
-
-
-@router.patch(
-    "/{station_id}",
-    response_model=StationResponse,
-    summary="Update a station",
-    description="Update an existing station.",
-)
-async def update_station(
-    service: StationServiceDep,
-    station_id: int,
-    data: StationUpdate,
-) -> StationResponse:
-    """Update an existing station.
-
-    Args:
-        service: Station service dependency.
-        station_id: Station ID.
-        data: Update data.
-
-    Returns:
-        Updated StationResponse.
-
-    Raises:
-        HTTPException: If station not found.
-    """
-    station = await service.update_station(station_id, data)
-    if not station:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Station with id {station_id} not found",
-        )
-    return station
-
-
-@router.delete(
-    "/{station_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete a station",
-    description="Delete a station.",
-)
-async def delete_station(
-    service: StationServiceDep,
-    station_id: int,
-) -> None:
-    """Delete a station.
-
-    Args:
-        service: Station service dependency.
-        station_id: Station ID.
-
-    Raises:
-        HTTPException: If station not found.
-    """
-    deleted = await service.delete_station(station_id)
-    if not deleted:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Station with id {station_id} not found",
-        )

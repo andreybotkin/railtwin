@@ -1,1 +1,1 @@
-"""Gateway application package."""
+"""RailTwin public edge gateway."""

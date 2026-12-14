@@ -1,0 +1,17 @@
+# Architecture Decision Records
+
+Short records of decisions that shaped the system: the context, what was
+decided, and what it costs. Format: [MADR](https://adr.github.io/madr/),
+trimmed. A superseded record stays in place with its status updated.
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-redis-read-model.md) | Serve live data from a Redis read model (CQRS) | Accepted |
+| [0002](0002-shared-kernel.md) | Share contracts through a `railtwin-core` shared kernel | Accepted |
+| [0003](0003-simulation-api-worker-split.md) | Split the simulation into an API and a leader-elected worker | Accepted |
+| [0004](0004-reference-data-generation.md) | Propagate reference-data reloads with a generation marker | Accepted |
+| [0005](0005-leaflet-map-renderer.md) | Render the map with Leaflet instead of MapLibre GL | Accepted |
+| [0006](0006-postgres-deployment.md) | Run PostgreSQL as a single-replica Deployment | Accepted |
+| [0007](0007-immutable-image-deploys.md) | Deploy immutable SHA-tagged images; setup runs as a Job | Accepted |
+
+New record: copy the most similar one, take the next number, add it here.

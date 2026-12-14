@@ -13,13 +13,13 @@ routes / stations data.
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from app.core.config import settings
-from app.core.logging import get_logger
+from app.config import get_settings
 from app.domain.railroad.network_service import NetworkDomainService
-from app.infrastructure.database.repositories.network import SqlNetworkRepository
+from railtwin_core.observability.logging import get_logger
 
 if TYPE_CHECKING:
     from app.domain.railroad.network_entities import NetworkTopologyResult
+    from app.infrastructure.database.repositories.network import SqlNetworkRepository
 
 logger = get_logger(__name__)
 
@@ -52,7 +52,7 @@ class BuildNetworkTopologyUseCase:
             return TopologyBuildResult(skipped=True, success=True)
 
         result: NetworkTopologyResult = await self._svc.build(
-            snap_distance_m=settings.topology_snap_distance_m,
+            snap_distance_m=get_settings().topology_snap_distance_m,
         )
 
         if not result.success:

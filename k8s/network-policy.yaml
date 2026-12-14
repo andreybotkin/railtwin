@@ -1,74 +1,222 @@
+# Zero-trust networking for the railway namespace: everything is denied, then
+# each workload gets exactly the flows it needs. Summary:
+#
+#   ingress controller -> frontend:3000, gateway:8002
+#   gateway            -> simulation-api:8000, redis
+#   simulation-api     -> postgres, redis
+#   simulation-worker  -> postgres, redis
+#   raildbsetup (Job)  -> postgres, redis
+#   postgres-backup    -> postgres
+#   raildatacollector  -> redis, SRT tracking feed (internet :443/:5000)
+#
+# kube-system may reach every pod (kubelet probes on some CNIs, metrics).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: railway-network-policy
+  name: default-deny
   namespace: railway
 spec:
   podSelector: {}
-  policyTypes:
-    - Ingress
-    - Egress
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-and-system
+  namespace: railway
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
   ingress:
     - from:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
-    - from:
-        - podSelector: {}
   egress:
     - to:
-        - namespaceSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
       ports:
-        - protocol: UDP
-          port: 53
-        - protocol: TCP
-          port: 53
-    - to:
-        - podSelector: {}
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: frontend
+  namespace: railway
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: frontend
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - { protocol: TCP, port: 3000 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gateway
+  namespace: railway
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: gateway
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - { protocol: TCP, port: 8002 }
+  egress:
     - to:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: postgres
-              app.kubernetes.io/component: database
+              app.kubernetes.io/name: simulation
+              app.kubernetes.io/component: api
       ports:
-        - protocol: TCP
-          port: 5432
+        - { protocol: TCP, port: 8000 }
     - to:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: redis
-              app.kubernetes.io/component: cache
       ports:
-        - protocol: TCP
-          port: 6379
+        - { protocol: TCP, port: 6379 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: simulation-api
+  namespace: railway
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: simulation
+      app.kubernetes.io/component: api
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: gateway
+      ports:
+        - { protocol: TCP, port: 8000 }
+---
+# Egress shared by every workload that needs the database and the read model.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: database-clients
+  namespace: railway
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [simulation, raildbsetup]
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres
+      ports:
+        - { protocol: TCP, port: 5432 }
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: redis
+      ports:
+        - { protocol: TCP, port: 6379 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: raildatacollector
+  namespace: railway
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: raildatacollector
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: redis
+      ports:
+        - { protocol: TCP, port: 6379 }
+    # SRT tracking feed (socket.io on :5000, HTTPS on :443).
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
       ports:
-        - protocol: TCP
-          port: 443
-        # TTS socket.io server (ttsview.railway.co.th:5000) - required for raildatacollector
-        - protocol: TCP
-          port: 5000
+        - { protocol: TCP, port: 443 }
+        - { protocol: TCP, port: 5000 }
 ---
-apiVersion: policy/v1
-kind: PodDisruptionBudget
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
 metadata:
-  name: postgres-pdb
+  name: postgres
   namespace: railway
 spec:
-  minAvailable: 1
-  selector:
+  podSelector:
     matchLabels:
       app.kubernetes.io/name: postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [simulation, raildbsetup, postgres-backup]
+      ports:
+        - { protocol: TCP, port: 5432 }
 ---
-apiVersion: policy/v1
-kind: PodDisruptionBudget
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
 metadata:
-  name: redis-pdb
+  name: postgres-backup
   namespace: railway
 spec:
-  minAvailable: 1
-  selector:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: postgres-backup
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres
+      ports:
+        - { protocol: TCP, port: 5432 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis
+  namespace: railway
+spec:
+  podSelector:
     matchLabels:
       app.kubernetes.io/name: redis
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [gateway, simulation, raildbsetup, raildatacollector]
+      ports:
+        - { protocol: TCP, port: 6379 }

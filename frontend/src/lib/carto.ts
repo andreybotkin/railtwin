@@ -11,10 +11,3 @@ export function cartoTileUrl(path: string): string {
 
   return `${baseUrl}?key=${encodeURIComponent(CARTO_API_KEY)}`;
 }
-
-/** MapLibre does not expand Leaflet's {s} subdomain placeholder. */
-export function cartoTileUrls(path: string): string[] {
-  return ['a', 'b', 'c', 'd'].map((subdomain) =>
-    cartoTileUrl(path).replace('{s}', subdomain)
-  );
-}

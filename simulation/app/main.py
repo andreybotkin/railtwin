@@ -1,200 +1,109 @@
-"""Thailand Railway Digital Twin - FastAPI Application.
+"""Simulation query API.
 
-This is the main entry point for the simulation application, configuring
-FastAPI with all middleware, routes, and event handlers.
+Read-only HTTP API over the reference data (stations, routes, trains,
+timetables, network) served from the Redis read model, plus movement-plan
+diagnostics served from PostgreSQL. It is internal: browsers reach it only
+through the gateway's allow-listed proxy.
 
-TODO (deferred — geops patterns for future iterations):
-- OpenAPI schema enrichment: add detailed examples, tags, and descriptions
-  for openapi-typescript auto-generation (mobility-toolbox-js pattern)
-- Structured logging with correlation IDs per request
-- Background task scheduler for cache warming and stale-data cleanup
+Live trajectories are not computed here. They are published by the worker
+process (:mod:`app.worker`) and streamed to browsers by the gateway.
 """
 
-from collections.abc import AsyncGenerator
+from __future__ import annotations
+
 from contextlib import asynccontextmanager
+from typing import TYPE_CHECKING
 
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.errors import RateLimitExceeded
-from slowapi.util import get_remote_address
+from redis.asyncio import Redis
 
-from app.api.dependencies import get_redis
 from app.api.v1.router import api_router
-from app.core.config import settings
-from app.core.logging import get_logger, setup_logging
-from app.models.database import async_session_factory
-from app.services.reference_data import RedisReferenceDataLoader, RedisReferenceReader
-from app.workers.position_cache import build_position_cache_runtime
+from app.config import Settings, get_settings
+from app.services.reference_data import RedisReferenceReader
+from railtwin_core.db import create_engine, create_session_factory
+from railtwin_core.observability import configure_logging, get_logger
+from railtwin_core.observability.health import health_router
+from railtwin_core.observability.http import install_observability
 
-# TTS scraper is owned by the raildatacollector service and writes to Redis.
-# The simulation service reads TTS delays from Redis via get_delays_from_redis() inside
-# TrainSimulationService — it does NOT run its own scraper loop.
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
 
-# Initialize logging
-setup_logging()
 logger = get_logger(__name__)
 
-# Rate limiter
-limiter = Limiter(key_func=get_remote_address)
+API_PREFIX = "/api/v1"
+
+DESCRIPTION = """
+Reference data of the Thailand railway digital twin.
+
+* **Stations**, **routes**, **trains** and **schedules** — timetable data
+  loaded by `raildbsetup` and served from the Redis read model.
+* **Network** — the railway topology graph as GeoJSON.
+* **Movement plans** — diagnostics of the precomputed train movements.
+"""
 
 
-@asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
-    """Application lifespan manager.
-
-    Handles startup and shutdown events for the application.
-
-    Args:
-        app: FastAPI application instance.
-
-    Yields:
-        None after startup tasks complete.
-    """
-    # Startup
-    logger.info(
-        "Starting Thailand Railway Digital Twin API",
-        version=settings.app_version,
-        environment=settings.environment,
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    configure_logging(
+        level=settings.log_level, fmt=settings.log_format, service="simulation-api"
     )
 
-    redis_client = get_redis()
-    await redis_client.ping()
-    async with async_session_factory() as session:
-        loader = RedisReferenceDataLoader(session, redis_client)
-        await loader.load()
-
-    position_cache_runtime = build_position_cache_runtime()
-    if settings.enable_position_cache_updater:
-        position_cache_runtime.start()
-    else:
-        logger.info("Position cache runtime disabled in API process")
-
-    yield
-
-    # Shutdown
-    await position_cache_runtime.stop()
-    await redis_client.aclose()
-    logger.info("Shutting down Thailand Railway Digital Twin API")
-
-
-# Create FastAPI application
-app = FastAPI(
-    title=settings.app_name,
-    description="""
-    Thailand Railway Digital Twin simulation service provides timetable, station,
-    route, and train data for the Thai railway network.
-
-    ## Features
-
-    * **Stations**: Browse and search railway stations
-    * **Routes**: View railway routes with geographic data
-    * **Trains**: Track trains and their current positions
-    * **Schedules**: Access train schedules and timetables
-    * **Position Cache**: Recalculate active train positions and publish them to Redis
-    * **Gateway Integration**: Website-facing realtime traffic is served by the gateway service
-    """,
-    version=settings.app_version,
-    docs_url="/docs",
-    redoc_url="/redoc",
-    openapi_url="/openapi.json",
-    lifespan=lifespan,
-)
-
-# Add rate limiter to app state
-app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
-
-# CORS middleware
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-@app.exception_handler(Exception)
-async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    """Global exception handler for unhandled errors.
-
-    Args:
-        request: FastAPI request object.
-        exc: Exception that was raised.
-
-    Returns:
-        JSONResponse with error details.
-    """
-    logger.error(
-        "Unhandled exception",
-        exc_info=exc,
-        path=request.url.path,
-        method=request.method,
-    )
-    return JSONResponse(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content={
-            "detail": "An internal server error occurred",
-            "type": type(exc).__name__,
-        },
-    )
-
-
-# Include API routes
-app.include_router(
-    api_router,
-    prefix=settings.api_v1_prefix,
-)
-
-
-@app.get("/", tags=["Health"])
-async def root() -> dict[str, str]:
-    """Root endpoint with API information.
-
-    Returns:
-        Dict with API name and version.
-    """
-    return {
-        "name": settings.app_name,
-        "version": settings.app_version,
-        "docs": "/docs",
-    }
-
-
-@app.get("/health", tags=["Health"])
-async def health_check() -> dict[str, str]:
-    """Health check endpoint.
-
-    Returns:
-        Dict with health status.
-    """
-    return {"status": "healthy"}
-
-
-@app.get("/ready", tags=["Health"], response_model=None)
-async def readiness_check() -> dict[str, str] | JSONResponse:
-    """Readiness check endpoint.
-
-    Checks if the application is ready to receive traffic.
-
-    Returns:
-        Dict with readiness status.
-    """
-    try:
-        redis_client = get_redis()
-        await redis_client.ping()
-        reader = RedisReferenceReader(redis_client)
-        meta = await reader.get_meta()
-        if meta.get("load_status") != "ready":
-            raise RuntimeError("Reference data is not ready")
-    except Exception:  # noqa: BLE001 - readiness must report dependency failures
-        return JSONResponse(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            content={
-                "status": "not_ready",
-                "detail": "Reference data not ready in Redis",
-            },
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        redis = Redis.from_url(settings.redis_url, decode_responses=True)
+        engine = create_engine(
+            str(settings.database_url),
+            pool_size=settings.db_pool_size,
+            max_overflow=settings.db_max_overflow,
         )
-    return {"status": "ready"}
+        app.state.settings = settings
+        app.state.redis = redis
+        app.state.reader = RedisReferenceReader(
+            redis, namespace=settings.reference_data_namespace
+        )
+        app.state.session_factory = create_session_factory(engine)
+        logger.info("api_started", version=settings.app_version)
+        try:
+            yield
+        finally:
+            await redis.aclose()
+            await engine.dispose()
+
+    app = FastAPI(
+        title="RailTwin simulation API",
+        description=DESCRIPTION,
+        version=settings.app_version,
+        lifespan=lifespan,
+    )
+
+    @app.exception_handler(Exception)
+    async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:
+        # Log the details, never return them: exception text can leak internals.
+        logger.error("unhandled_exception", path=request.url.path, exc_info=exc)
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"detail": "Internal server error"},
+        )
+
+    async def redis_ping() -> None:
+        await app.state.redis.ping()
+
+    async def reference_data_loaded() -> None:
+        if not await app.state.reader.is_ready():
+            raise RuntimeError("reference data is not loaded into Redis yet")
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_methods=["GET"],
+        allow_headers=["*"],
+    )
+    install_observability(app)
+    app.include_router(health_router(redis_ping, reference_data_loaded))
+    app.include_router(api_router, prefix=API_PREFIX)
+    return app
+
+
+app = create_app()

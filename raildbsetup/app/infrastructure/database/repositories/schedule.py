@@ -1,19 +1,16 @@
 import re
 import unicodedata
-from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import time as dt_time
 from difflib import SequenceMatcher
 from math import atan2, cos, radians, sin, sqrt
+from typing import TYPE_CHECKING
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.logging import get_logger
-from app.domain.schedule.entities import TrainData
 from app.domain.schedule.repository import ScheduleRepository
-from app.infrastructure.database.tables import (
+from railtwin_core.db.tables import (
     t_route_stations,
     t_routes,
     t_schedules,
@@ -21,6 +18,14 @@ from app.infrastructure.database.tables import (
     t_stations,
     t_trains,
 )
+from railtwin_core.observability.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.domain.schedule.entities import TrainData
 
 logger = get_logger(__name__)
 
@@ -57,7 +62,7 @@ def _parse_time(t: str | dt_time | None) -> dt_time | None:
     try:
         parts = t.split(":")
         return dt_time(int(parts[0]) % 24, int(parts[1]))
-    except (AttributeError, ValueError, IndexError):
+    except AttributeError, ValueError, IndexError:
         return None
 
 
@@ -179,7 +184,8 @@ class SqlScheduleRepository(ScheduleRepository):
             )
             .returning(t_trains.c.id)
         )
-        return (await self._s.execute(stmt)).scalar_one()
+        train_id: int = (await self._s.execute(stmt)).scalar_one()
+        return train_id
 
     async def replace_schedules(self, train_id: int, train: TrainData) -> int:
         await self._s.execute(
@@ -420,10 +426,13 @@ class SqlScheduleRepository(ScheduleRepository):
         ).fetchall()
         # Curated JSON aliases override any runtime-learned fuzzy mapping.
         self._station_aliases = {}
-        for row in alias_rows:
-            key = str(row.normalized_alias)
-            if row.source == JSON_ALIAS_SOURCE or key not in self._station_aliases:
-                self._station_aliases[key] = int(row.station_id)
+        for alias_row in alias_rows:
+            key = str(alias_row.normalized_alias)
+            if (
+                alias_row.source == JSON_ALIAS_SOURCE
+                or key not in self._station_aliases
+            ):
+                self._station_aliases[key] = int(alias_row.station_id)
 
     async def _resolve_station_id(
         self,
@@ -457,8 +466,6 @@ class SqlScheduleRepository(ScheduleRepository):
         if manual_target:
             variants.add(manual_target)
 
-        assert self._stations_by_key is not None
-        assert self._station_aliases is not None
         direct_matches = self._find_direct_matches(variants)
         if direct_matches:
             station_id = self._choose_candidate(
@@ -494,8 +501,9 @@ class SqlScheduleRepository(ScheduleRepository):
         return best_station_id
 
     def _find_direct_matches(self, variants: set[str]) -> list[StationCandidate]:
-        assert self._stations_by_key is not None
-        assert self._station_aliases is not None
+        if self._stations_by_key is None or self._station_aliases is None:
+            msg = "station index is not loaded; await _ensure_station_catalog() first"
+            raise RuntimeError(msg)
         candidates: dict[int, StationCandidate] = {}
         for variant in variants:
             alias_station_id = self._station_aliases.get(variant)
@@ -513,7 +521,9 @@ class SqlScheduleRepository(ScheduleRepository):
         self,
         route_type_hint: str | None,
     ) -> Iterable[StationCandidate]:
-        assert self._station_candidates is not None
+        if self._station_candidates is None:
+            msg = "station index is not loaded; await _ensure_station_catalog() first"
+            raise RuntimeError(msg)
         normalized_hint = (route_type_hint or "").strip().lower()
         if not normalized_hint or normalized_hint == "other":
             return self._station_candidates

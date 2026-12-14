@@ -7,12 +7,18 @@ come from a DEM-enriched 3D polyline or from per-edge elevation profiles.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Sequence
+from bisect import bisect_left
+from collections import OrderedDict
 from dataclasses import dataclass
 from itertools import pairwise
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from app.services import geo_utils
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
+
+    from app.domain.reference import TrainRef
 
 _G = 9.80665
 
@@ -61,33 +67,36 @@ _DEFAULTS: dict[str, tuple[float, float, float, float, float]] = {
 }
 
 
-def resolve_train_physics(train: Any) -> TrainPhysicsSpec:
-    """Resolve an explicit train specification, with type-based fallbacks."""
+_HP_TO_WATTS = 745.699872
+_DEFAULT_PASSENGER_MASS_KG = 75.0
+_DEFAULT_BRAKE_DECELERATION_MPS2 = 0.75
+# Without an explicit passenger count the train is assumed 65 % full.
+_DEFAULT_LOAD_FACTOR = 0.65
 
-    key = str(getattr(train, "train_type", "ordinary") or "ordinary").lower()
+
+def resolve_train_physics(train: TrainRef) -> TrainPhysicsSpec:
+    """Resolve a train's physical specification, with type-based fallbacks."""
+    key = (train.train_type or "ordinary").lower()
     loco_t, stock_t, hp, effort_kn, max_speed = _DEFAULTS.get(
         key, _DEFAULTS["ordinary"]
     )
-    capacity = int(getattr(train, "capacity", 0) or 0)
-    load = getattr(train, "passenger_load", None)
-    passenger_load = max(0, int(load if load is not None else capacity * 0.65))
-    passenger_mass_kg = float(getattr(train, "passenger_mass_kg", 75.0) or 75.0)
-    locomotive_mass_t = float(getattr(train, "locomotive_mass_t", loco_t) or loco_t)
-    rolling_stock_mass_t = float(
-        getattr(train, "rolling_stock_mass_t", stock_t) or stock_t
+    capacity = train.capacity or 0
+    load = train.passenger_load
+    passenger_load = max(
+        0, int(load if load is not None else capacity * _DEFAULT_LOAD_FACTOR)
     )
+    passenger_mass_kg = train.passenger_mass_kg or _DEFAULT_PASSENGER_MASS_KG
+    locomotive_mass_t = train.locomotive_mass_t or loco_t
+    rolling_stock_mass_t = train.rolling_stock_mass_t or stock_t
     return TrainPhysicsSpec(
         mass_kg=(locomotive_mass_t + rolling_stock_mass_t) * 1000.0
         + passenger_load * passenger_mass_kg,
-        power_w=float(getattr(train, "horsepower", hp) or hp) * 745.699872,
-        max_tractive_force_n=float(
-            getattr(train, "max_tractive_effort_kn", effort_kn) or effort_kn
-        )
-        * 1000.0,
-        max_brake_deceleration_mps2=float(
-            getattr(train, "max_brake_deceleration_mps2", 0.75) or 0.75
+        power_w=(train.horsepower or hp) * _HP_TO_WATTS,
+        max_tractive_force_n=(train.max_tractive_effort_kn or effort_kn) * 1000.0,
+        max_brake_deceleration_mps2=(
+            train.max_brake_deceleration_mps2 or _DEFAULT_BRAKE_DECELERATION_MPS2
         ),
-        max_speed_kmh=float(getattr(train, "max_speed_kmh", max_speed) or max_speed),
+        max_speed_kmh=train.max_speed_kmh or max_speed,
         passenger_load=passenger_load,
     )
 
@@ -128,11 +137,9 @@ def integrate_dem_elevations(
         if left == right:
             enriched[i][2] = float(elevations[left] or 0.0)
         else:
-            left_elevation = elevations[left]
-            right_elevation = elevations[right]
             # ``valid`` only contains indices whose elevation is present.
-            assert left_elevation is not None
-            assert right_elevation is not None
+            left_elevation = elevations[left] or 0.0
+            right_elevation = elevations[right] or 0.0
             ratio = (i - left) / (right - left)
             enriched[i][2] = left_elevation + (right_elevation - left_elevation) * ratio
     return enriched
@@ -149,21 +156,38 @@ class TrackProfile:
     ) -> None:
         self.length_m = length_m
         self.elevations = sorted(elevations, key=lambda point: point.distance_m)
+        # Parallel arrays for O(log n) lookups in the integrator's hot loop.
+        self._elevation_distances = [point.distance_m for point in self.elevations]
+        self._elevation_values = [point.elevation_m for point in self.elevations]
         self.speed_zones = sorted(speed_zones, key=lambda zone: zone.start_m)
         self.default_speed_kmh = default_speed_kmh
+        # Identifies the profile by value, so leg solutions can be cached
+        # across ticks even though the profile object is rebuilt every time.
+        self.fingerprint = hash(
+            (
+                length_m,
+                default_speed_kmh,
+                tuple(self._elevation_distances),
+                tuple(self._elevation_values),
+                tuple(self.speed_zones),
+            )
+        )
 
     def elevation_at(self, distance_m: float) -> float:
-        if not self.elevations:
+        distances = self._elevation_distances
+        values = self._elevation_values
+        if not distances:
             return 0.0
         d = max(0.0, min(self.length_m, distance_m))
-        if d <= self.elevations[0].distance_m:
-            return self.elevations[0].elevation_m
-        for left, right in zip(self.elevations, self.elevations[1:], strict=False):
-            if d <= right.distance_m:
-                span = right.distance_m - left.distance_m
-                ratio = 0.0 if span <= 0 else (d - left.distance_m) / span
-                return left.elevation_m + (right.elevation_m - left.elevation_m) * ratio
-        return self.elevations[-1].elevation_m
+        if d <= distances[0]:
+            return values[0]
+        right = bisect_left(distances, d)
+        if right >= len(distances):
+            return values[-1]
+        left = right - 1
+        span = distances[right] - distances[left]
+        ratio = 0.0 if span <= 0 else (d - distances[left]) / span
+        return values[left] + (values[right] - values[left]) * ratio
 
     def grade_at(self, distance_m: float, direction: float = 1.0) -> float:
         window = min(50.0, max(5.0, self.length_m / 1000.0))
@@ -321,15 +345,82 @@ def _run_leg(
     return states if record else [MotionState(elapsed, distance, speed)]
 
 
+_LegKey = tuple[float, float, float, TrainPhysicsSpec, int]
+
+
+class LegCache:
+    """Bounded LRU of solved legs, shared across simulation ticks.
+
+    A leg's motion depends only on its endpoints, scheduled duration, the
+    train's physics and the track profile, none of which change between ticks
+    (delays shift a leg in time, not in shape). Solving a leg runs the
+    integrator a dozen times, so reusing solutions removes most of the tick's
+    CPU time. Infeasible legs are cached too, as ``None``.
+    """
+
+    def __init__(self, max_entries: int = 4096) -> None:
+        self._max_entries = max_entries
+        self._entries: OrderedDict[_LegKey, list[MotionState] | None] = OrderedDict()
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+    def get(self, key: _LegKey) -> tuple[bool, list[MotionState] | None]:
+        if key not in self._entries:
+            return False, None
+        self._entries.move_to_end(key)
+        return True, self._entries[key]
+
+    def put(self, key: _LegKey, states: list[MotionState] | None) -> None:
+        self._entries[key] = states
+        self._entries.move_to_end(key)
+        while len(self._entries) > self._max_entries:
+            self._entries.popitem(last=False)
+
+
 def simulate_leg(
     start_m: float,
     end_m: float,
     duration_s: float,
     spec: TrainPhysicsSpec,
     track: TrackProfile,
+    *,
+    cache: LegCache | None = None,
 ) -> list[MotionState]:
-    """Plan a schedule-aligned leg under traction, grade, limits and braking."""
+    """Plan a schedule-aligned leg under traction, grade, limits and braking.
 
+    Raises:
+        InfeasibleLegError: the train cannot cover the leg in ``duration_s``
+            even at full power.
+    """
+    if cache is None:
+        return _solve_leg(start_m, end_m, duration_s, spec, track)
+    key = (
+        round(start_m, 3),
+        round(end_m, 3),
+        round(duration_s, 3),
+        spec,
+        track.fingerprint,
+    )
+    hit, states = cache.get(key)
+    if not hit:
+        try:
+            states = _solve_leg(start_m, end_m, duration_s, spec, track)
+        except InfeasibleLegError:
+            states = None
+        cache.put(key, states)
+    if states is None:
+        raise InfeasibleLegError("scheduled leg is physically infeasible")
+    return states
+
+
+def _solve_leg(
+    start_m: float,
+    end_m: float,
+    duration_s: float,
+    spec: TrainPhysicsSpec,
+    track: TrackProfile,
+) -> list[MotionState]:
     if duration_s <= 0 or abs(end_m - start_m) <= 0.05:
         return [MotionState(0.0, end_m, 0.0)]
     max_cap = spec.max_speed_kmh / 3.6

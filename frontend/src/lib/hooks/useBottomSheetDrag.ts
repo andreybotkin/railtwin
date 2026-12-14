@@ -160,11 +160,12 @@ export function useBottomSheetDrag(type: SheetType, refs: BottomSheetRefs) {
 
   // Initialise after first paint so DOM measurements are available.
   useEffect(() => {
-    if (typeof window === 'undefined' || window.innerWidth >= SM_PX) {
-      setHeight(null);
-      return;
-    }
+    if (typeof window === 'undefined') return;
     const raf = window.requestAnimationFrame(() => {
+      if (window.innerWidth >= SM_PX) {
+        setHeight(null); // desktop: natural CSS sizing
+        return;
+      }
       const snaps = measureSnaps();
       snapsRef.current = snaps;
       snapIdxRef.current = loadSnapIdx(type);

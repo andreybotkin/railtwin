@@ -8,14 +8,17 @@ Order:
 """
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
-from app.core.config import settings
-from app.core.logging import get_logger
-from app.domain.railroad.repository import RailroadRepository
+from app.config import get_settings
 from app.domain.railroad.service import RailroadDomainService
 from app.infrastructure.parsers.json_station_parser import parse_stations_json
 from app.infrastructure.parsers.kml_parser import parse_kml_routes
 from app.infrastructure.parsers.kml_station_parser import parse_stations_kml
+from railtwin_core.observability.logging import get_logger
+
+if TYPE_CHECKING:
+    from app.domain.railroad.repository import RailroadRepository
 
 logger = get_logger(__name__)
 
@@ -39,7 +42,7 @@ class InitRailroadUseCase:
             logger.info("Railroad network already present, skipping initialization")
             return RailroadInitResult(skipped=True, success=True)
 
-        kml_path = settings.kml_local_path
+        kml_path = get_settings().kml_local_path
         if not kml_path.exists():
             return RailroadInitResult(error=f"KML file not found: {kml_path}")
 
@@ -47,7 +50,7 @@ class InitRailroadUseCase:
         logger.info("Loading canonical route geometry from KML", path=str(kml_path))
 
         routes = parse_kml_routes(kml_bytes)
-        extensions_path = settings.route_extensions_kml_path
+        extensions_path = get_settings().route_extensions_kml_path
         if extensions_path.exists():
             extensions = parse_kml_routes(extensions_path.read_bytes())
             routes.extend(extensions)
@@ -58,14 +61,14 @@ class InitRailroadUseCase:
             )
         logger.info("KML routes parsed", routes=len(routes))
 
-        stations_path = settings.stations_kml_path
+        stations_path = get_settings().stations_kml_path
         if not stations_path.exists():
             return RailroadInitResult(error=f"Stations KML not found: {stations_path}")
         parsed = parse_stations_kml(stations_path)
         stations = parsed.stations
         aliases = dict(parsed.aliases)
 
-        aliases_path = settings.station_aliases_path
+        aliases_path = get_settings().station_aliases_path
         if aliases_path.exists():
             alias_source = parse_stations_json(aliases_path).aliases
             canonical_names = {station.name.casefold() for station in stations}
@@ -103,9 +106,12 @@ class InitRailroadUseCase:
             validation_errors.extend(station.validate())
 
         if validation_errors:
-            msg = f"Canonical source data failed validation ({len(validation_errors)} errors)"
+            msg = (
+                "Canonical source data failed validation "
+                f"({len(validation_errors)} errors)"
+            )
             logger.error(msg, first_errors=validation_errors[:5])
-            if len(stations) < settings.min_stations_expected:
+            if len(stations) < get_settings().min_stations_expected:
                 return RailroadInitResult(
                     validation_errors=validation_errors,
                     error=f"{msg}. Too few valid stations to proceed.",
@@ -115,15 +121,15 @@ class InitRailroadUseCase:
                 error_count=len(validation_errors),
             )
 
-        if len(stations) < settings.min_stations_expected:
+        if len(stations) < get_settings().min_stations_expected:
             return RailroadInitResult(
                 error=f"Too few stations in JSON: {len(stations)} < "
-                f"{settings.min_stations_expected} expected"
+                f"{get_settings().min_stations_expected} expected"
             )
-        if len(routes) < settings.min_routes_expected:
+        if len(routes) < get_settings().min_routes_expected:
             return RailroadInitResult(
                 error=f"Too few routes in KML: {len(routes)} < "
-                f"{settings.min_routes_expected} expected"
+                f"{get_settings().min_routes_expected} expected"
             )
 
         routes_count = await self._svc.replace_routes(routes)

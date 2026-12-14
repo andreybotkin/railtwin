@@ -17,9 +17,7 @@ import 'leaflet/dist/leaflet.css';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AttributionControl,
   MapContainer,
-  Polyline,
   ScaleControl,
   TileLayer,
   useMap,
@@ -208,7 +206,6 @@ function SelectedRouteHighlight({
     };
     // Re-create layers only when the route itself or base color changes.
     // travelForward changes are handled via ref.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, routeCoords, color]);
 
   return null;
@@ -575,7 +572,11 @@ function MapCore() {
 
   const selectedRouteTravelForward = useMemo(() => {
     if (!selectedTrajectory) return true;
-    const frame = getTrajectoryFrameAt(Date.now(), selectedTrajectory);
+    // Direction at generation time: deterministic per trajectory (pure render).
+    const frame = getTrajectoryFrameAt(
+      selectedTrajectory.generated_at_ms,
+      selectedTrajectory
+    );
     return frame?.travelForward ?? true;
   }, [selectedTrajectory]);
 

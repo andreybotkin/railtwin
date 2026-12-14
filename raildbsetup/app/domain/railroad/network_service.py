@@ -1,8 +1,12 @@
 """Domain service for railway network topology operations."""
 
-from app.core.logging import get_logger
-from app.domain.railroad.network_entities import NetworkTopologyResult
-from app.domain.railroad.network_repository import NetworkRepository
+from typing import TYPE_CHECKING
+
+from railtwin_core.observability.logging import get_logger
+
+if TYPE_CHECKING:
+    from app.domain.railroad.network_entities import NetworkTopologyResult
+    from app.domain.railroad.network_repository import NetworkRepository
 
 logger = get_logger(__name__)
 

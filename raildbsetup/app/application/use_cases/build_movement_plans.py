@@ -19,12 +19,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from app.core.logging import get_logger
 from app.domain.railroad.movement_plan_service import (
     BuiltRun,
     TrainBuildInput,
     build_movement_plan,
 )
+from railtwin_core.observability.logging import get_logger
 
 if TYPE_CHECKING:
     from app.infrastructure.database.repositories.movement_plan import (
@@ -64,7 +64,7 @@ class BuildMovementPlansUseCase:
             )
             return MovementPlanBuildResult(error=str(exc))
 
-    async def _run(self, *, force: bool) -> MovementPlanBuildResult:  # noqa: ARG002
+    async def _run(self, *, force: bool) -> MovementPlanBuildResult:
         topology_version = await self._repo.get_topology_version()
         plan_version = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
 

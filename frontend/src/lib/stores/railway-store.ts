@@ -3,7 +3,7 @@
  *
  * Holds the map topology snapshot, the current trajectory dictionary (keyed
  * by train id), the selected train, and the viewport bbox. Everything the
- * MapLibre layers and info sheet need, so they can subscribe to narrow
+ * Leaflet layers and info sheet need, so they can subscribe to narrow
  * slices of state rather than ping-ponging props.
  */
 

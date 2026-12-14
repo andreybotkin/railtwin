@@ -1,5 +1,6 @@
 import re
 from dataclasses import dataclass, field
+from typing import Any
 
 _TIME_RE = re.compile(r"^\d{1,2}:\d{2}$")
 
@@ -65,7 +66,8 @@ class ScheduleStopData:
             if t is not None and not _TIME_RE.match(t):
                 errors.append(
                     f"Train {train_number} seq {self.sequence} "
-                    f"'{self.station_name}': invalid {label} time '{t}' (expected HH:MM)"
+                    f"'{self.station_name}': invalid {label} time '{t}' "
+                    "(expected HH:MM)"
                 )
         return errors
 
@@ -81,7 +83,7 @@ class TrainData:
     operator: str = "State Railway of Thailand"
     source: str = "raildbsetup"
     source_url: str | None = None
-    service_notes: dict | None = None
+    service_notes: dict[str, Any] | None = None
     stops: list[ScheduleStopData] = field(default_factory=list)
 
     def validate(self) -> list[str]:

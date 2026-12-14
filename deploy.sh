@@ -1,215 +1,115 @@
 #!/usr/bin/env bash
-# deploy.sh — local deployment of Thailand Railway Digital Twin to k3s
+# Deploy RailTwin to the Kubernetes cluster of the current kubectl context.
 #
-# Usage:
-#   ./deploy.sh                        # normal deploy / update
-#   ./deploy.sh --clean-db             # wipe DB before deploying
-#   ./deploy.sh --pull-images          # pull images from ghcr.io and import into k3s
-#   ./deploy.sh --pull-images --clean-db   # all of the above
+#   ./deploy.sh                      # deploy the images tagged "latest"
+#   ./deploy.sh --tag 1a2b3c4        # deploy one immutable build (CI does this)
+#   ./deploy.sh --tag 1a2b3c4 --force-reload   # also reload all reference data
+#
+# Rolling back is deploying an older tag. Steps:
+#   1. check prerequisites (namespace, pre-provisioned secrets);
+#   2. remove objects that earlier versions created and this one replaces;
+#   3. render k8s/ with kustomize and pin every image to --tag;
+#   4. replace the raildbsetup Job (Jobs are immutable) and apply everything;
+#   5. wait for the Job (migrations + reference data) and every rollout.
+# On failure the script prints pod state, events and recent logs.
 
-set -euo pipefail
+set -Eeuo pipefail
 
-REGISTRY="ghcr.io/andreybotkin/railtwin"
-SERVICES=(simulation frontend gateway raildatacollector raildbsetup)
-K8S_DIR="$(cd "$(dirname "$0")/k8s" && pwd)"
-NAMESPACE="railway"
+readonly NAMESPACE="railway"
+readonly REGISTRY="${REGISTRY:-ghcr.io/andreybotkin/railtwin}"
+readonly ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly REQUIRED_SECRETS=(ghcr-registry-secret postgres-secrets raildbsetup-secrets simulation-secrets)
+readonly DEPLOYMENTS=(postgres redis simulation-worker simulation-api gateway raildatacollector frontend)
+# Objects of the 1.x layout that 2.x replaced (safe to delete repeatedly).
+readonly LEGACY_OBJECTS=(
+  deployment/simulation hpa/simulation-hpa
+  deployment/raildbsetup service/raildbsetup-service
+  pdb/postgres-pdb pdb/redis-pdb networkpolicy/railway-network-policy
+)
 
-CLEAN_DB=false
-PULL_IMAGES=false
+tag="latest"
+force_reload=false
 
-for arg in "$@"; do
-  case $arg in
-    --clean-db)    CLEAN_DB=true ;;
-    --pull-images) PULL_IMAGES=true ;;
-    *) echo "Unknown argument: $arg"; exit 1 ;;
+usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; }
+log() { printf '\n==> %s\n' "$*"; }
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --tag) tag="${2:?--tag needs a value}"; shift 2 ;;
+    --force-reload) force_reload=true; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; die "unknown argument: $1" ;;
   esac
 done
 
-##############################################################
-# 1. Namespace
-##############################################################
-echo "==> Namespace..."
-kubectl apply -f "$K8S_DIR/namespace.yaml"
-kubectl apply -f "$K8S_DIR/network-policy.yaml"
+kube() { kubectl --namespace "$NAMESPACE" "$@"; }
 
-##############################################################
-# 2. imagePullSecret for ghcr.io
-##############################################################
-if ! kubectl get secret ghcr-registry-secret -n "$NAMESPACE" &>/dev/null; then
-  if [[ -z "${GHCR_USER:-}" || -z "${GHCR_TOKEN:-}" ]]; then
-    echo ""
-    echo "==> imagePullSecret for ghcr.io not found in cluster."
-    echo "    Set GHCR_USER and GHCR_TOKEN environment variables,"
-    echo "    or create the secret manually:"
-    echo "      kubectl create secret docker-registry ghcr-registry-secret \\"
-    echo "        --docker-server=ghcr.io \\"
-    echo "        --docker-username=<user> \\"
-    echo "        --docker-password=<pat-token> \\"
-    echo "        -n railway"
-    echo ""
-    echo "    Continuing deploy — using locally cached images."
-  else
-    echo "==> Creating imagePullSecret ghcr-registry-secret..."
-    kubectl create secret docker-registry ghcr-registry-secret \
-      --docker-server=ghcr.io \
-      --docker-username="$GHCR_USER" \
-      --docker-password="$GHCR_TOKEN" \
-      -n "$NAMESPACE" \
-      --dry-run=client -o yaml | kubectl apply -f -
-  fi
-else
-  echo "==> imagePullSecret ghcr-registry-secret already exists."
-fi
-
-##############################################################
-# 3. Pull images from ghcr.io into k3s (optional)
-##############################################################
-if [[ "$PULL_IMAGES" == "true" ]]; then
-  if [[ -z "${GHCR_USER:-}" || -z "${GHCR_TOKEN:-}" ]]; then
-    echo "ERROR: GHCR_USER and GHCR_TOKEN must be set for --pull-images."
-    exit 1
-  fi
-  echo "==> Authenticating to ghcr.io..."
-  echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-
-  for svc in "${SERVICES[@]}"; do
-    echo "==> Pulling $REGISTRY/$svc:latest ..."
-    docker pull "$REGISTRY/$svc:latest"
-    echo "==> Importing $svc into k3s containerd..."
-    docker save "$REGISTRY/$svc:latest" | k3s ctr images import -
+diagnose() {
+  log "Deployment failed; cluster state follows"
+  kube get pods -o wide || true
+  kube get events --sort-by=.lastTimestamp | tail -40 || true
+  kube logs job/raildbsetup --tail=100 2>/dev/null || true
+  for deployment in "${DEPLOYMENTS[@]}"; do
+    kube logs "deployment/$deployment" --tail=30 --all-containers 2>/dev/null \
+      | sed "s/^/[$deployment] /" || true
   done
-fi
+}
+trap 'diagnose' ERR
 
-##############################################################
-# 4. Postgres + Redis
-##############################################################
-echo "==> Postgres..."
-kubectl apply -f "$K8S_DIR/postgres/deployment.yaml"
-kubectl apply -f "$K8S_DIR/postgres/service.yaml"
-
-echo "==> Redis..."
-kubectl apply -f "$K8S_DIR/redis/deployment.yaml"
-kubectl apply -f "$K8S_DIR/redis/service.yaml"
-
-##############################################################
-# 5. Wipe DB (if requested)
-##############################################################
-if [[ "$CLEAN_DB" == "true" ]]; then
-  echo ""
-  echo "==> Wiping database..."
-
-  # Scale dependent services to 0
-  for svc in simulation raildatacollector raildbsetup; do
-    if kubectl get deployment "$svc" -n "$NAMESPACE" &>/dev/null; then
-      echo "    Stopping $svc..."
-      kubectl scale deployment "$svc" -n "$NAMESPACE" --replicas=0 || true
+wait_for_job() {
+  local job="$1" timeout_seconds="$2" waited=0
+  while (( waited < timeout_seconds )); do
+    if [[ "$(kube get "job/$job" -o jsonpath='{.status.succeeded}')" == "1" ]]; then
+      return 0
     fi
+    if [[ "$(kube get "job/$job" -o jsonpath='{.status.conditions[?(@.type=="Failed")].status}')" == "True" ]]; then
+      printf 'error: job/%s failed\n' "$job" >&2
+      return 1
+    fi
+    sleep 10
+    waited=$((waited + 10))
   done
+  printf 'error: job/%s did not finish within %ss\n' "$job" "$timeout_seconds" >&2
+  return 1
+}
 
-  # Delete postgres deployment and PVC
-  echo "    Deleting postgres deployment..."
-  kubectl delete deployment postgres -n "$NAMESPACE" --ignore-not-found=true
-  echo "    Waiting for pod termination..."
-  kubectl wait --for=delete pod -l app.kubernetes.io/name=postgres -n "$NAMESPACE" \
-    --timeout=60s 2>/dev/null || true
+command -v kubectl >/dev/null || die "kubectl is required"
+if $force_reload; then command -v yq >/dev/null || die "--force-reload needs yq (mikefarah/yq)"; fi
 
-  echo "    Deleting postgres PVC..."
-  kubectl delete pvc postgres-pvc -n "$NAMESPACE" --ignore-not-found=true
-
-  # Recreate postgres
-  echo "    Creating clean postgres..."
-  kubectl apply -f "$K8S_DIR/postgres/deployment.yaml"
-  kubectl apply -f "$K8S_DIR/postgres/service.yaml"
-fi
-
-##############################################################
-# 6. Wait for Postgres to be ready
-##############################################################
-echo "==> Waiting for Postgres to be ready..."
-kubectl wait --for=condition=ready pod -l app.kubernetes.io/name=postgres \
-  -n "$NAMESPACE" --timeout=120s
-
-##############################################################
-# 7. Application secrets
-##############################################################
-echo "==> Applying secrets..."
-
-for manifest in \
-  "$K8S_DIR/raildbsetup/secrets.yaml" \
-  "$K8S_DIR/simulation/secrets.yaml" \
-  "$K8S_DIR/raildatacollector/secrets.yaml"; do
-  if [[ -f "$manifest" ]]; then
-    kubectl apply -f "$manifest"
-  else
-    echo "    WARNING: $manifest not found, skipping."
-    echo "    Copy secrets.yaml.example → secrets.yaml and fill in the values."
-  fi
+log "Namespace and secrets"
+kubectl apply -f "$ROOT/k8s/namespace.yaml"
+for manifest in "$ROOT"/k8s/*/secrets.yaml; do
+  [[ -f "$manifest" ]] && kubectl apply -f "$manifest"
+done
+for secret in "${REQUIRED_SECRETS[@]}"; do
+  kube get "secret/$secret" >/dev/null 2>&1 \
+    || die "secret $NAMESPACE/$secret is missing (see k8s/*/secrets.yaml.example)"
 done
 
-##############################################################
-# 8. raildbsetup (schema and seed data)
-##############################################################
-echo "==> raildbsetup..."
-kubectl apply -f "$K8S_DIR/raildbsetup/configmap.yaml"
-kubectl apply -f "$K8S_DIR/raildbsetup/deployment.yaml"
-kubectl apply -f "$K8S_DIR/raildbsetup/service.yaml"
+log "Removing objects replaced by this release"
+kube delete --ignore-not-found "${LEGACY_OBJECTS[@]}"
 
-if [[ "$CLEAN_DB" == "true" ]]; then
-  # After DB wipe, scale back up
-  kubectl scale deployment raildbsetup -n "$NAMESPACE" --replicas=1
+log "Rendering manifests for tag $tag"
+rendered="$(mktemp)"
+trap 'rm -f "$rendered"' EXIT
+kubectl kustomize "$ROOT/k8s" | sed -E "s#(image: ${REGISTRY}/[a-z-]+):latest#\1:${tag}#" > "$rendered"
+if $force_reload; then
+  yq -i '(select(.kind == "Job" and .metadata.name == "raildbsetup")
+          | .spec.template.spec.containers[0].args) = ["all", "--force"]' "$rendered"
 fi
 
-echo "==> Waiting for raildbsetup to be ready (may take a few minutes)..."
-kubectl rollout status deployment/raildbsetup -n "$NAMESPACE" --timeout=600s
+log "Applying"
+kube delete job/raildbsetup --ignore-not-found --wait=true
+kubectl apply -f "$rendered"
 
-##############################################################
-# 9. Simulation, Gateway, Raildatacollector
-##############################################################
-echo "==> simulation..."
-kubectl apply -f "$K8S_DIR/simulation/configmap.yaml"
-kubectl apply -f "$K8S_DIR/simulation/deployment.yaml"
-kubectl apply -f "$K8S_DIR/simulation/service.yaml"
-kubectl apply -f "$K8S_DIR/simulation/hpa.yaml"
+log "Waiting for migrations and reference data (job/raildbsetup)"
+wait_for_job raildbsetup 3600
 
-if [[ "$CLEAN_DB" == "true" ]]; then
-  kubectl scale deployment simulation -n "$NAMESPACE" --replicas=1
-fi
+log "Waiting for rollouts"
+for deployment in "${DEPLOYMENTS[@]}"; do
+  kube rollout status "deployment/$deployment" --timeout=10m
+done
 
-echo "==> gateway..."
-kubectl apply -f "$K8S_DIR/gateway/configmap.yaml"
-kubectl apply -f "$K8S_DIR/gateway/deployment.yaml"
-kubectl apply -f "$K8S_DIR/gateway/service.yaml"
-
-echo "==> raildatacollector..."
-kubectl apply -f "$K8S_DIR/raildatacollector/configmap.yaml"
-kubectl apply -f "$K8S_DIR/raildatacollector/deployment.yaml"
-kubectl apply -f "$K8S_DIR/raildatacollector/service.yaml"
-
-if [[ "$CLEAN_DB" == "true" ]]; then
-  kubectl scale deployment raildatacollector -n "$NAMESPACE" --replicas=1
-fi
-
-##############################################################
-# 10. Frontend + Ingress
-##############################################################
-echo "==> frontend..."
-kubectl apply -f "$K8S_DIR/frontend/deployment.yaml"
-kubectl apply -f "$K8S_DIR/frontend/service.yaml"
-kubectl apply -f "$K8S_DIR/frontend/ingress.yaml"
-
-##############################################################
-# 11. Final status
-##############################################################
-echo ""
-echo "==> Current pod status:"
-kubectl get pods -n "$NAMESPACE" -o wide
-
-echo ""
-echo "==> Deploy complete."
-echo ""
-echo "    For local access:"
-echo "      kubectl port-forward svc/frontend-service 3000:3000 -n railway &"
-echo "      kubectl port-forward svc/gateway-service  8002:8002 -n railway &"
-echo ""
-echo "    Simulation logs:"
-echo "      kubectl logs -f deployment/simulation -n railway"
+log "Deployed $tag"
+kube get pods -o wide

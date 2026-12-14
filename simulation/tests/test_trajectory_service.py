@@ -14,21 +14,18 @@ from __future__ import annotations
 
 from datetime import time
 from itertools import pairwise
-from types import SimpleNamespace
-from typing import Any
 
 import pytest
 
-from app.domain.trajectory import (
-    ConsistSpec,
-    Trajectory,
-    resolve_consist,
-)
+from app.domain.consist import resolve_consist
+from app.domain.reference import ScheduleStop, StationRef, TrainRef
+from app.services.geo_utils import Polyline
 from app.services.trajectory_service import (
     build_stop_sequence,
     build_trajectory,
     train_type_color,
 )
+from railtwin_core.contracts import ConsistSpec, Trajectory
 
 # --------------------------------------------------------------------------- #
 # Fixtures                                                                     #
@@ -42,19 +39,12 @@ def _make_train(
     train_type: str = "rapid",
     name: str | None = "Bangkok → Ayutthaya",
     current_route_id: int | None = 1,
-) -> Any:
-    """Build a minimal train-like object without hitting the DB."""
-
-    return SimpleNamespace(
+) -> TrainRef:
+    return TrainRef(
         id=train_id,
         train_number=train_number,
         train_type=train_type,
         name=name,
-        capacity=None,
-        operator="State Railway of Thailand",
-        source="test",
-        source_url=None,
-        service_notes=None,
         current_route_id=current_route_id,
     )
 
@@ -69,27 +59,20 @@ def _make_schedule(
     station_id: int | None = None,
     day_of_week: list[int] | None = None,
     route_progress: float | None = None,
-) -> Any:
-    return SimpleNamespace(
+) -> ScheduleStop:
+    return ScheduleStop(
         train_id=train_id,
         station_id=station_id,
-        route_station_id=None,
         station_name=station_name,
         arrival_time=arrival,
         departure_time=departure,
-        arrival_day_offset=0,
-        departure_day_offset=0,
         day_of_week=day_of_week,
-        platform=None,
         sequence=sequence,
-        distance_from_origin_km=None,
         route_progress=route_progress,
-        station=None,
-        route_station=None,
     )
 
 
-def _three_stop_schedule() -> list[Any]:
+def _three_stop_schedule() -> list[ScheduleStop]:
     """Bangkok (10:00) → Ayutthaya (11:00-11:05) → Lopburi (12:30)."""
     return [
         _make_schedule(
@@ -314,10 +297,8 @@ def test_build_trajectory_uses_station_fallback_when_polyline_missing() -> None:
     ]
     schedules = _three_stop_schedule()
     for schedule, (lon, lat) in zip(schedules, station_coords, strict=True):
-        schedule.station = SimpleNamespace(
-            id=schedule.sequence + 1,
-            name=schedule.station_name,
-            location=_FakeGeom(lon, lat),
+        schedule.station = StationRef(
+            id=schedule.sequence + 1, name=schedule.station_name, lon=lon, lat=lat
         )
 
     trajectory = build_trajectory(
@@ -362,10 +343,8 @@ def test_build_trajectory_projects_stations_onto_polyline_when_available() -> No
     for schedule in schedules:
         schedule.route_progress = None
     for schedule, (lon, lat) in zip(schedules, station_coords, strict=True):
-        schedule.station = SimpleNamespace(
-            id=schedule.sequence + 1,
-            name=schedule.station_name,
-            location=_FakeGeom(lon, lat),
+        schedule.station = StationRef(
+            id=schedule.sequence + 1, name=schedule.station_name, lon=lon, lat=lat
         )
 
     trajectory = build_trajectory(
@@ -401,13 +380,11 @@ def test_stop_fractions_reject_non_monotonic_projection() -> None:
     for schedule in schedules:
         schedule.route_progress = None
     for schedule, (lon, lat) in zip(schedules, station_coords, strict=True):
-        schedule.station = SimpleNamespace(
-            id=schedule.sequence + 1,
-            name=schedule.station_name,
-            location=_FakeGeom(lon, lat),
+        schedule.station = StationRef(
+            id=schedule.sequence + 1, name=schedule.station_name, lon=lon, lat=lat
         )
 
-    polyline = [[100.0, 0.0], [101.0, 0.0]]
+    polyline = Polyline([[100.0, 0.0], [101.0, 0.0]])
     fractions = _stop_fractions(schedules, polyline, 111.0)
     assert fractions is None
 
@@ -416,35 +393,7 @@ def test_build_stop_sequence_marks_passed_boarding_pending_states() -> None:
     schedules = _three_stop_schedule()
     # 11:02 — Bangkok departed, Ayutthaya boarding, Lopburi pending.
     sequence = build_stop_sequence(schedules, delay=0, current_minutes=11 * 60 + 2)
-    states = {item["station_name"]: item["state"] for item in sequence}
+    states = {item.station_name: item.state for item in sequence}
     assert states["Bangkok"] == "PASSED"
     assert states["Ayutthaya"] == "BOARDING"
     assert states["Lopburi"] == "PENDING"
-
-
-# --------------------------------------------------------------------------- #
-# Helpers                                                                      #
-# --------------------------------------------------------------------------- #
-
-
-class _FakeGeom:
-    """Tiny stand-in for geoalchemy2 geometries used by the fallback path."""
-
-    def __init__(self, lon: float, lat: float) -> None:
-        self._lon = lon
-        self._lat = lat
-
-    def __getattr__(self, name: str) -> Any:  # pragma: no cover - defensive
-        raise AttributeError(name)
-
-
-# Monkey-patch ``to_shape`` and ``Point`` behaviour for the fallback test: the
-# real implementation expects a WKB geometry, so we intercept the import.
-@pytest.fixture(autouse=True)
-def _patch_to_shape(monkeypatch: pytest.MonkeyPatch) -> None:
-    import app.services.trajectory_service as module
-
-    def _to_shape(geom: _FakeGeom) -> Any:
-        return SimpleNamespace(x=geom._lon, y=geom._lat)
-
-    monkeypatch.setattr(module, "to_shape", _to_shape)

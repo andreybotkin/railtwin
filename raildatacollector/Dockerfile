@@ -1,18 +1,65 @@
-FROM python:3.12-slim
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+# syntax=docker/dockerfile:1.7
+# Delay collector image: polls the SRT tracking feed into Redis.
+#
+# Build from the repository root: the service depends on the workspace package
+# packages/railtwin-core and on the single workspace lock file.
+#
+#   docker build -f raildatacollector/Dockerfile -t railtwin-raildatacollector .
+
+ARG PYTHON_VERSION=3.14
+
+FROM ghcr.io/astral-sh/uv:0.11.0 AS uv
+
+# --------------------------------------------------------------------------- #
+# Builder: resolve the locked dependency set into /app/.venv                  #
+# --------------------------------------------------------------------------- #
+FROM python:${PYTHON_VERSION}-slim AS builder
+COPY --from=uv /uv /usr/local/bin/uv
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_PROJECT_ENVIRONMENT=/app/.venv
 
 WORKDIR /app
 
-COPY pyproject.toml .
-RUN uv pip install --system --no-cache-dir .
+# Third-party dependencies first: this layer is rebuilt only when uv.lock
+# changes. uv needs every workspace member's manifest to read the lock file.
+COPY pyproject.toml uv.lock ./
+COPY packages/railtwin-core/pyproject.toml packages/railtwin-core/
+COPY simulation/pyproject.toml simulation/
+COPY gateway/pyproject.toml gateway/
+COPY raildbsetup/pyproject.toml raildbsetup/
+COPY raildatacollector/pyproject.toml raildatacollector/
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --package railtwin-raildatacollector --no-install-workspace
 
-COPY . .
+# Then the workspace code.
+COPY packages/railtwin-core packages/railtwin-core
+COPY raildatacollector raildatacollector
+# Installed as wheels (--no-editable): the runtime image needs only the venv.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --package railtwin-raildatacollector --no-editable
 
-# Ensure data directories exist and are writable
-RUN mkdir -p /app/railroad /app/schedule \
-    && adduser --disabled-password --gecos "" collector \
-    && chown -R collector:collector /app
+# --------------------------------------------------------------------------- #
+# Runtime: slim, non-root                                                      #
+# --------------------------------------------------------------------------- #
+FROM python:${PYTHON_VERSION}-slim AS runtime
 
-USER collector
+RUN groupadd --system --gid 10001 app \
+    && useradd --system --uid 10001 --gid app --no-create-home app
 
-CMD ["/usr/local/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001"]
+COPY --from=builder --chown=app:app /app/.venv /app/.venv
+
+ENV PATH="/app/.venv/bin:$PATH" \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+USER 10001:10001
+
+EXPOSE 8001
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001", "--no-server-header"]

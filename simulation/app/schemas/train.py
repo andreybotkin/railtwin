@@ -5,13 +5,15 @@ API endpoints with proper validation and serialization.
 """
 
 from datetime import datetime
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from app.schemas.route import RouteSummary
+from railtwin_core.contracts import WireModel
 
 
-class TrainBase(BaseModel):
+class TrainBase(WireModel):
     """Base schema for Train.
 
     Attributes:
@@ -37,42 +39,7 @@ class TrainBase(BaseModel):
     operator: str = Field(default="State Railway of Thailand", max_length=100)
     source: str = Field(default="manual", min_length=1, max_length=50)
     source_url: str | None = None
-    service_notes: dict | list[str] | None = None
-
-
-class TrainCreate(TrainBase):
-    """Schema for creating a new train.
-
-    Attributes:
-        current_route_id: ID of the current route.
-    """
-
-    current_route_id: int | None = None
-
-
-class TrainUpdate(BaseModel):
-    """Schema for updating an existing train.
-
-    All fields are optional for partial updates.
-    """
-
-    train_number: str | None = Field(None, min_length=1, max_length=20)
-    train_type: str | None = Field(None, min_length=1, max_length=50)
-    name: str | None = Field(None, max_length=100)
-    capacity: int | None = Field(None, ge=0)
-    locomotive_mass_t: float | None = Field(None, gt=0)
-    rolling_stock_mass_t: float | None = Field(None, ge=0)
-    horsepower: float | None = Field(None, gt=0)
-    max_tractive_effort_kn: float | None = Field(None, gt=0)
-    max_brake_deceleration_mps2: float | None = Field(None, gt=0, le=2.0)
-    max_speed_kmh: float | None = Field(None, gt=0, le=400)
-    passenger_load: int | None = Field(None, ge=0)
-    passenger_mass_kg: float | None = Field(None, gt=0)
-    operator: str | None = Field(None, max_length=100)
-    source: str | None = Field(None, min_length=1, max_length=50)
-    source_url: str | None = None
-    service_notes: dict | list[str] | None = None
-    current_route_id: int | None = None
+    service_notes: dict[str, Any] | list[str] | None = None
 
 
 class TrainResponse(TrainBase):
@@ -94,7 +61,7 @@ class TrainResponse(TrainBase):
     created_at: datetime
 
 
-class TrainListResponse(BaseModel):
+class TrainListResponse(WireModel):
     """Schema for paginated train list response.
 
     Attributes:
@@ -112,7 +79,7 @@ class TrainListResponse(BaseModel):
     pages: int
 
 
-class TrainSummary(BaseModel):
+class TrainSummary(WireModel):
     """Minimal train info for use in other responses.
 
     Attributes:

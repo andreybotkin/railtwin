@@ -1,0 +1,157 @@
+asyncapi: 3.0.0
+info:
+  title: RailTwin live trajectory stream
+  version: 2.0.0
+  description: |
+    Server-push stream of active train trajectories, served by the gateway.
+
+    A trajectory is a short time series of positions (`frames`) that the
+    client interpolates locally, so the server publishes only once per
+    simulation tick (`PUBLISH_INTERVAL_SECONDS`, 20 s in production) instead
+    of streaming every position.
+
+    Session lifecycle:
+
+    1. The client connects, optionally with `?bbox=minLon,minLat,maxLon,maxLat`.
+    2. The server sends a `snapshot` with every trajectory inside the padded
+       viewport.
+    3. After every published generation the server sends one `delta` with the
+       trajectories that changed (`updated`) and the train ids that left the
+       viewport or finished their run (`deleted`). A generation that changes
+       nothing visible to this client produces no message.
+    4. When no message was sent for `WS_KEEPALIVE_INTERVAL_SECONDS` (30 s) the
+       server sends a `keepalive`.
+    5. `BBOX …` and `RESET` from the client trigger a fresh `snapshot`.
+
+    The trajectory schema is shared with the REST API and defined in
+    `gateway.openapi.json`; implementations: `gateway/app/streams.py`
+    (server) and `frontend/src/lib/trajectory-protocol.ts` (client).
+  license:
+    name: MIT
+
+servers:
+  production:
+    host: api.rthfi.com
+    protocol: wss
+  local:
+    host: localhost:8002
+    protocol: ws
+
+channels:
+  trajectory:
+    address: /ws/trajectory
+    bindings:
+      ws:
+        method: GET
+        query:
+          type: object
+          properties:
+            bbox:
+              type: string
+              description: |
+                Initial viewport `minLon,minLat,maxLon,maxLat` (WGS 84).
+                Omit it to receive every active train. An unparsable value
+                closes the socket with code 1008.
+              examples: ["100.3,13.5,100.9,14.0"]
+    messages:
+      snapshot: { $ref: "#/components/messages/snapshot" }
+      delta: { $ref: "#/components/messages/delta" }
+      keepalive: { $ref: "#/components/messages/keepalive" }
+      pong: { $ref: "#/components/messages/pong" }
+      bbox: { $ref: "#/components/messages/bbox" }
+      reset: { $ref: "#/components/messages/reset" }
+      ping: { $ref: "#/components/messages/ping" }
+
+operations:
+  receiveSnapshot:
+    action: send
+    channel: { $ref: "#/channels/trajectory" }
+    summary: Full state for the current viewport.
+    messages: [{ $ref: "#/channels/trajectory/messages/snapshot" }]
+  receiveDelta:
+    action: send
+    channel: { $ref: "#/channels/trajectory" }
+    summary: Changes since the previous message, one per published generation.
+    messages: [{ $ref: "#/channels/trajectory/messages/delta" }]
+  receiveKeepalive:
+    action: send
+    channel: { $ref: "#/channels/trajectory" }
+    messages: [{ $ref: "#/channels/trajectory/messages/keepalive" }]
+  answerPing:
+    action: send
+    channel: { $ref: "#/channels/trajectory" }
+    messages: [{ $ref: "#/channels/trajectory/messages/pong" }]
+  setViewport:
+    action: receive
+    channel: { $ref: "#/channels/trajectory" }
+    summary: Change the viewport; answered with a snapshot if it differs.
+    messages: [{ $ref: "#/channels/trajectory/messages/bbox" }]
+  resetViewport:
+    action: receive
+    channel: { $ref: "#/channels/trajectory" }
+    summary: Drop the viewport filter; answered with a snapshot.
+    messages: [{ $ref: "#/channels/trajectory/messages/reset" }]
+  ping:
+    action: receive
+    channel: { $ref: "#/channels/trajectory" }
+    messages: [{ $ref: "#/channels/trajectory/messages/ping" }]
+
+components:
+  messages:
+    snapshot:
+      contentType: application/json
+      payload:
+        type: object
+        required: [source, content, timestamp]
+        properties:
+          source: { const: snapshot }
+          content:
+            type: array
+            items: { $ref: "./gateway.openapi.json#/components/schemas/Trajectory" }
+          timestamp: { $ref: "#/components/schemas/timestampMs" }
+    delta:
+      contentType: application/json
+      payload:
+        type: object
+        required: [source, updated, deleted, timestamp]
+        properties:
+          source: { const: delta }
+          updated:
+            type: array
+            description: Trajectories that are new or changed; replace by `train_id`.
+            items: { $ref: "./gateway.openapi.json#/components/schemas/Trajectory" }
+          deleted:
+            type: array
+            description: Train ids to remove from the client state.
+            items: { type: integer }
+          timestamp: { $ref: "#/components/schemas/timestampMs" }
+    keepalive:
+      contentType: application/json
+      payload:
+        type: object
+        required: [source, timestamp]
+        properties:
+          source: { const: keepalive }
+          timestamp: { $ref: "#/components/schemas/timestampMs" }
+    pong:
+      contentType: text/plain
+      payload: { const: pong }
+    bbox:
+      contentType: text/plain
+      payload:
+        type: string
+        pattern: "^BBOX -?[0-9.]+,-?[0-9.]+,-?[0-9.]+,-?[0-9.]+$"
+        description: |
+          Case-insensitive. Coordinates are clamped to ±180/±90; an
+          unparsable value closes the socket with code 1008.
+        examples: ["BBOX 100.3,13.5,100.9,14.0"]
+    reset:
+      contentType: text/plain
+      payload: { const: RESET }
+    ping:
+      contentType: text/plain
+      payload: { const: PING }
+  schemas:
+    timestampMs:
+      type: integer
+      description: Server wall-clock time, milliseconds since the Unix epoch.

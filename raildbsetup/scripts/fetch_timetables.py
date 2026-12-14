@@ -1,7 +1,12 @@
-"""Fetch all train timetables from thaitrainguide.com and save as schedules_seed.json.
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["aiohttp>=3.12"]
+# ///
+"""Download SRT timetables from thaitrainguide.com into ``schedule/raw``.
 
-Usage:
-    python scripts/fetch_schedules.py [--output schedule/schedules_seed.json] [--raw-dir schedule/raw]
+Offline data tool; the import itself is ``python -m app schedules``. Usage::
+
+    uv run scripts/fetch_timetables.py --raw-dir schedule/raw
 
 The script probes https://www.thaitrainguide.com/timetable/{line}/train{N}.json
 for N in 1..999 across five rail lines, downloads found JSON files, converts
@@ -14,7 +19,7 @@ import argparse
 import asyncio
 import json
 import re
-from datetime import date, datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 import aiohttp
@@ -75,9 +80,9 @@ def _compute_day_offsets(stops: list[dict]) -> list[dict]:
         # Use arrival as reference when available, else departure
         cur_raw = arr_min if arr_min is not None else dep_min
 
-        if prev_raw is not None and cur_raw is not None:
-            if cur_raw < prev_raw - 60:
-                offset += 1
+        # A jump back of more than an hour means the train crossed midnight.
+        if prev_raw is not None and cur_raw is not None and cur_raw < prev_raw - 60:
+            offset += 1
 
         result.append(
             {
@@ -132,7 +137,7 @@ def _convert(line: str, number: int, raw: dict) -> dict:
 
     offsets = _compute_day_offsets(timetable)
     schedules = []
-    for seq, (stop, off) in enumerate(zip(timetable, offsets)):
+    for seq, (stop, off) in enumerate(zip(timetable, offsets, strict=False)):
         arr = off["arrival"]
         dep = off["departure"]
         schedules.append(
@@ -214,7 +219,7 @@ async def _fetch_line(
         batch = numbers[i : i + CONCURRENT]
         tasks = [_fetch_train(session, sem, line, n, raw_dir) for n in batch]
         results = await asyncio.gather(*tasks)
-        for n, train in zip(batch, results):
+        for n, train in zip(batch, results, strict=False):
             if train is not None:
                 found.append(train)
                 if verbose:
@@ -227,9 +232,7 @@ async def _fetch_line(
 def _load_from_raw(raw_dir: Path, verbose: bool) -> list[dict]:
     """Reconstruct train list from already-downloaded raw JSON files."""
     all_trains: list[dict] = []
-    import re as _re
-
-    pat = _re.compile(r"^(.+)_train(\d+)\.json$")
+    pat = re.compile(r"^(.+)_train(\d+)\.json$")
     for p in sorted(raw_dir.glob("*.json")):
         m = pat.match(p.name)
         if not m:
@@ -272,9 +275,9 @@ async def run(
                     print(f"  → {len(trains)} trains found")
 
     payload = {
-        "version": date.today().isoformat(),
+        "version": datetime.now(tz=UTC).date().isoformat(),
         "source": "thaitrainguide.com (scraped)",
-        "fetched_at": datetime.now(tz=__import__("datetime").timezone.utc).isoformat(),
+        "fetched_at": datetime.now(tz=UTC).isoformat(),
         "description": (
             "All available train timetables from thaitrainguide.com. "
             "Station names as published by Richard Barrow."

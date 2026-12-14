@@ -1,20 +1,40 @@
+# Production manifests for the railway namespace (k3s, Traefik ingress).
+#
+#   kubectl apply -k k8s
+#
+# Secrets are provisioned out of band from the *.yaml.example templates.
+# Image tags are pinned by CI with `kustomize edit set image` (immutable
+# commit SHAs); `latest` below is only the fallback for manual applies.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+
+namespace: railway
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: railtwin
+    includeSelectors: false
 
 resources:
   - namespace.yaml
   - network-policy.yaml
+  - pdb.yaml
+  # Data stores
   - postgres/deployment.yaml
   - postgres/service.yaml
+  - postgres/backup-cronjob.yaml
   - redis/deployment.yaml
   - redis/service.yaml
+  # Reference data (run-to-completion Job)
   - raildbsetup/configmap.yaml
-  - raildbsetup/deployment.yaml
-  - raildbsetup/service.yaml
+  - raildbsetup/job.yaml
+  # Simulation: worker (single writer) and query API
   - simulation/configmap.yaml
-  - simulation/deployment.yaml
+  - simulation/worker-deployment.yaml
+  - simulation/api-deployment.yaml
   - simulation/service.yaml
   - simulation/hpa.yaml
+  # Edge
   - gateway/configmap.yaml
   - gateway/deployment.yaml
   - gateway/service.yaml
@@ -26,3 +46,20 @@ resources:
   - frontend/service.yaml
   - frontend/pdb.yaml
   - frontend/ingress.yaml
+
+images:
+  - name: railtwin/simulation
+    newName: ghcr.io/andreybotkin/railtwin/simulation
+    newTag: latest
+  - name: railtwin/gateway
+    newName: ghcr.io/andreybotkin/railtwin/gateway
+    newTag: latest
+  - name: railtwin/raildbsetup
+    newName: ghcr.io/andreybotkin/railtwin/raildbsetup
+    newTag: latest
+  - name: railtwin/raildatacollector
+    newName: ghcr.io/andreybotkin/railtwin/raildatacollector
+    newTag: latest
+  - name: railtwin/frontend
+    newName: ghcr.io/andreybotkin/railtwin/frontend
+    newTag: latest

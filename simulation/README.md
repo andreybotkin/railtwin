@@ -1,96 +1,130 @@
-# Thailand Railway Digital Twin - Simulation Service
+# simulation
 
-FastAPI simulation service for the Thailand Railway Digital Twin application.
+The simulation package builds **two processes from one image**:
 
-## Features
+| Process | Entry point | Port | Replicas | Role |
+|---|---|---|---|---|
+| `simulation-api` | `uvicorn app.main:app` | 8000 | 1–3 (HPA) | Read-only REST over reference data and movement-plan diagnostics |
+| `simulation-worker` | `python -m app.worker` | 9100 | 1 active | Computes and publishes every active trajectory each tick |
 
-- RESTful API with automatic OpenAPI documentation
-- Background train position calculation and Redis caching for the gateway
-- PostGIS integration for geospatial queries
-- Train simulation based on actual schedules
-- Rate limiting and CORS protection
+Splitting them keeps request latency independent of the simulation's CPU
+bursts and makes "exactly one publisher" a deployment property rather than a
+code path ([ADR-0003](../docs/adr/0003-simulation-api-worker-split.md)).
 
-## Quick Start
+## Worker
 
-### Prerequisites
+Every `PUBLISH_INTERVAL_SECONDS` the worker:
 
-- Python 3.14+
-- PostgreSQL with PostGIS
-- Redis (required for train position cache)
+1. renews its Redis **leader lease** (`SET NX PX` plus compare-and-set Lua
+   renew and release scripts). Standby replicas keep polling and take over
+   within one lease TTL;
+2. makes sure the **reference snapshot** (`sim:ref:v1:*`) exists and matches
+   the generation `raildbsetup` last published, rebuilding it from PostgreSQL
+   under a lock otherwise;
+3. runs the `TrajectoryEngine` for every train that is running or about to
+   depart, applying live delays from `tts:train_delays`;
+4. writes trajectories, stop sequences and map payloads in one Redis
+   transaction and announces the generation on
+   `railtwin:trajectories:updated`.
 
-### Installation
+`/ready` fails when the leader has not published for three intervals, which
+makes a stalled simulation visible in `kubectl get pods` and to alerting
+without restarting a process that may only be waiting for PostgreSQL. A tick
+that hangs stops renewing the lease, so any standby replica takes over.
 
-1. Create a virtual environment:
+### Trajectory engine
+
+```
+app/services/
+├── simulation.py            TrajectoryEngine: selects runs, owns the LegCache
+├── trajectory_service.py    route → stops → legs → frames for one train
+├── train_physics.py         TrackProfile, leg solver, LegCache (LRU)
+├── geo_utils.py             Polyline (cumulative distances, bisection lookup)
+├── train_route_geometry.py  station sequence → polyline on the topology graph
+├── movement_plan_runtime.py replay of precomputed plans (optional fast path)
+├── publisher.py             ReadModelPublisher: one tick, Redis writes
+└── leader.py                LeaderLease
+```
+
+A full tick (every train running or about to depart) takes ~5.5 s the first time and ~2.6 s after
+that, against a 20 s budget. Two structures make that possible:
+
+- `geo_utils.Polyline` computes cumulative segment lengths once per route;
+  `point_at(fraction)` is a binary search.
+- `train_physics.LegCache` memoises solved legs by
+  `(start, end, duration, consist, track fingerprint)`. Infeasible legs are
+  cached too, so a bad timetable entry costs one solve, not one per tick.
+
+The physics model is documented in
+[docs/physics-simulation.md](../docs/physics-simulation.md), movement plans in
+[docs/precomputed-movement-plan.md](../docs/precomputed-movement-plan.md).
+
+## API
+
+OpenAPI: [`docs/api/simulation.openapi.json`](../docs/api/simulation.openapi.json)
+(Swagger UI at `/docs` when running).
+
+| Prefix | Content |
+|---|---|
+| `/api/v1/stations` | list, details, `search?q=`, `nearby?lat=&lon=` |
+| `/api/v1/routes` | routes with geometry and station order |
+| `/api/v1/trains` | trains and consist data |
+| `/api/v1/schedules` | timetables by train or station, upcoming departures |
+| `/api/v1/network` | topology graph: nodes, edges, metadata, route edge sequences |
+| `/api/v1/movement-plans` | diagnostics (summary, warnings, problems); internal only |
+| `/health`, `/ready`, `/metrics` | probes and Prometheus metrics |
+
+Reference endpoints answer from the Redis snapshot; only movement-plan
+diagnostics query PostgreSQL. The service is not exposed publicly: the
+gateway proxies an allow-list of the reference endpoints.
+
+## Layers
+
+Enforced by import-linter (`uv run lint-imports`):
+
+```
+app.main | app.worker   process wiring (lifespan, dependency construction)
+app.api                 FastAPI routers, dependencies
+app.services            use cases and the simulation
+app.repositories        SQLAlchemy queries      app.schemas   response models
+app.domain              plain dataclasses, no I/O
+```
+
+## Configuration
+
+| Variable | Default | Used by | Meaning |
+|---|---|---|---|
+| `DATABASE_URL` | `postgresql+asyncpg://postgres:postgres@localhost:5432/railway_db` | both | PostgreSQL DSN |
+| `REDIS_URL` | `redis://localhost:6379/0` | both | Redis |
+| `CORS_ORIGINS` | `http://localhost:3000` | api | JSON list or CSV |
+| `PUBLISH_INTERVAL_SECONDS` | `20` | worker | tick period (≥ 5) |
+| `TRAJECTORY_LOOKAHEAD_SECONDS` | `600` | worker | future motion per trajectory |
+| `TRAJECTORY_STEP_SECONDS` | `10` | worker | frame spacing |
+| `LEADER_LOCK_TTL_SECONDS` | `30` | worker | lease TTL (at least 2 × interval is used) |
+| `WORKER_HTTP_PORT` | `9100` | worker | health and metrics port |
+| `MOVEMENT_PLAN_RUNTIME_ENABLED` | `false` | worker | replay precomputed plans when available |
+| `MOVEMENT_PLAN_FALLBACK_ENABLED` | `true` | worker | fall back to physics when no valid plan exists |
+| `MOVEMENT_PLAN_DIAGNOSTICS_ENABLED` | `true` | api | serve `/api/v1/movement-plans` (404 when off) |
+| `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | `5`, `5` | both | SQLAlchemy pool |
+| `LOG_LEVEL`, `LOG_FORMAT` | `INFO`, `json` | both | `console` for local development |
+
+## Running locally
+
 ```bash
-python -m venv .venv
-source .venv/bin/activate
+docker compose up -d postgres redis
+docker compose run --rm raildbsetup          # schema and reference data
+
+cd simulation
+export DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/railway_db
+export LOG_FORMAT=console
+uv run python -m app.worker                  # terminal 1
+uv run uvicorn app.main:app --reload         # terminal 2, http://localhost:8000/docs
 ```
 
-2. Install dependencies:
-```bash
-pip install -e ".[dev]"
-```
-
-3. Copy the root environment file and configure database credentials:
-```bash
-cp ../.env.example .env
-# Edit .env with your database and Redis configuration
-```
-
-4. Run database migrations:
-```bash
-alembic upgrade head
-```
-
-5. Start the development server:
-```bash
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-## API Documentation
-
-Once running, access the API documentation at:
-- Swagger UI: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
-
-## Development
-
-### Running Tests
+## Tests
 
 ```bash
-pytest
+uv run pytest --cov                          # unit tests, coverage gate 60 %
+DATABASE_URL=… uv run pytest -m integration  # against a loaded PostGIS
+uv run mypy app && uv run lint-imports
 ```
-
-### Code Quality
-
-```bash
-# Format code
-black app tests
-
-# Lint code
-ruff check app tests
-
-# Type checking
-mypy app
-```
-
-## Project Structure
-
-```
-simulation/
-├── app/
-│   ├── api/           # API endpoints
-│   ├── core/          # Configuration, logging, security
-│   ├── models/        # Database models
-│   ├── repositories/  # Data access layer
-│   ├── services/      # Business logic
-│   ├── schemas/       # Pydantic schemas
-│   └── main.py        # App entry point
-├── alembic/           # Database migrations
-├── tests/             # Test suite
-└── pyproject.toml     # Project configuration
-```
-
-## License
-
-MIT License

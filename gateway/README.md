@@ -1,72 +1,115 @@
-# Thailand Railway Digital Twin - Gateway
+# gateway
 
-FastAPI gateway service for the Thailand Railway Digital Twin.
+The only public HTTP and WebSocket surface of RailTwin. It is stateless and
+read-only: it serves the Redis read model published by `simulation-worker`,
+fans live trajectories out to browsers, and proxies an allow-list of
+reference-data requests to `simulation-api`.
 
-## Overview
+```
+app/
+├── main.py         app factory, lifespan, routes
+├── broadcaster.py  one Redis read per generation, shared by all sessions
+├── streams.py      /ws/trajectory session: snapshot → deltas → keepalive
+├── viewport.py     bbox parsing and padded viewport filtering
+├── read_model.py   Redis reads (raw JSON bytes, no re-parsing)
+├── proxy.py        allow-listed reverse proxy to simulation-api
+└── rate_limit.py   per-client token bucket (pure ASGI middleware)
+```
 
-The gateway service provides a lightweight API layer for the frontend. It proxies requests to the simulation service and Redis cache, exposing a stable API surface for the web client.
+## Endpoints
 
-## Quick Start
+OpenAPI: [`docs/api/gateway.openapi.json`](../docs/api/gateway.openapi.json),
+WebSocket: [`docs/api/asyncapi.yaml`](../docs/api/asyncapi.yaml).
 
-### Prerequisites
+| Endpoint | Source | Notes |
+|---|---|---|
+| `GET /api/v1/map/topology` | Redis | stations, track network, metadata; `Cache-Control: max-age=300` |
+| `GET /api/v1/trains/trajectories?bbox=` | Redis | active trajectories, optionally viewport-filtered |
+| `GET /api/v1/trains/{id}/trajectory` | Redis | one trajectory |
+| `GET /api/v1/trains/{id}/stopsequence` | Redis | passed / current / upcoming stops |
+| `GET /api/v1/system/topology` | Redis | topology metadata |
+| `GET /api/v1/{stations,routes,trains,schedules,network}/…` | simulation-api | allow-listed proxy; anything else is 404 |
+| `WS /ws/trajectory?bbox=` | Redis | live stream, see below |
+| `GET /health`, `/ready`, `/metrics` | — | probes, Prometheus |
 
-- Python 3.14+
-- Redis
-- Simulation service available on the configured `SIMULATION_URL`
+## Live stream
 
-### Installation
+```mermaid
+sequenceDiagram
+    participant W as simulation-worker
+    participant R as Redis
+    participant B as Broadcaster (1 per process)
+    participant S as Session (1 per socket)
+    participant C as Browser
 
-1. Create and activate a virtual environment:
+    C->>S: connect ?bbox=…
+    S->>C: snapshot (trains in padded bbox)
+    W->>R: PUBLISH railtwin:trajectories:updated
+    R-->>B: notification
+    B->>R: GET train:trajectories:latest
+    B-->>S: new Generation (parsed once, per-train versions)
+    S->>C: delta {updated, deleted}
+    C->>S: BBOX … (map moved)
+    S->>C: snapshot
+```
+
+- The **broadcaster** subscribes to the update channel and also refreshes
+  every `TRAJECTORY_REFRESH_INTERVAL_SECONDS` in case a notification is
+  missed. Redis load and JSON parsing are O(1) per generation, not O(clients).
+- Each **session** remembers the version of every train it has sent, so a
+  `delta` carries only trains whose trajectory changed in its viewport.
+- The viewport is padded (`VIEWPORT_BUFFER_RATIO`, at least
+  `VIEWPORT_MIN_BUFFER_DEGREES`) so trains entering the screen are already
+  known.
+- Over `WS_MAX_CONNECTIONS` the socket is closed with 1013 (try again later);
+  an invalid bbox closes it with 1008.
+
+## Protection
+
+- **Read-only.** No write endpoint exists; the proxy forwards only `GET` on
+  public resources, rejects `..` and `//`, and forwards a fixed set of
+  request headers plus `X-Request-ID`.
+- **Rate limiting.** A token bucket per client address
+  (`RATE_LIMIT_PER_MINUTE`, `RATE_LIMIT_BURST`); WebSockets and probes are
+  exempt. Behind the ingress, set `FORWARDED_ALLOW_IPS` so uvicorn takes the
+  client address from `X-Forwarded-For`.
+- **CORS** is limited to `CORS_ORIGINS`; responses over `GZIP_MINIMUM_SIZE`
+  bytes are gzip-compressed.
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `REDIS_URL` | `redis://localhost:6379/0` | read model |
+| `SIMULATION_URL` | `http://simulation:8000` | upstream for proxied requests |
+| `UPSTREAM_TIMEOUT_SECONDS` | `10` | proxy timeout |
+| `CORS_ORIGINS` | `http://localhost:3000` | JSON list or CSV |
+| `TRAJECTORY_REFRESH_INTERVAL_SECONDS` | `10` | broadcaster safety-net refresh |
+| `WS_KEEPALIVE_INTERVAL_SECONDS` | `30` | idle keepalive |
+| `WS_MAX_CONNECTIONS` | `2000` | per process |
+| `VIEWPORT_BUFFER_RATIO`, `VIEWPORT_MIN_BUFFER_DEGREES` | `0.1`, `0.05` | viewport padding |
+| `GZIP_MINIMUM_SIZE` | `1024` | bytes |
+| `RATE_LIMIT_PER_MINUTE`, `RATE_LIMIT_BURST` | `120`, `60` | per client, per replica |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | uvicorn: proxies trusted for `X-Forwarded-For` |
+| `LOG_LEVEL`, `LOG_FORMAT` | `INFO`, `json` | |
+
+## Running locally
+
 ```bash
-python -m venv .venv
-source .venv/bin/activate
+# PostgreSQL, Redis, the setup job and the worker (which fills Redis):
+docker compose up -d simulation-worker
+# simulation-api from source on :8000 (see ../simulation/README.md), then:
+cd gateway
+SIMULATION_URL=http://localhost:8000 LOG_FORMAT=console \
+  uv run uvicorn app.main:app --reload --port 8002
 ```
 
-2. Install dependencies:
-```bash
-pip install -e .
-```
+Without `simulation-api` everything except the proxied reference endpoints
+still works, because those are the only requests the gateway forwards.
 
-3. Copy the root environment template and configure:
-```bash
-cp ../.env.example .env
-# Edit .env with your API and Redis settings
-```
-
-4. Start the gateway:
-```bash
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8002
-```
-
-## Project Structure
-
-```
-gateway/
-├── app/               # Gateway application code
-├── tests/             # Gateway tests
-├── pyproject.toml     # Project configuration
-└── Dockerfile         # Container image build config
-```
-
-## Development
-
-### Code Quality
-
-Run these verification commands locally before committing or pushing changes:
+## Tests
 
 ```bash
-# Format code
-uv run black app tests
-
-# Format check only
-uv run black --check app tests
-
-# Lint code
-uv run ruff check .
-
-# Type checking
+uv run pytest --cov     # coverage gate 85 %
 uv run mypy app
 ```
-
-## License
-MIT License.

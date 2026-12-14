@@ -251,7 +251,6 @@ export default function LeafletTrainMarker({
         showDelayBadge,
         scaleFactor,
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       trainType,
       delayMinutes,

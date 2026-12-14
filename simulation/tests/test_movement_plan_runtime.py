@@ -86,8 +86,7 @@ def _move_segment(
     planned_run_id: int = 99,
 ) -> PlannedMovementSegment:
     """Build a move segment spanning the full route fraction."""
-    # abs_start = start_time_minutes + start_day_offset * 1440
-    # We encode: start_time_minutes = abs_start, day_offset = 0
+    # Absolute minutes are encoded on day 0, so no day offset is needed.
     return PlannedMovementSegment(
         id=seq,
         planned_run_id=planned_run_id,
@@ -156,7 +155,7 @@ def _run(
         train_id=1,
         route_id=10,
         service_date=None,
-        plan_version=1,
+        plan_version="20260101T000000",
         topology_version="topo-1",
         quality_score=1.0,
         status=status,  # type: ignore[arg-type]

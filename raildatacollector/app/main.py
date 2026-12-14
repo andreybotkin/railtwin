@@ -1,133 +1,132 @@
-"""RailDataCollector — FastAPI application entry point.
+"""RailDataCollector application.
 
-Startup sequence (lifespan):
-  1. Configure structured logging.
-  2. Connect to Redis (shared with simulation).
-  3. Wait for the database to be ready (raildbsetup must finish first).
-  4. Start background delay fetch from TTS (fire-and-forget).
-  5. Start APScheduler:
-       - monthly (1st, 10:00 Bangkok) timetable update → DB + file + Redis
-       - every 30 min delay update from TTS → Redis
-
-Schema creation and initial data seeding are handled exclusively by
-``raildbsetup``. In docker-compose this service depends on raildbsetup
-being healthy. In other environments _wait_for_db provides a safety check.
-
-On shutdown the scheduler and Redis connection are closed gracefully.
+Periodically pulls live train lateness from the SRT Train Tracking System and
+publishes it to Redis (``railtwin_core.redis_keys.TRAIN_DELAYS``), where the
+simulation worker applies it to every trajectory. The service is internal: it
+is not exposed through the ingress.
 """
 
-import asyncio
-from collections.abc import AsyncIterator
+from __future__ import annotations
+
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 
-import redis.asyncio as aioredis
-from fastapi import FastAPI
-from sqlalchemy import select
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.interval import IntervalTrigger
+from fastapi import APIRouter, BackgroundTasks, FastAPI, Request, status
+from pydantic import BaseModel
+from redis.asyncio import Redis
 
-from app.api.v1.router import router as v1_router
-from app.application.scheduler import (
-    run_update_delays,
-    setup_scheduler,
-)
-from app.core.config import settings
-from app.core.logging import configure_logging, get_logger
-from app.infrastructure.database.session import get_session_factory
+from app.collector import DelayCollector, RunStatus
+from app.config import Settings, get_settings
+from app.tts import TtsClient
+from railtwin_core.delays import DelayStore
+from railtwin_core.observability import configure_logging, get_logger
+from railtwin_core.observability.health import health_router
+from railtwin_core.observability.http import install_observability
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
 
 logger = get_logger(__name__)
 
-
-async def _wait_for_db(max_attempts: int = 20, delay: float = 5.0) -> None:
-    """Retry until the database is accessible and station-graph topology exists.
-
-    The ``raildbsetup`` service populates the schema before this service
-    starts (docker-compose dependency).  This function is a safety
-    check for non-compose environments (K8S, local dev without compose).
-    """
-    for attempt in range(1, max_attempts + 1):
-        try:
-            async with get_session_factory()() as session:
-                from app.infrastructure.database.tables import (
-                    t_network_edges,
-                    t_stations,
-                    t_topology_metadata,
-                )
-
-                await session.execute(select(t_stations.c.id).limit(1))
-                topology_row = await session.execute(
-                    select(t_topology_metadata.c.topology_version).limit(1)
-                )
-                edge_row = await session.execute(select(t_network_edges.c.id).limit(1))
-                if (
-                    topology_row.scalar_one_or_none() is None
-                    or edge_row.scalar_one_or_none() is None
-                ):
-                    raise RuntimeError("Station-graph topology not ready yet")
-            logger.info("Database and station-graph topology are ready")
-            return
-        except Exception as exc:
-            logger.warning(
-                "Database not ready, retrying",
-                attempt=attempt,
-                max=max_attempts,
-                error=str(exc)[:120],
-            )
-            if attempt < max_attempts:
-                await asyncio.sleep(delay)
-    raise RuntimeError(f"Database not accessible after {max_attempts} attempts")
+JOB_ID = "collect_delays"
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    configure_logging(settings.log_level)
-    logger.info(
-        "RailDataCollector starting",
-        version=settings.app_version,
-        environment=settings.environment,
+class CollectorStatus(BaseModel):
+    interval_seconds: int
+    running: bool
+    next_run_at: datetime | None
+    last_run: RunStatus
+
+
+class TriggerAccepted(BaseModel):
+    message: str
+
+
+def _collector(request: Request) -> DelayCollector:
+    collector: DelayCollector = request.app.state.collector
+    return collector
+
+
+api = APIRouter(prefix="/api/v1", tags=["Collector"])
+
+
+@api.get("/status", response_model=CollectorStatus)
+async def get_status(request: Request) -> CollectorStatus:
+    scheduler: AsyncIOScheduler = request.app.state.scheduler
+    settings: Settings = request.app.state.settings
+    job = scheduler.get_job(JOB_ID)
+    collector = _collector(request)
+    return CollectorStatus(
+        interval_seconds=settings.delays_update_interval_seconds,
+        running=collector.is_running,
+        next_run_at=job.next_run_time if job else None,
+        last_run=collector.last_run,
     )
 
-    redis_client = aioredis.from_url(settings.redis_url, decode_responses=True)
-    app.state.redis = redis_client
 
-    # Safety check: ensure DB schema is accessible
-    await _wait_for_db()
-
-    # --- Start background delay fetch from TTS --------------------------------
-    asyncio.ensure_future(run_update_delays(redis_client))
-
-    # --- Start periodic scheduler --------------------------------------------
-    sched = setup_scheduler(redis_client)
-    sched.start()
-    logger.info(
-        "Scheduler started",
-        jobs=[job.id for job in sched.get_jobs()],
-    )
-
-    yield
-
-    sched.shutdown(wait=False)
-    await redis_client.aclose()
-    logger.info("RailDataCollector shutdown complete")
-
-
-app = FastAPI(
-    title=settings.app_name,
-    version=settings.app_version,
-    description=(
-        "Microservice responsible for collecting and maintaining Thailand "
-        "Railway data: network topology (once), timetables (daily), and "
-        "real-time train delays (every 30 minutes)."
-    ),
-    lifespan=lifespan,
+@api.post(
+    "/collect/delays",
+    response_model=TriggerAccepted,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Run a delay collection now (operators only, not exposed publicly).",
 )
-
-app.include_router(v1_router, prefix=settings.api_v1_prefix)
-
-
-@app.get("/health", tags=["ops"])
-async def health() -> dict:
-    return {"status": "ok", "service": settings.app_name}
+async def trigger_delays(
+    request: Request, background_tasks: BackgroundTasks
+) -> TriggerAccepted:
+    background_tasks.add_task(_collector(request).run)
+    return TriggerAccepted(message="Delay collection scheduled")
 
 
-@app.get("/ready", tags=["ops"])
-async def ready() -> dict:
-    return {"status": "ready"}
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    configure_logging(
+        level=settings.log_level, fmt=settings.log_format, service=settings.service_name
+    )
+    redis = Redis.from_url(settings.redis_url, decode_responses=True)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        collector = DelayCollector(TtsClient(settings), DelayStore(redis))
+        scheduler = AsyncIOScheduler(timezone="UTC")
+        scheduler.add_job(
+            collector.run,
+            IntervalTrigger(seconds=settings.delays_update_interval_seconds),
+            id=JOB_ID,
+            # First run right after start-up instead of one interval later.
+            next_run_time=datetime.now(UTC) + timedelta(seconds=1),
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=settings.delays_update_interval_seconds,
+        )
+        scheduler.start()
+        app.state.settings = settings
+        app.state.collector = collector
+        app.state.scheduler = scheduler
+        logger.info(
+            "collector_started", interval=settings.delays_update_interval_seconds
+        )
+        try:
+            yield
+        finally:
+            scheduler.shutdown(wait=False)
+            await redis.aclose()
+
+    async def redis_ping() -> None:
+        await redis.ping()
+
+    app = FastAPI(
+        title="RailTwin Data Collector",
+        version="2.0.0",
+        description="Collects real-time train delays from the SRT tracking system.",
+        lifespan=lifespan,
+    )
+    install_observability(app)
+    app.include_router(health_router(redis_ping))
+    app.include_router(api)
+    return app
+
+
+app = create_app()

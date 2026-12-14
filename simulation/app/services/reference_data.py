@@ -5,39 +5,44 @@ from __future__ import annotations
 import json
 import re
 from datetime import UTC, datetime, time
-from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
-from geoalchemy2.elements import WKTElement
-from redis.asyncio import Redis
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.config import settings
-from app.core.logging import get_logger
+from app.domain.movement_plan import PlannedMovementSegment, PlannedTrainRun
+from app.domain.reference import DEFAULT_OPERATOR, ScheduleStop, StationRef, TrainRef
 from app.repositories.movement_plan import MovementPlanRepository
 from app.repositories.network import NetworkRepository
-from app.repositories.route import RouteRepository
+from app.repositories.route import RouteGeometry, RouteRepository
 from app.repositories.schedule import ScheduleRepository
 from app.repositories.station import StationRepository
 from app.repositories.train import TrainRepository
 from app.services.train_route_geometry import build_train_route_geometry
+from railtwin_core import redis_keys
+from railtwin_core.observability.logging import get_logger
+
+if TYPE_CHECKING:
+    from redis.asyncio import Redis
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from railtwin_core import db
+    from railtwin_core.db import Route, Schedule, Station, Train
 
 logger = get_logger(__name__)
 
+DEFAULT_NAMESPACE = "sim:ref:v1"
+DEFAULT_BATCH_SIZE = 500
+
 _TOKEN_RE = re.compile(r"[a-z0-9]+", re.IGNORECASE)
-_SEARCH_PREFIX = "sim:ref:search:"
 
 
 def _json_dumps(value: Any) -> str:
     return json.dumps(value, ensure_ascii=True, separators=(",", ":"), default=str)
 
 
-def _json_loads(value: str | bytes | None, default: Any) -> Any:
+def _json_loads[T](value: str | bytes | None, default: T) -> T:
+    """Decode a JSON payload; the caller states the expected shape via ``default``."""
     if not value:
         return default
-    if isinstance(value, bytes):
-        value = value.decode()
-    return json.loads(value)
+    return cast("T", json.loads(value))
 
 
 def _to_float(value: Any) -> float | None:
@@ -70,8 +75,8 @@ def _station_search_tokens(payload: dict[str, Any]) -> set[str]:
 class ReferenceDataKeys:
     """Key builder for Redis reference-data namespace."""
 
-    def __init__(self, namespace: str | None = None) -> None:
-        self.ns = namespace or settings.reference_data_namespace
+    def __init__(self, namespace: str = DEFAULT_NAMESPACE) -> None:
+        self.ns = namespace
 
     @property
     def meta(self) -> str:
@@ -172,7 +177,7 @@ class ReferenceDataKeys:
         return f"{self.ns}:movement_plans:ids"
 
 
-def _serialize_movement_plan(run: Any) -> dict[str, Any]:
+def _serialize_movement_plan(run: db.PlannedTrainRun) -> dict[str, Any]:
     """Serialise a :class:`PlannedTrainRun` ORM instance for Redis storage."""
     segments = []
     for seg in sorted(
@@ -260,10 +265,8 @@ def _serialize_movement_plan(run: Any) -> dict[str, Any]:
     }
 
 
-def _movement_plan_to_domain(payload: dict[str, Any]) -> Any:
+def _movement_plan_to_domain(payload: dict[str, Any]) -> PlannedTrainRun:
     """Reconstruct a :class:`PlannedTrainRun` domain object from a Redis payload."""
-    from app.domain.movement_plan import PlannedMovementSegment, PlannedTrainRun
-
     segments = []
     for seg in payload.get("segments", []):
         segments.append(
@@ -296,7 +299,7 @@ def _movement_plan_to_domain(payload: dict[str, Any]) -> Any:
         train_id=int(payload["train_id"]),
         route_id=int(payload["route_id"]),
         service_date=payload.get("service_date"),
-        plan_version=int(payload.get("plan_version") or 0),
+        plan_version=str(payload.get("plan_version") or ""),
         topology_version=payload.get("topology_version") or "",
         quality_score=payload.get("quality_score"),
         status=payload.get("status", "invalid"),
@@ -305,8 +308,8 @@ def _movement_plan_to_domain(payload: dict[str, Any]) -> Any:
     )
 
 
-def _serialize_station(station: Any) -> dict[str, Any]:
-    geojson = _json_loads(getattr(station, "_geojson", None), {})
+def _serialize_station(station: Station) -> dict[str, Any]:
+    geojson: dict[str, Any] = _json_loads(station.location_geojson, {})
     return {
         "id": int(station.id),
         "name": station.name,
@@ -324,15 +327,13 @@ def _serialize_station(station: Any) -> dict[str, Any]:
     }
 
 
-def _serialize_route(route: Any) -> dict[str, Any]:
-    line_geometry = _json_loads(getattr(route, "_geojson", None), None)
+def _serialize_route(route: Route, geojson: str | None) -> dict[str, Any]:
+    line_geometry = _json_loads(geojson, None)
     stations = []
     for route_station in sorted(
         route.route_stations or [], key=lambda item: item.sequence
     ):
         station = route_station.station
-        if station is None:
-            continue
         stations.append(
             {
                 "id": int(station.id),
@@ -356,7 +357,7 @@ def _serialize_route(route: Any) -> dict[str, Any]:
     }
 
 
-def _serialize_train(train: Any) -> dict[str, Any]:
+def _serialize_train(train: Train) -> dict[str, Any]:
     current_route = None
     if train.current_route is not None:
         current_route = {
@@ -390,7 +391,7 @@ def _serialize_train(train: Any) -> dict[str, Any]:
 
 
 def _serialize_schedule(
-    schedule: Any,
+    schedule: Schedule,
     *,
     route_station_distances: dict[int, float | None],
 ) -> dict[str, Any]:
@@ -407,9 +408,9 @@ def _serialize_schedule(
         station_summary = {
             "id": int(schedule.station.id),
             "name": schedule.station.name,
-            "name_th": getattr(schedule.station, "name_th", None),
+            "name_th": schedule.station.name_th,
             "code": schedule.station.code,
-            "location": getattr(schedule.station, "_geojson", None),
+            "location": schedule.station.location_geojson,
         }
     route_station_distance = None
     if schedule.route_station_id is not None:
@@ -467,15 +468,18 @@ class RedisReferenceDataLoader:
         session: AsyncSession,
         redis_client: Redis,
         *,
-        batch_size: int | None = None,
-        namespace: str | None = None,
+        batch_size: int = DEFAULT_BATCH_SIZE,
+        namespace: str = DEFAULT_NAMESPACE,
     ) -> None:
         self._session = session
         self._redis = redis_client
-        self._batch_size = batch_size or settings.reference_data_batch_size
+        self._batch_size = batch_size
         self._keys = ReferenceDataKeys(namespace)
 
     async def load(self) -> dict[str, Any]:
+        # Read the generation *before* querying PostgreSQL: if raildbsetup
+        # bumps it mid-load, the next tick sees a mismatch and reloads again.
+        generation = await self._redis.get(redis_keys.REFERENCE_DATA_GENERATION)
         await self._clear_namespace()
         loading_meta = {
             "schema_version": 2,
@@ -496,31 +500,36 @@ class RedisReferenceDataLoader:
         trains: list[dict[str, Any]] = []
         schedules: list[dict[str, Any]] = []
         route_station_distances: dict[int, float | None] = {}
-        batch: list[Any]
+        route_geometry_by_route: dict[int, RouteGeometry] = {}
 
         offset = 0
         while True:
-            batch = await station_repo.get_all_with_location(
-                skip=offset,
-                limit=self._batch_size,
+            station_batch = await station_repo.list_with_location(
+                skip=offset, limit=self._batch_size
             )
-            if not batch:
+            if not station_batch:
                 break
-            stations.extend(_serialize_station(station) for station in batch)
-            if len(batch) < self._batch_size:
+            stations.extend(_serialize_station(station) for station in station_batch)
+            if len(station_batch) < self._batch_size:
                 break
             offset += self._batch_size
 
         offset = 0
         while True:
-            batch = await route_repo.get_all_with_geometry(
-                skip=offset,
-                limit=self._batch_size,
+            route_batch = await route_repo.list_with_stations(
+                skip=offset, limit=self._batch_size
             )
-            if not batch:
+            if not route_batch:
                 break
-            for route in batch:
-                route_payload = _serialize_route(route)
+            batch_geometry = await route_repo.geometry_by_route(
+                [route.id for route in route_batch]
+            )
+            route_geometry_by_route.update(batch_geometry)
+            for route in route_batch:
+                geometry = batch_geometry.get(route.id)
+                route_payload = _serialize_route(
+                    route, geometry["geojson"] if geometry else None
+                )
                 routes.append(route_payload)
                 for station in route_payload["stations"]:
                     route_station_id = station.get("route_station_id")
@@ -528,44 +537,41 @@ class RedisReferenceDataLoader:
                         route_station_distances[int(route_station_id)] = station.get(
                             "distance_from_start"
                         )
-            if len(batch) < self._batch_size:
+            if len(route_batch) < self._batch_size:
                 break
             offset += self._batch_size
 
         offset = 0
         while True:
-            batch = await train_repo.get_all_with_route(
-                skip=offset,
-                limit=self._batch_size,
+            train_batch = await train_repo.list_with_route(
+                skip=offset, limit=self._batch_size
             )
-            if not batch:
+            if not train_batch:
                 break
-            trains.extend(_serialize_train(train) for train in batch)
-            if len(batch) < self._batch_size:
+            trains.extend(_serialize_train(train) for train in train_batch)
+            if len(train_batch) < self._batch_size:
                 break
             offset += self._batch_size
 
         offset = 0
         while True:
-            batch = await schedule_repo.get_all_with_relations(
-                skip=offset,
-                limit=self._batch_size,
+            schedule_batch = await schedule_repo.list_with_relations(
+                skip=offset, limit=self._batch_size
             )
-            if not batch:
+            if not schedule_batch:
                 break
             schedules.extend(
                 _serialize_schedule(
                     schedule,
                     route_station_distances=route_station_distances,
                 )
-                for schedule in batch
+                for schedule in schedule_batch
             )
-            if len(batch) < self._batch_size:
+            if len(schedule_batch) < self._batch_size:
                 break
             offset += self._batch_size
 
-        route_ids = [int(route["id"]) for route in routes]
-        route_geometry_by_route = await route_repo.get_graph_geometry_bulk(route_ids)
+        route_edge_sequences = await route_repo.edge_sequences()
 
         topology = await network_repo.get_topology_metadata()
         network_edges = await network_repo.get_all_edges(include_synthetic=True)
@@ -609,11 +615,13 @@ class RedisReferenceDataLoader:
             route_id = int(route_data["id"])
             pipe.hset(self._keys.routes_by_id, str(route_id), _json_dumps(route_data))
             pipe.sadd(self._keys.routes_by_type(route_data["route_type"]), route_id)
-            geometry_payload = route_geometry_by_route.get(route_id, {})
-            pipe.set(self._keys.route_geometry(route_id), _json_dumps(geometry_payload))
+            geometry_payload = route_geometry_by_route.get(route_id)
+            pipe.set(
+                self._keys.route_geometry(route_id), _json_dumps(geometry_payload or {})
+            )
             pipe.set(
                 self._keys.route_edges(route_id),
-                _json_dumps(await network_repo.get_route_edge_sequence(route_id)),
+                _json_dumps(route_edge_sequences.get(route_id, [])),
             )
 
         for train in trains:
@@ -676,7 +684,7 @@ class RedisReferenceDataLoader:
                 self._keys.movement_plan_ids,
                 _json_dumps(movement_plan_train_ids),
             )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             # Non-fatal: movement plans may not be built yet.
             logger.warning("Could not load movement plans into Redis", error=str(exc))
             movement_plan_train_ids = []
@@ -685,6 +693,7 @@ class RedisReferenceDataLoader:
             "schema_version": 2,
             "load_status": "ready",
             "loaded_at": datetime.now(UTC).isoformat(),
+            "source_generation": generation,
             "source_topology_version": (topology or {}).get("topology_version"),
             "stations_count": len(stations),
             "routes_count": len(routes),
@@ -720,7 +729,7 @@ class RedisReferenceReader:
         self,
         redis_client: Redis,
         *,
-        namespace: str | None = None,
+        namespace: str = DEFAULT_NAMESPACE,
     ) -> None:
         self._redis = redis_client
         self._keys = ReferenceDataKeys(namespace)
@@ -728,6 +737,14 @@ class RedisReferenceReader:
     async def is_ready(self) -> bool:
         meta = await self.get_meta()
         return meta.get("load_status") == "ready"
+
+    async def is_current(self) -> bool:
+        """Ready *and* built from the latest raildbsetup generation."""
+        meta = await self.get_meta()
+        if meta.get("load_status") != "ready":
+            return False
+        generation = await self._redis.get(redis_keys.REFERENCE_DATA_GENERATION)
+        return generation is None or meta.get("source_generation") == generation
 
     async def get_meta(self) -> dict[str, Any]:
         return _json_loads(await self._redis.get(self._keys.meta), {})
@@ -841,7 +858,7 @@ class RedisReferenceReader:
         day_of_week: int | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
         if train_id is not None:
-            payloads = _json_loads(
+            payloads: list[dict[str, Any]] = _json_loads(
                 await self._redis.get(self._keys.schedules_by_train(train_id)),
                 [],
             )
@@ -869,7 +886,7 @@ class RedisReferenceReader:
         train_id: int,
         day_of_week: int | None = None,
     ) -> list[dict[str, Any]]:
-        payloads = _json_loads(
+        payloads: list[dict[str, Any]] = _json_loads(
             await self._redis.get(self._keys.schedules_by_train(train_id)), []
         )
         if day_of_week is not None:
@@ -887,7 +904,7 @@ class RedisReferenceReader:
         station_id: int,
         day_of_week: int | None = None,
     ) -> list[dict[str, Any]]:
-        payloads = _json_loads(
+        payloads: list[dict[str, Any]] = _json_loads(
             await self._redis.get(self._keys.schedules_by_station(station_id)),
             [],
         )
@@ -947,21 +964,6 @@ class RedisReferenceReader:
             grouped[train_id] = _json_loads(raw, [])
         return grouped
 
-    async def get_route_geometry_bulk(
-        self,
-        route_ids: list[int],
-    ) -> dict[int, dict[str, Any]]:
-        if not route_ids:
-            return {}
-        pipe = self._redis.pipeline()
-        for route_id in route_ids:
-            pipe.get(self._keys.route_geometry(route_id))
-        raw_payloads = await pipe.execute()
-        result: dict[int, dict[str, Any]] = {}
-        for route_id, raw in zip(route_ids, raw_payloads, strict=False):
-            result[route_id] = _json_loads(raw, {})
-        return result
-
     async def get_train_geometry_bulk(
         self,
         train_ids: list[int],
@@ -1010,7 +1012,8 @@ class RedisReferenceReader:
         )
 
     async def _get_ids(self, key: str) -> list[int]:
-        return [int(value) for value in _json_loads(await self._redis.get(key), [])]
+        values: list[Any] = _json_loads(await self._redis.get(key), [])
+        return [int(value) for value in values]
 
     async def _get_set_ids(self, key: str) -> list[int]:
         members = await self._redis.smembers(key)
@@ -1033,20 +1036,9 @@ class RedisReferenceReader:
     # Movement plan reader methods                                         #
     # ------------------------------------------------------------------ #
 
-    async def get_movement_plan_for_train(self, train_id: int) -> Any | None:
-        """Return the best :class:`PlannedTrainRun` for *train_id*, or ``None``."""
-        raw = await self._redis.get(self._keys.movement_plan_by_train(train_id))
-        payload = _json_loads(raw, None)
-        if not payload:
-            return None
-        try:
-            return _movement_plan_to_domain(payload)
-        except Exception:  # noqa: BLE001
-            return None
-
     async def get_movement_plans_bulk(
         self, train_ids: list[int]
-    ) -> dict[int, Any | None]:
+    ) -> dict[int, PlannedTrainRun | None]:
         """Return best :class:`PlannedTrainRun` for each train ID (pipeline, no N+1).
 
         Values are ``None`` for trains without a usable plan.
@@ -1057,76 +1049,67 @@ class RedisReferenceReader:
         for train_id in train_ids:
             pipe.get(self._keys.movement_plan_by_train(train_id))
         raw_values = await pipe.execute()
-        result: dict[int, Any | None] = {}
+        result: dict[int, PlannedTrainRun | None] = {}
         for train_id, raw in zip(train_ids, raw_values, strict=False):
-            payload = _json_loads(raw, None)
+            payload: dict[str, Any] | None = _json_loads(raw, None)
+            result[train_id] = None
             if payload:
                 try:
                     result[train_id] = _movement_plan_to_domain(payload)
-                except Exception:  # noqa: BLE001
-                    result[train_id] = None
-            else:
-                result[train_id] = None
+                except KeyError, TypeError, ValueError:
+                    logger.warning("movement_plan_payload_invalid", train_id=train_id)
         return result
 
 
-async def refresh_reference_data(
-    session: AsyncSession,
-    redis_client: Redis,
-) -> dict[str, Any]:
-    """Refresh the full Redis reference snapshot after a write."""
-    loader = RedisReferenceDataLoader(session, redis_client)
-    return await loader.load()
-
-
-def train_payload_to_domain(payload: dict[str, Any]) -> Any:
-    """Adapt a Redis train payload into the attribute-based object shape used by simulation."""
-    return SimpleNamespace(
+def train_payload_to_domain(payload: dict[str, Any]) -> TrainRef:
+    """Hydrate a Redis train payload into a typed :class:`TrainRef`."""
+    return TrainRef(
         id=int(payload["id"]),
-        train_number=payload["train_number"],
-        train_type=payload["train_type"],
-        capacity=payload.get("capacity"),
-        locomotive_mass_t=payload.get("locomotive_mass_t"),
-        rolling_stock_mass_t=payload.get("rolling_stock_mass_t"),
-        horsepower=payload.get("horsepower"),
-        max_tractive_effort_kn=payload.get("max_tractive_effort_kn"),
-        max_brake_deceleration_mps2=payload.get("max_brake_deceleration_mps2"),
-        max_speed_kmh=payload.get("max_speed_kmh"),
-        passenger_load=payload.get("passenger_load"),
-        passenger_mass_kg=payload.get("passenger_mass_kg"),
-        current_route_id=payload.get("current_route_id"),
+        train_number=str(payload["train_number"]),
+        train_type=str(payload["train_type"]),
         name=payload.get("name"),
-        operator=payload.get("operator"),
+        operator=payload.get("operator") or DEFAULT_OPERATOR,
+        current_route_id=payload.get("current_route_id"),
+        capacity=payload.get("capacity"),
+        locomotive_mass_t=_to_float(payload.get("locomotive_mass_t")),
+        rolling_stock_mass_t=_to_float(payload.get("rolling_stock_mass_t")),
+        horsepower=_to_float(payload.get("horsepower")),
+        max_tractive_effort_kn=_to_float(payload.get("max_tractive_effort_kn")),
+        max_brake_deceleration_mps2=_to_float(
+            payload.get("max_brake_deceleration_mps2")
+        ),
+        max_speed_kmh=_to_float(payload.get("max_speed_kmh")),
+        passenger_load=payload.get("passenger_load"),
+        passenger_mass_kg=_to_float(payload.get("passenger_mass_kg")),
     )
 
 
-def schedule_payloads_to_domain(payloads: list[dict[str, Any]]) -> list[Any]:
-    """Adapt Redis schedule payloads into lightweight objects for pure simulation functions."""
-    schedules: list[Any] = []
+def _station_payload_to_domain(payload: dict[str, Any]) -> StationRef | None:
+    location: dict[str, Any] = _json_loads(payload.get("location"), {})
+    coordinates = location.get("coordinates") if isinstance(location, dict) else None
+    if not coordinates or len(coordinates) < 2:
+        return None
+    return StationRef(
+        id=int(payload["id"]),
+        name=str(payload["name"]),
+        lon=float(coordinates[0]),
+        lat=float(coordinates[1]),
+        name_th=payload.get("name_th"),
+        code=payload.get("code"),
+    )
+
+
+def schedule_payloads_to_domain(payloads: list[dict[str, Any]]) -> list[ScheduleStop]:
+    """Hydrate Redis schedule payloads into sequence-ordered :class:`ScheduleStop`."""
+    schedules: list[ScheduleStop] = []
     for payload in payloads:
         station_payload = payload.get("station")
-        station = None
-        if station_payload is not None:
-            location_geojson = _json_loads(station_payload.get("location"), {})
-            lon, lat = location_geojson.get("coordinates", [0, 0])
-            station = SimpleNamespace(
-                id=int(station_payload["id"]),
-                name=station_payload["name"],
-                name_th=station_payload.get("name_th"),
-                code=station_payload["code"],
-                location=WKTElement(f"POINT({lon} {lat})", srid=4326),
-            )
-        route_station = None
-        if payload.get("route_station_distance_from_start") is not None:
-            route_station = SimpleNamespace(
-                distance_from_start=float(payload["route_station_distance_from_start"])
-            )
         schedules.append(
-            SimpleNamespace(
+            ScheduleStop(
                 id=int(payload["id"]),
                 train_id=int(payload["train_id"]),
                 station_id=payload.get("station_id"),
-                station_name=payload["station_name"],
+                station_name=str(payload["station_name"]),
                 arrival_time=_time_from_str(payload.get("arrival_time")),
                 departure_time=_time_from_str(payload.get("departure_time")),
                 arrival_day_offset=int(payload.get("arrival_day_offset") or 0),
@@ -1139,8 +1122,14 @@ def schedule_payloads_to_domain(payloads: list[dict[str, Any]]) -> list[Any]:
                     payload.get("distance_from_origin_km")
                 ),
                 route_progress=_to_float(payload.get("route_progress")),
-                station=station,
-                route_station=route_station,
+                route_distance_from_start_km=_to_float(
+                    payload.get("route_station_distance_from_start")
+                ),
+                station=(
+                    _station_payload_to_domain(station_payload)
+                    if station_payload is not None
+                    else None
+                ),
             )
         )
     schedules.sort(key=lambda item: item.sequence)

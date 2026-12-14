@@ -6,25 +6,28 @@ Raw file naming convention: ``{route_type}_train{number}.json``
 Raw file format::
 
     {
-      "name":      "Ordinary No. 280",
-      "link":      "https://...",
-      "notes":     "...",
-      "timetable": [
-        {"station": "Ban Klong Luk Border", "arrival": "-",    "departure": "06:58"},
-        {"station": "Aranyaprathet",        "arrival": "07:04","departure": "07:05"},
-        ...
-      ]
+        "name": "Ordinary No. 280",
+        "link": "https://...",
+        "notes": "...",
+        "timetable": [
+            {"station": "Ban Klong Luk Border", "arrival": "-", "departure": "06:58"},
+            {"station": "Aranyaprathet", "arrival": "07:04", "departure": "07:05"},
+            ...,
+        ],
     }
 
 """
 
 import json
 import re
-from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
-from app.core.config import settings
-from app.core.logging import get_logger
+from app.config import get_settings
 from app.domain.schedule.entities import ScheduleStopData, TrainData
+from railtwin_core.observability.logging import get_logger
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 logger = get_logger(__name__)
 
@@ -58,7 +61,7 @@ def _time_to_minutes(value: str | None) -> int | None:
     return int(hours_text) * 60 + int(minutes_text)
 
 
-def _parse_explicit_offset(entry: dict, prefix: str) -> int | None:
+def _parse_explicit_offset(entry: dict[str, Any], prefix: str) -> int | None:
     for suffix in ("day_offset", "date_offset"):
         raw_value = entry.get(f"{prefix}_{suffix}")
         if raw_value in (None, "", "-"):
@@ -68,7 +71,7 @@ def _parse_explicit_offset(entry: dict, prefix: str) -> int | None:
 
 
 def _infer_day_offsets(
-    timetable: list[dict],
+    timetable: list[dict[str, Any]],
 ) -> list[tuple[int, int]]:
     offsets: list[tuple[int, int]] = []
     current_offset = 0
@@ -256,7 +259,7 @@ def read_all_raw_schedules(raw_dir: Path | None = None) -> list[TrainData]:
     Returns list of successfully parsed TrainData objects sorted by train number.
     """
     if raw_dir is None:
-        raw_dir = settings.schedule_raw_dir
+        raw_dir = get_settings().schedule_raw_dir
 
     if not raw_dir.exists():
         logger.warning("Raw schedule directory not found", path=str(raw_dir))

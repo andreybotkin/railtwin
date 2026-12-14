@@ -1,21 +1,65 @@
-FROM python:3.14-slim
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+# syntax=docker/dockerfile:1.7
+# Reference-data setup image: a run-to-completion job, not a server.
+#
+#   python -m app all        migrate + load everything (default)
+#   python -m app --help     every subcommand
+#
+# Build from the repository root: the service depends on the workspace package
+# packages/railtwin-core and on the single workspace lock file.
+#
+#   docker build -f raildbsetup/Dockerfile -t railtwin-raildbsetup .
+
+ARG PYTHON_VERSION=3.14
+
+FROM ghcr.io/astral-sh/uv:0.11.0 AS uv
+
+# --------------------------------------------------------------------------- #
+# Builder: resolve the locked dependency set into /app/.venv                  #
+# --------------------------------------------------------------------------- #
+FROM python:${PYTHON_VERSION}-slim AS builder
+COPY --from=uv /uv /usr/local/bin/uv
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_PROJECT_ENVIRONMENT=/app/.venv
 
 WORKDIR /app
 
-ENV UV_PROJECT_ENVIRONMENT=/opt/venv
+# Third-party dependencies first: this layer is rebuilt only when uv.lock
+# changes. uv needs every workspace member's manifest to read the lock file.
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-install-project
+COPY packages/railtwin-core/pyproject.toml packages/railtwin-core/
+COPY simulation/pyproject.toml simulation/
+COPY gateway/pyproject.toml gateway/
+COPY raildbsetup/pyproject.toml raildbsetup/
+COPY raildatacollector/pyproject.toml raildatacollector/
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --package railtwin-raildbsetup --no-install-workspace
 
-COPY . .
-RUN uv sync --frozen
+# Then the workspace code.
+COPY packages/railtwin-core packages/railtwin-core
+COPY raildbsetup raildbsetup
+# Installed editable: the job locates its Alembic scripts and seed data
+# relative to its source tree, so the tree ships with the virtualenv.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --package railtwin-raildbsetup
 
-# Ensure data directories exist
-RUN mkdir -p /app/railroad /app/schedule/raw \
-    && adduser --disabled-password --gecos "" setupuser \
-    && chown -R setupuser:setupuser /app
+# --------------------------------------------------------------------------- #
+# Runtime: slim, non-root                                                      #
+# --------------------------------------------------------------------------- #
+FROM python:${PYTHON_VERSION}-slim AS runtime
 
-USER setupuser
-ENV PATH="/opt/venv/bin:$PATH"
+RUN groupadd --system --gid 10001 app \
+    && useradd --system --uid 10001 --gid app --no-create-home app
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8003"]
+COPY --from=builder --chown=app:app /app /app
+WORKDIR /app/raildbsetup
+
+ENV PATH="/app/.venv/bin:$PATH" \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+USER 10001:10001
+
+CMD ["python", "-m", "app", "all"]

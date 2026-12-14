@@ -1,100 +1,118 @@
-# Thailand Railway Digital Twin - Frontend
+# frontend
 
-Next.js frontend for the Thailand Railway Digital Twin application.
+Next.js 16 (App Router) and React 19 application. It renders the railway
+network with Leaflet and animates every active train in the browser from the
+trajectories streamed by the gateway.
 
-## Features
+## How live trains work
 
-- Interactive map with Leaflet showing the Thai railway network
-- Real-time train position tracking via WebSocket
-- Route and station information panels
-- Dark/Light theme support
-- Responsive design
-
-## Quick Start
-
-### Prerequisites
-
-- Node.js 20+
-- npm
-
-### Installation
-
-1. Install dependencies:
-
-```bash
-npm install
+```mermaid
+flowchart LR
+    ws["TrajectoryWebSocketClient<br/>lib/websocket.ts"] -- "snapshot / delta" --> proto["applyTrajectoryMessage<br/>lib/trajectory-protocol.ts"]
+    proto --> store["Map&lt;train_id, Trajectory&gt;"]
+    store -- "≤ 1 notify per frame" --> map["RailMap<br/>components/Map"]
+    raf["requestAnimationFrame"] --> interp["getTrajectoryFrameAt(now)<br/>lib/trajectory-interpolation.ts"]
+    map --> interp --> markers["LeafletTrainMarker"]
 ```
 
-2. Copy the environment file and configure API URLs:
+1. On connect the client sends the map's bounding box; the gateway answers
+   with a `snapshot` of the trains in view, then a `delta` per published
+   generation (every 20 s in production). Panning sends `BBOX …` and
+   receives a new snapshot.
+2. Each trajectory holds ~10 minutes of future `frames`. Every animation
+   frame the map finds the two frames around "now" and interpolates
+   position, bearing and speed, so trains move smoothly between updates and
+   keep moving through a short disconnect.
+3. The socket reconnects forever with capped, jittered exponential backoff
+   and pauses its heartbeat while the tab is hidden.
+
+The protocol is specified in
+[`docs/api/asyncapi.yaml`](../docs/api/asyncapi.yaml); the parsing and
+state-update logic is pure and unit-tested
+(`src/lib/__tests__/trajectory-protocol.test.ts`).
+
+## API types
+
+The REST types are **generated**, not written by hand:
 
 ```bash
-cp .env.example .env.local
-# Edit .env.local if needed
+npm run generate:types   # docs/api/*.openapi.json → src/types/generated/*.ts
 ```
 
-3. Start the development server:
+`src/types/index.ts` re-exports the generated schemas under domain names
+(`Trajectory`, `MapSnapshot`, `StationSchedule`, …). CI regenerates them and
+fails if the committed files differ. After changing a backend response
+model, run `make openapi` from the repository root.
 
-```bash
-npm run dev
+## Structure
+
+```
+src/
+├── app/                     routes: map (/), about, open-data, legal pages,
+│                            sitemap, robots, manifest, Open Graph image
+├── components/
+│   ├── Map/                 RailMap, station and train markers (Leaflet)
+│   ├── Search/              station and train search
+│   ├── TrainInfo/           train and station bottom sheets
+│   └── ui/                  shadcn-style primitives
+├── lib/
+│   ├── api/client.ts        axios client for the gateway
+│   ├── hooks/               TanStack Query hooks, theme, stream, bottom sheet
+│   ├── stores/              Zustand store for the live scene
+│   ├── websocket.ts         stream client
+│   ├── trajectory-protocol.ts
+│   ├── trajectory-interpolation.ts
+│   └── carto.ts             basemap tile URLs
+├── messages/{en,th}.json    translations (next-intl, cookie-based locale)
+└── types/                   generated API types and domain aliases
 ```
 
-4. Open http://localhost:3000 in your browser.
+State is split by kind: **TanStack Query** for request/response data
+(topology, schedules, stop sequences), **Zustand** for the live scene
+(trajectories, selection, viewport), and `useSyncExternalStore` for the
+persisted colour theme, so server and client render the same HTML during
+hydration.
+
+## Configuration
+
+Build-time variables (inlined into the bundle; see `.env.example`):
+
+| Variable                    | Default                 | Meaning                                                                        |
+| --------------------------- | ----------------------- | ------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_API_URL`       | `http://localhost:8002` | gateway REST base URL                                                          |
+| `NEXT_PUBLIC_WS_URL`        | `ws://localhost:8002`   | gateway WebSocket base URL                                                     |
+| `NEXT_PUBLIC_CARTO_API_KEY` | empty                   | CARTO basemap key (domain-restricted). Without it the tiles show a placeholder |
+
+The production image receives them as Docker build arguments.
 
 ## Development
 
-### Available Scripts
+Node.js 22 (`.nvmrc`). The gateway must be reachable at
+`NEXT_PUBLIC_API_URL` and allow `http://localhost:3000` in its
+`CORS_ORIGINS`; `docker compose up gateway` from the repository root starts
+it with everything it needs.
 
 ```bash
-# Development
-npm run dev          # Start development server
-
-# Building
-npm run build        # Build for production
-npm run start        # Start production server
-
-# Code Quality
-npm run lint         # Run ESLint
-npm run lint:fix     # Fix ESLint issues
-npm run format       # Format with Prettier
-npm run type-check   # Run TypeScript check
-
-# Testing
-npm run test         # Run tests
-npm run test:watch   # Run tests in watch mode
-npm run test:coverage # Run tests with coverage
+npm ci
+cp .env.example .env.local
+npm run dev                  # http://localhost:3000
 ```
 
-## Project Structure
+| Script                            | Does                                      |
+| --------------------------------- | ----------------------------------------- |
+| `npm run lint` / `lint:fix`       | ESLint, zero warnings allowed             |
+| `npm run format` / `format:check` | Prettier (with the Tailwind plugin)       |
+| `npm run type-check`              | `tsc --noEmit`                            |
+| `npm test` / `test:coverage`      | Jest (jsdom)                              |
+| `npm run build` / `start`         | production build (`output: 'standalone'`) |
+| `npm run generate:types`          | regenerate API types from `docs/api/`     |
 
-```
-frontend/
-├── src/
-│   ├── app/              # Next.js App Router pages
-│   ├── components/       # React components
-│   │   ├── Map/           # Map components
-│   │   ├── Schedule/      # Schedule components
-│   │   ├── TrainInfo/     # Train info components
-│   │   └── ui/            # UI components (shadcn/ui)
-│   ├── lib/              # Utilities and hooks
-│   │   ├── api/           # API client
-│   │   ├── hooks/         # Custom hooks
-│   │   └── utils/         # Utility functions
-│   ├── types/            # TypeScript types
-│   └── styles/           # Global styles
-├── public/               # Static assets
-├── package.json
-└── Dockerfile
-```
+`make frontend-check` at the repository root runs the whole gate as CI does.
 
-## Tech Details
+## Production image
 
-- Next.js 16+
-- React 19
-- TypeScript
-- Tailwind CSS
-- Leaflet / React-Leaflet
-- TanStack Query + Zustand
-
-## License
-
-MIT License
+Multi-stage build on `node:22-alpine`: `npm ci --ignore-scripts`, `next
+build`, then only the standalone server and static assets are copied into a
+non-root runtime image. The app sends security headers (`nosniff`,
+`SAMEORIGIN` framing, referrer and permissions policies, HSTS) from
+`next.config.js`.

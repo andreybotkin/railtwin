@@ -127,3 +127,26 @@ def test_haversine_km_symmetric_and_zero_for_equal_points() -> None:
     # 1° lon × 1° lat at ~13°N ≈ 152 km.
     assert forward == pytest.approx(152.0, abs=5.0)
     assert not math.isnan(forward)
+
+
+def test_polyline_point_at_matches_interpolate_position() -> None:
+    line = geo_utils.Polyline(_POLYLINE)
+    for fraction in (0.0, 0.1, 0.37, 0.5, 0.92, 1.0):
+        assert line.point_at(fraction) == pytest.approx(
+            geo_utils.interpolate_position(_POLYLINE, fraction)
+        )
+
+
+def test_polyline_point_at_is_geodesic_fraction() -> None:
+    line = geo_utils.Polyline([[100.0, 0.0], [100.5, 0.0], [101.0, 0.0]])
+    assert line.length_km == pytest.approx(
+        geo_utils.haversine_km(100.0, 0.0, 101.0, 0.0)
+    )
+    assert line.point_at(0.25) == pytest.approx((100.25, 0.0))
+    assert line.point_at(0.75) == pytest.approx((100.75, 0.0))
+
+
+def test_polyline_handles_degenerate_input() -> None:
+    assert geo_utils.Polyline([]).point_at(0.5) == (0.0, 0.0)
+    assert geo_utils.Polyline([[1.0, 2.0]]).point_at(0.5) == (1.0, 2.0)
+    assert geo_utils.Polyline([[1.0, 2.0], [1.0, 2.0]]).point_at(0.5) == (1.0, 2.0)

@@ -1,6 +1,6 @@
 """Pure schedule/time helpers for train simulation.
 
-Depends only on the ``Schedule`` domain model; zero database I/O.
+Depends only on the ``ScheduleStop`` domain model; zero database I/O.
 All functions are module-level so they can be used without instantiating
 a service object—and easily tested without any mocking.
 """
@@ -11,7 +11,7 @@ from datetime import UTC, datetime, time, timedelta
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from app.models.database.models import Schedule
+    from app.domain.reference import ScheduleStop
 
 __all__ = [
     "BANGKOK_OFFSET",
@@ -42,7 +42,7 @@ def get_current_time_minutes() -> float:
 
 
 def get_schedule_minutes(
-    schedule: Schedule,
+    schedule: ScheduleStop,
     *,
     prefer_departure: bool,
 ) -> int | None:
@@ -52,7 +52,7 @@ def get_schedule_minutes(
     plus ``day_offset * 24 * 60`` for overnight trains.
 
     Args:
-        schedule: A single :class:`Schedule` row.
+        schedule: A single :class:`ScheduleStop` row.
         prefer_departure: When ``True``, return departure time if available,
             falling back to arrival.  When ``False``, prefer arrival.
 
@@ -86,7 +86,7 @@ def get_schedule_minutes(
 
 
 def get_arrival_departure_minutes(
-    schedule: Schedule,
+    schedule: ScheduleStop,
 ) -> tuple[int | None, int | None]:
     """Return absolute arrival/departure minutes for a stop, if available."""
     arrival_minutes = None
@@ -108,7 +108,7 @@ def get_arrival_departure_minutes(
 
 
 def candidate_current_minutes(
-    schedules: list[Schedule],
+    schedules: list[ScheduleStop],
     current_minutes: float,
     delay: int = 0,
 ) -> float | None:
@@ -164,7 +164,7 @@ def candidate_current_minutes(
 
 
 def get_stop_progress(
-    schedule: Schedule,
+    schedule: ScheduleStop,
     index: int,
     total_stops: int,
     route_distance_km: float | None,
@@ -172,20 +172,15 @@ def get_stop_progress(
     """Resolve a stop's progress fraction (0.0–1.0) along the route.
 
     Priority order:
-    1. ``schedule.route_station.distance_from_start / route_distance_km``.
-    1. ``schedule.route_progress`` (stored explicitly).
-    2. ``schedule.distance_from_origin_km / route_distance_km``.
-    3. Linear interpolation by stop index.
+    1. ``schedule.route_distance_from_start_km / route_distance_km``.
+    2. ``schedule.route_progress`` (stored explicitly).
+    3. ``schedule.distance_from_origin_km / route_distance_km``.
+    4. Linear interpolation by stop index.
     """
-    route_station = getattr(schedule, "route_station", None)
-    if (
-        route_station is not None
-        and route_station.distance_from_start is not None
-        and route_distance_km
-    ):
+    if schedule.route_distance_from_start_km is not None and route_distance_km:
         return min(
             1.0,
-            max(0.0, float(route_station.distance_from_start) / route_distance_km),
+            max(0.0, schedule.route_distance_from_start_km / route_distance_km),
         )
     if schedule.route_progress is not None:
         return float(schedule.route_progress)

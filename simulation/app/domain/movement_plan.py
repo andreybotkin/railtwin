@@ -57,13 +57,13 @@ class PlannedMovementSegment:
     start_day_offset: int
     end_day_offset: int
 
-    # Route distance bounds in metres
-    start_distance_m: float
-    end_distance_m: float
+    # Route distance bounds in metres (missing when a stop was not snapped)
+    start_distance_m: float | None
+    end_distance_m: float | None
 
-    # Precomputed polyline fractions [0, 1]
-    start_geom_fraction: float
-    end_geom_fraction: float
+    # Precomputed polyline fractions [0, 1] (missing for unsnapped stops)
+    start_geom_fraction: float | None
+    end_geom_fraction: float | None
 
     # Optional edge references for edge-aligned queries
     start_edge_id: int | None
@@ -95,23 +95,6 @@ class PlannedMovementSegment:
             self.absolute_start_minutes <= absolute_minutes <= self.absolute_end_minutes
         )
 
-    def interpolate_fraction(self, absolute_minutes: float) -> float:
-        """Linearly interpolate geom_fraction for the given time.
-
-        Clamps to [start_geom_fraction, end_geom_fraction] (or the reverse
-        range for trains running in the descending direction).
-        """
-        duration = self.absolute_end_minutes - self.absolute_start_minutes
-        if duration <= 0:
-            return self.end_geom_fraction
-        progress = max(
-            0.0, min(1.0, (absolute_minutes - self.absolute_start_minutes) / duration)
-        )
-        return (
-            self.start_geom_fraction
-            + (self.end_geom_fraction - self.start_geom_fraction) * progress
-        )
-
 
 # ---------------------------------------------------------------------------
 # PlannedTrainRun
@@ -133,7 +116,7 @@ class PlannedTrainRun:
     # NULL means the plan applies to every operating day (typical).
     service_date: str | None  # ISO-8601 date string
 
-    plan_version: int
+    plan_version: str  # build timestamp, e.g. "20260101T120000"
     topology_version: str
 
     quality_score: float | None

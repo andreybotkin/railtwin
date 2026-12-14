@@ -1,18 +1,20 @@
+# Only the stateless API scales; the worker is leader-elected (one publisher).
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: simulation-hpa
+  name: simulation-api
   namespace: railway
   labels:
     app.kubernetes.io/name: simulation
     app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: railtwin
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: simulation
+    name: simulation-api
   minReplicas: 1
-  maxReplicas: 1
+  maxReplicas: 3
   metrics:
     - type: Resource
       resource:
@@ -20,9 +22,3 @@ spec:
         target:
           type: Utilization
           averageUtilization: 70
-    - type: Resource
-      resource:
-        name: memory
-        target:
-          type: Utilization
-          averageUtilization: 80

@@ -1,7 +1,25 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["numpy>=2.3", "scipy>=1.16"]
+# ///
+"""Merge the SRT railway map with OpenStreetMap track geometry.
+
+Offline data tool: produces ``railroad/arc/thailand_railways_combined.kml``,
+the network extract that ``raildbsetup`` imports. SRT lines are kept as the
+authoritative topology; OSM segments fill in precise track geometry, and three
+junction areas (Lopburi bypass, Kaeng Khoi chord, Khlong 19) are stitched
+explicitly.
+
+Usage (from ``raildbsetup/railroad/arc``)::
+
+    uv run ../../scripts/build_combined_kml.py
+"""
+
 import heapq
 import math
 import re
 from collections import defaultdict
+from pathlib import Path
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -232,7 +250,9 @@ def build_route_graph(segments, snap_tol=GRAPH_SNAP):
 
     edges = []
     adjacency = defaultdict(list)
-    for points, (start_idx, end_idx) in zip(unique_segments, endpoint_refs):
+    for points, (start_idx, end_idx) in zip(
+        unique_segments, endpoint_refs, strict=False
+    ):
         start_node = root_to_node[union_find.find(start_idx)]
         end_node = root_to_node[union_find.find(end_idx)]
         edge_id = len(edges)
@@ -545,9 +565,9 @@ def splice_line(base_points, chain):
 
 
 def main():
-    with open("20260428RailwayMapofThailand.kml", encoding="utf-8") as file_obj:
+    with Path("20260428RailwayMapofThailand.kml").open(encoding="utf-8") as file_obj:
         srt_kml = file_obj.read()
-    with open("hotosm_tha_railways_lines_kml.kml", encoding="utf-8") as file_obj:
+    with Path("hotosm_tha_railways_lines_kml.kml").open(encoding="utf-8") as file_obj:
         osm_kml = file_obj.read()
 
     srt_points = []
@@ -580,8 +600,10 @@ def main():
     south_distance, south_idx = ban_tree.query(kaeng_branch[0])
     if float(south_distance) > 1e-9:
         kaeng_branch = dedupe_consecutive(
-            [srt_by_name["Ban Khlong Luk Border"]["points"][int(south_idx)]]
-            + kaeng_branch
+            [
+                srt_by_name["Ban Khlong Luk Border"]["points"][int(south_idx)],
+                *kaeng_branch,
+            ]
         )
     ban_branch_geometry = make_geometry(
         [srt_by_name["Ban Khlong Luk Border"]["points"], kaeng_branch]
@@ -607,7 +629,7 @@ def main():
     ).group(0)
     final_placemarks = [record["placemark"] for record in srt_placemarks]
 
-    output = f'''<?xml version="1.0" encoding="utf-8" ?>
+    output = f"""<?xml version="1.0" encoding="utf-8" ?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
 <Document id="root_doc">
   <name>Thailand Railways - Complete Map</name>
@@ -615,12 +637,12 @@ def main():
   {schema1}
   <Folder>
     <name>Thailand Railways</name>
-    {'\n'.join(final_placemarks)}
+    {"\n".join(final_placemarks)}
   </Folder>
 </Document>
-</kml>'''
+</kml>"""
 
-    with open("thailand_railways_combined.kml", "w", encoding="utf-8") as file_obj:
+    with Path("thailand_railways_combined.kml").open("w", encoding="utf-8") as file_obj:
         file_obj.write(output)
 
     print("Integrated sections: 3")

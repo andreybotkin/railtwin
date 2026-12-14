@@ -10,18 +10,17 @@ Strategy:
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from sqlalchemy.ext.asyncio import async_sessionmaker
-
-from app.core.config import settings
-from app.core.logging import get_logger
-from app.domain.schedule.repository import ScheduleRepository
+from app.config import get_settings
 from app.domain.schedule.service import ScheduleDomainService
 from app.infrastructure.database.repositories.schedule import SqlScheduleRepository
 from app.infrastructure.parsers.raw_schedule_reader import read_all_raw_schedules
+from railtwin_core.observability.logging import get_logger
 
 if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
     from app.domain.schedule.entities import TrainData
+    from app.domain.schedule.repository import ScheduleRepository
 
 logger = get_logger(__name__)
 
@@ -50,12 +49,14 @@ class InitSchedulesUseCase:
         self._svc = ScheduleDomainService(repository)
 
     @classmethod
-    async def run(cls, session_factory: async_sessionmaker) -> ScheduleInitResult:
+    async def run(
+        cls, session_factory: async_sessionmaker[AsyncSession]
+    ) -> ScheduleInitResult:
         """Load all raw files into the database, replacing source-managed timetables."""
         trains = read_all_raw_schedules()
         if not trains:
             return ScheduleInitResult(
-                error=f"No raw schedule data found in {settings.schedule_raw_dir}"
+                error=f"No raw schedule data found in {get_settings().schedule_raw_dir}"
             )
 
         all_validation_errors: list[str] = []

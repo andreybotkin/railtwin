@@ -1,7 +1,8 @@
 """Pure geometry utilities for train position simulation.
 
-No database or domain-model dependencies — all functions are stateless
-and depend only on the standard library (``math``).
+No database or domain-model dependencies: everything here depends only on
+the standard library. Callers that sample one polyline many times should wrap
+it in :class:`Polyline` once and pass that instead of the raw coordinates.
 
 All polyline arithmetic uses :func:`haversine_km` for segment lengths so that
 "fraction along the route" consistently means "fraction of the geodesic
@@ -10,8 +11,15 @@ relies on when it converts ``geom_fraction`` into ``head_distance_m``.
 """
 
 import math
+from bisect import bisect_left
+from collections.abc import Sequence
+
+EARTH_RADIUS_KM = 6371.0
+
+Coordinates = Sequence[Sequence[float]]
 
 __all__ = [
+    "Polyline",
     "cumulative_haversine_km",
     "great_circle_bearing",
     "haversine_km",
@@ -42,7 +50,6 @@ def haversine_km(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
     Returns:
         Distance in kilometres.
     """
-    R = 6371.0  # Earth radius in km
     lat1_r = math.radians(lat1)
     lat2_r = math.radians(lat2)
     dlat = math.radians(lat2 - lat1)
@@ -51,10 +58,10 @@ def haversine_km(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
         math.sin(dlat / 2) ** 2
         + math.cos(lat1_r) * math.cos(lat2_r) * math.sin(dlon / 2) ** 2
     )
-    return R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+    return EARTH_RADIUS_KM * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
-def cumulative_haversine_km(coords: list[list[float]]) -> list[float]:
+def cumulative_haversine_km(coords: Coordinates) -> list[float]:
     """Return running Haversine distance along a polyline in km.
 
     The output has the same length as ``coords``; ``[0]`` is always ``0.0``
@@ -72,8 +79,52 @@ def cumulative_haversine_km(coords: list[list[float]]) -> list[float]:
     return cum
 
 
+class Polyline:
+    """A polyline with its cumulative geodesic lengths computed once.
+
+    Trajectory building samples the same route dozens of times per train;
+    precomputing the running distance turns every lookup from O(n) haversine
+    evaluations into an O(log n) bisection.
+    """
+
+    __slots__ = ("coords", "cumulative_km", "lon_scale")
+
+    def __init__(self, coords: Coordinates) -> None:
+        self.coords = coords
+        self.cumulative_km = cumulative_haversine_km(coords)
+        # Longitude scale of a local equirectangular plane at the mean
+        # latitude; used by :func:`project_onto_polyline`.
+        mean_lat = sum(c[1] for c in coords) / len(coords) if coords else 0.0
+        self.lon_scale = math.cos(math.radians(mean_lat))
+
+    @property
+    def length_km(self) -> float:
+        return self.cumulative_km[-1] if self.cumulative_km else 0.0
+
+    def point_at(self, fraction: float) -> tuple[float, float]:
+        """Point at ``fraction`` (0..1) of the geodesic length from the start."""
+        coords = self.coords
+        if not coords:
+            return (0.0, 0.0)
+        if len(coords) == 1 or fraction <= 0 or self.length_km <= 0:
+            return (coords[0][0], coords[0][1])
+        if fraction >= 1:
+            return (coords[-1][0], coords[-1][1])
+        target = fraction * self.length_km
+        index = max(1, bisect_left(self.cumulative_km, target))
+        start_km = self.cumulative_km[index - 1]
+        segment_km = self.cumulative_km[index] - start_km
+        t = (target - start_km) / segment_km if segment_km > 0 else 0.0
+        (lon_a, lat_a), (lon_b, lat_b) = coords[index - 1][:2], coords[index][:2]
+        return (lon_a + t * (lon_b - lon_a), lat_a + t * (lat_b - lat_a))
+
+
+def _as_polyline(coords: Coordinates | Polyline) -> Polyline:
+    return coords if isinstance(coords, Polyline) else Polyline(coords)
+
+
 def interpolate_position(
-    coords: list[list[float]],
+    coords: Coordinates | Polyline,
     progress: float,
 ) -> tuple[float, float]:
     """Interpolate position along a polyline at a given progress fraction.
@@ -84,34 +135,13 @@ def interpolate_position(
     exactly ``d`` kilometres from the polyline start along the geodesic.
 
     Args:
-        coords: List of ``[lon, lat]`` coordinate pairs.
+        coords: ``[lon, lat]`` pairs or a precomputed :class:`Polyline`.
         progress: Progress fraction along the line (0.0 = start, 1.0 = end).
 
     Returns:
         ``(longitude, latitude)`` tuple.
     """
-    if not coords:
-        return (0.0, 0.0)
-    if len(coords) == 1 or progress <= 0:
-        return (coords[0][0], coords[0][1])
-    if progress >= 1:
-        return (coords[-1][0], coords[-1][1])
-
-    cum = cumulative_haversine_km(coords)
-    total = cum[-1]
-    if total <= 0:
-        return (coords[0][0], coords[0][1])
-
-    target = progress * total
-    for i in range(len(coords) - 1):
-        segment_length = cum[i + 1] - cum[i]
-        if cum[i + 1] >= target:
-            t = (target - cum[i]) / segment_length if segment_length > 0 else 0.0
-            lon = coords[i][0] + t * (coords[i + 1][0] - coords[i][0])
-            lat = coords[i][1] + t * (coords[i + 1][1] - coords[i][1])
-            return (lon, lat)
-
-    return (coords[-1][0], coords[-1][1])
+    return _as_polyline(coords).point_at(progress)
 
 
 def great_circle_bearing(
@@ -145,7 +175,7 @@ def great_circle_bearing(
 
 
 def segment_distance_km(
-    coords: list[list[float]],
+    coords: Coordinates | Polyline,
     start_progress: float,
     end_progress: float,
 ) -> float:
@@ -154,24 +184,18 @@ def segment_distance_km(
     Uses :func:`haversine_km` for accuracy.
 
     Args:
-        coords: List of [lon, lat] coordinate pairs.
+        coords: ``[lon, lat]`` pairs or a precomputed :class:`Polyline`.
         start_progress: Starting progress fraction (0.0–1.0).
         end_progress: Ending progress fraction (0.0–1.0).
 
     Returns:
         Distance in kilometres.
     """
-    if not coords or len(coords) < 2:
-        return 0.0
-    cum = cumulative_haversine_km(coords)
-    total_length = cum[-1]
-    if total_length == 0:
-        return 0.0
-    return abs(end_progress - start_progress) * total_length
+    return abs(end_progress - start_progress) * _as_polyline(coords).length_km
 
 
 def project_onto_polyline(
-    coords: list[list[float]],
+    polyline: Coordinates | Polyline,
     point_lon: float,
     point_lat: float,
 ) -> tuple[float, float]:
@@ -184,7 +208,7 @@ def project_onto_polyline(
     with Haversine so it matches :func:`cumulative_haversine_km` exactly.
 
     Args:
-        coords: Polyline as ``[[lon, lat], ...]``.
+        polyline: ``[lon, lat]`` pairs or a precomputed :class:`Polyline`.
         point_lon: Longitude of the point to project.
         point_lat: Latitude of the point to project.
 
@@ -193,14 +217,15 @@ def project_onto_polyline(
         clamped to ``[0, 1]``. When the polyline is degenerate, ``(0.0, 0.0)``
         is returned.
     """
-    if not coords or len(coords) < 2:
+    line = _as_polyline(polyline)
+    coords = line.coords
+    if len(coords) < 2:
         return (0.0, 0.0)
 
     # Scale longitude by cos(latitude) so lon/lat deltas become comparable in a
-    # flat tangent plane. Using the polyline midpoint's latitude keeps the
+    # flat tangent plane. Using the polyline's mean latitude keeps the
     # scaling stable for segments that all sit in the same region.
-    lat_ref = sum(c[1] for c in coords) / len(coords)
-    lon_scale = math.cos(math.radians(lat_ref))
+    lon_scale = line.lon_scale
 
     best_dist_sq = math.inf
     best_segment_idx = 0
@@ -229,8 +254,8 @@ def project_onto_polyline(
             best_segment_idx = i
             best_t = t
 
-    cum = cumulative_haversine_km(coords)
-    total_km = cum[-1]
+    cum = line.cumulative_km
+    total_km = line.length_km
     if total_km <= 0:
         return (0.0, 0.0)
 

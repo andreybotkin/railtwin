@@ -1,5 +1,5 @@
 /**
- * Main application page — a full-viewport MapLibre canvas with floating
+ * Main application page — a full-viewport Leaflet map with floating
  * glass-morphic controls. The train info sheet pops up in the bottom-right
  * whenever a train is selected.
  */
