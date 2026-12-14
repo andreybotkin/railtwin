@@ -51,7 +51,10 @@ channels:
               description: |
                 Initial viewport `minLon,minLat,maxLon,maxLat` (WGS 84).
                 Omit it to receive every active train. An unparsable value
-                closes the socket with code 1008.
+                closes the socket with code 1008. The server also closes
+                with 1013 when it or the client's IP is over its connection
+                limit, or when the client does not read frames in time, and
+                with 1009 for a client message over 256 characters.
               examples: ["100.3,13.5,100.9,14.0"]
     messages:
       snapshot: { $ref: "#/components/messages/snapshot" }

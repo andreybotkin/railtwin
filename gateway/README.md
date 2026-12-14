@@ -62,8 +62,14 @@ sequenceDiagram
 - The viewport is padded (`VIEWPORT_BUFFER_RATIO`, at least
   `VIEWPORT_MIN_BUFFER_DEGREES`) so trains entering the screen are already
   known.
-- Over `WS_MAX_CONNECTIONS` the socket is closed with 1013 (try again later);
-  an invalid bbox closes it with 1008.
+- Over `WS_MAX_CONNECTIONS`, or `WS_MAX_CONNECTIONS_PER_CLIENT` from one IP,
+  the socket is closed with 1013 (try again later); an invalid bbox closes it
+  with 1008, a client message over 256 characters with 1009.
+- Viewport changes are coalesced into at most one snapshot per
+  `WS_MIN_SNAPSHOT_INTERVAL_SECONDS`, using the last `BBOX` sent.
+- A client that does not take a frame within `WS_SEND_TIMEOUT_SECONDS` is
+  closed with 1013 instead of growing a send buffer.
+  `gateway_ws_closed_by_server_total{reason}` counts these closures.
 
 ## Protection
 
@@ -88,6 +94,9 @@ sequenceDiagram
 | `TRAJECTORY_REFRESH_INTERVAL_SECONDS` | `10` | broadcaster safety-net refresh |
 | `WS_KEEPALIVE_INTERVAL_SECONDS` | `30` | idle keepalive |
 | `WS_MAX_CONNECTIONS` | `2000` | per process |
+| `WS_MAX_CONNECTIONS_PER_CLIENT` | `20` | per client IP, per process |
+| `WS_MIN_SNAPSHOT_INTERVAL_SECONDS` | `0.5` | snapshot throttle on viewport changes |
+| `WS_SEND_TIMEOUT_SECONDS` | `10` | slow-consumer cut-off |
 | `VIEWPORT_BUFFER_RATIO`, `VIEWPORT_MIN_BUFFER_DEGREES` | `0.1`, `0.05` | viewport padding |
 | `GZIP_MINIMUM_SIZE` | `1024` | bytes |
 | `RATE_LIMIT_PER_MINUTE`, `RATE_LIMIT_BURST` | `120`, `60` | per client, per replica |

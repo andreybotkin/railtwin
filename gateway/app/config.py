@@ -20,6 +20,13 @@ class Settings(ServiceSettings, CorsSettingsMixin):
     trajectory_refresh_interval_seconds: float = Field(10.0, gt=0)
     ws_keepalive_interval_seconds: float = Field(30.0, gt=0)
     ws_max_connections: int = Field(2_000, ge=1)
+    # Per client IP (``--proxy-headers`` behind the ingress): one browser tab
+    # holds one session, so a few dozen covers a shared NAT.
+    ws_max_connections_per_client: int = Field(20, ge=1)
+    # Viewport changes are coalesced into at most one snapshot this often.
+    ws_min_snapshot_interval_seconds: float = Field(0.5, ge=0)
+    # A client that cannot take a frame this fast is disconnected (1013).
+    ws_send_timeout_seconds: float = Field(10.0, gt=0)
 
     # Viewport filtering pads the client bbox so trains entering the screen
     # are already known when they appear.

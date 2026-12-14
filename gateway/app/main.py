@@ -16,8 +16,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Annotated
 
 import httpx
@@ -119,6 +120,7 @@ class GatewayState:
     viewport: ViewportFilter
     map_cache: MapCache
     open_sessions: int = 0
+    sessions_by_client: Counter[str] = field(default_factory=Counter)
 
 
 api = APIRouter(prefix="/api/v1")
@@ -264,7 +266,12 @@ async def trajectory_stream(websocket: WebSocket) -> None:
     if state.open_sessions >= state.settings.ws_max_connections:
         await websocket.close(CLOSE_TRY_AGAIN_LATER, "Too many connections")
         return
+    client = websocket.client.host if websocket.client else "unknown"
+    if state.sessions_by_client[client] >= state.settings.ws_max_connections_per_client:
+        await websocket.close(CLOSE_TRY_AGAIN_LATER, "Too many connections from client")
+        return
     state.open_sessions += 1
+    state.sessions_by_client[client] += 1
     try:
         await TrajectorySession(
             websocket,
@@ -272,9 +279,14 @@ async def trajectory_stream(websocket: WebSocket) -> None:
             state.viewport,
             bbox=bbox,
             keepalive_interval=state.settings.ws_keepalive_interval_seconds,
+            min_snapshot_interval=state.settings.ws_min_snapshot_interval_seconds,
+            send_timeout=state.settings.ws_send_timeout_seconds,
         ).run()
     finally:
         state.open_sessions -= 1
+        state.sessions_by_client[client] -= 1
+        if state.sessions_by_client[client] <= 0:
+            del state.sessions_by_client[client]
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
