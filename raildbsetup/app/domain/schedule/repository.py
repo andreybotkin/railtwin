@@ -9,6 +9,14 @@ class ScheduleRepository(ABC):
     """Abstract repository for train schedule persistence."""
 
     @abstractmethod
+    async def reset_source_timetable(self) -> None:
+        """Delete the trains and aliases a previous load of the raw files made."""
+        ...
+
+    def set_current_train(self, train_number: str | None) -> None:  # noqa: B027
+        """Tag issues reported from now on with ``train_number`` (optional)."""
+
+    @abstractmethod
     async def upsert_train(self, train: TrainData) -> int:
         """Insert or update a train record. Returns the database train id."""
         ...

@@ -22,7 +22,7 @@ python -m app <command> [--force]
 | `migrate` | `alembic upgrade head` |
 | `railroad` | import routes and stations from the KML extracts |
 | `topology` | rebuild the rail network graph (nodes, edges, route edge sequences) |
-| `schedules` | load timetables from `schedule/raw/*.json` |
+| `schedules` | load timetables from `schedule/raw/*.json` in one transaction: rolled back whole when route assignment fails or more than `SCHEDULE_MAX_FAILED_RATIO` of the trains fail to save |
 | `plans` | precompute movement plans for every scheduled run |
 | `check` | fail if the ORM models and the migrations have drifted (CI) |
 
@@ -107,6 +107,7 @@ uv run python -m app check      # what CI runs against a fresh PostGIS
 | `REDIS_URL` | `redis://localhost:6379/0` | for the generation bump (best effort) |
 | `DB_CONNECT_ATTEMPTS`, `DB_CONNECT_DELAY_SECONDS` | `30`, `2` | wait for PostgreSQL at start |
 | `MIN_ROUTES_EXPECTED`, `MIN_STATIONS_EXPECTED`, `MIN_TRAINS_EXPECTED` | `1`, `10`, `1` | an import below these is treated as a broken extract |
+| `SCHEDULE_MAX_FAILED_RATIO` | `0.05` | share of trains allowed to fail before the schedule load is rolled back |
 | `TOPOLOGY_SNAP_DISTANCE_M` | `500` | station-to-track snapping radius |
 | `TOPOLOGY_ROUTE_MATCH_DISTANCE_M` | `25` | route-to-track matching tolerance |
 | `KML_LOCAL_PATH`, `STATIONS_KML_PATH`, `ROUTE_EXTENSIONS_KML_PATH`, `STATION_ALIASES_PATH`, `SCHEDULE_RAW_DIR` | bundled files | source data overrides |

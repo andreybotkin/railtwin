@@ -42,6 +42,9 @@ class Settings(ServiceSettings):
     min_routes_expected: int = 1
     min_stations_expected: int = 10
     min_trains_expected: int = 1
+    # A schedule load is rolled back as a whole when more than this share of
+    # the valid trains fail to save: a partial timetable must not go live.
+    schedule_max_failed_ratio: float = Field(0.05, ge=0, le=1)
 
     # Topology. A station joins the rail graph only within ``snap`` metres of a
     # track (a 2 km corridor produced false matches across branches), and a
