@@ -22,7 +22,7 @@ import * as THREE from 'three';
 
 import type { Trajectory } from '@/types';
 import { layoutConsist, type VehiclePose } from '@/lib/consist-layout';
-import { routeLineFor, type LonLat } from '@/lib/route-line';
+import { routeLineFor, windowDistanceAt, type LonLat } from '@/lib/route-line';
 import { getTrajectoryFrameAt } from '@/lib/trajectory-interpolation';
 
 /** Below this zoom a carriage is a few pixels; trains are drawn as points. */
@@ -231,7 +231,11 @@ export class TrainsLayer3D implements CustomLayerInterface {
       const poses = layoutConsist({
         line,
         consist: trajectory.consist,
-        headDistanceM: line.distanceAtFraction(frame.geomFraction),
+        headDistanceM: windowDistanceAt(
+          line,
+          trajectory.route_window,
+          frame.geomFraction
+        ),
         travelForward: frame.travelForward,
       });
       this.poses.set(trajectory.train_id, poses);

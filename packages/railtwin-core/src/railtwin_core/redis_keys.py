@@ -10,6 +10,7 @@ Key-space layout::
     train:trajectories:latest      JSON list[Trajectory]   all active trains
     train:trajectory:{train_id}    JSON Trajectory         one active train
     train:stopsequence:{train_id}  JSON list[StopSequenceItem]
+    train:route:{train_id}         JSON TrainRoute: the whole route polyline
     map:stations:all               JSON list[MapStation]
     map:network_edges:all          JSON NetworkEdgeCollection
     system:topology:metadata       JSON TopologyMetadata
@@ -30,6 +31,7 @@ from typing import Final
 TRAJECTORIES_LATEST: Final = "train:trajectories:latest"
 TRAJECTORY_PREFIX: Final = "train:trajectory:"
 STOP_SEQUENCE_PREFIX: Final = "train:stopsequence:"
+TRAIN_ROUTE_PREFIX: Final = "train:route:"
 TRAJECTORIES_UPDATED_CHANNEL: Final = "railtwin:trajectories:updated"
 
 # --- Static map payloads (written by simulation worker, read by gateway) ----
@@ -57,3 +59,7 @@ def trajectory_key(train_id: int) -> str:
 
 def stop_sequence_key(train_id: int) -> str:
     return f"{STOP_SEQUENCE_PREFIX}{train_id}"
+
+
+def train_route_key(train_id: int) -> str:
+    return f"{TRAIN_ROUTE_PREFIX}{train_id}"

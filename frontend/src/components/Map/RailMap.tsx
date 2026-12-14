@@ -36,7 +36,12 @@ import { Box, Building2, Square } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 
 import type { Trajectory } from '@/types';
-import { useMapTopology, useTheme, useTrajectoryStream } from '@/lib/hooks';
+import {
+  useMapTopology,
+  useTheme,
+  useTrainRoute,
+  useTrajectoryStream,
+} from '@/lib/hooks';
 import {
   useRailwayStore,
   type MapViewSettings,
@@ -854,6 +859,7 @@ export default function RailMap({ onLocateReady }: RailMapProps) {
     selectedTrainId === null
       ? null
       : (trajectories.get(selectedTrainId) ?? null);
+  const { data: selectedRoute } = useTrainRoute(selectedTrainId);
 
   useEffect(() => {
     trainsLayerRef.current?.setTrajectories(Array.from(trajectories.values()));
@@ -866,9 +872,13 @@ export default function RailMap({ onLocateReady }: RailMapProps) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || styleRevision === 0) return;
-    setSourceData(map, SRC.route, selectedRouteFeatures(selectedTrajectory));
+    setSourceData(
+      map,
+      SRC.route,
+      selectedRouteFeatures(selectedTrajectory, selectedRoute ?? null)
+    );
     setSourceData(map, SRC.stops, stopFeatures(selectedTrajectory, Date.now()));
-  }, [selectedTrajectory, styleRevision]);
+  }, [selectedTrajectory, selectedRoute, styleRevision]);
 
   // ── Animation: train points, the selected train's label, route wave ────────
   useEffect(() => {

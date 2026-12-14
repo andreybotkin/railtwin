@@ -33,6 +33,9 @@ class ReadModel:
     async def stop_sequence(self, train_id: int) -> bytes | None:
         return _as_bytes(await self._redis.get(redis_keys.stop_sequence_key(train_id)))
 
+    async def train_route(self, train_id: int) -> bytes | None:
+        return _as_bytes(await self._redis.get(redis_keys.train_route_key(train_id)))
+
     async def topology_raw(self) -> bytes | None:
         return _as_bytes(await self._redis.get(redis_keys.TOPOLOGY_METADATA))
 

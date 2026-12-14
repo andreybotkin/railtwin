@@ -11,6 +11,7 @@ import type {
   Schedule,
   StationSchedule,
   Trajectory,
+  TrainRoute,
   TrainStopSequence,
 } from '@/types';
 
@@ -60,6 +61,19 @@ export function useNearbyTrajectories(
     enabled: stationId !== null && location !== null,
     staleTime: 30_000,
     refetchInterval: 60_000,
+  });
+}
+
+/** The selected train's whole route, for drawing it; it rarely changes. */
+export function useTrainRoute(
+  trainId: number | null
+): UseQueryResult<TrainRoute | null> {
+  return useQuery({
+    queryKey: ['train-route', trainId],
+    queryFn: () => (trainId ? gatewayApi.getTrainRoute(trainId) : null),
+    enabled: !!trainId,
+    staleTime: 10 * 60 * 1000,
+    retry: 1,
   });
 }
 

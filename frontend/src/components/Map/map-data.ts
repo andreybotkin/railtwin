@@ -8,8 +8,13 @@
 
 import type { FeatureCollection, LineString, Point } from 'geojson';
 
-import type { NetworkEdgeCollection, Station, Trajectory } from '@/types';
-import { routeLineFor, type LonLat } from '@/lib/route-line';
+import type {
+  NetworkEdgeCollection,
+  Station,
+  TrainRoute,
+  Trajectory,
+} from '@/types';
+import { routeLineFor, windowDistanceAt, type LonLat } from '@/lib/route-line';
 import { getTrajectoryFrameAt } from '@/lib/trajectory-interpolation';
 import { getRouteColor, getTrainTypeColor } from '@/lib/utils';
 
@@ -85,11 +90,20 @@ export function stationFeatures(
   };
 }
 
+/**
+ * The selected train's route: the whole of it once fetched, until then the
+ * stretch around the train its trajectory carries.
+ */
 export function selectedRouteFeatures(
-  trajectory: Trajectory | null
+  trajectory: Trajectory | null,
+  route: TrainRoute | null = null
 ): FeatureCollection<LineString> {
-  if (!trajectory || trajectory.route_coords.length < 2)
-    return emptyCollection();
+  if (!trajectory) return emptyCollection();
+  const coords =
+    route && route.train_id === trajectory.train_id
+      ? route.route_coords
+      : trajectory.route_coords;
+  if (coords.length < 2) return emptyCollection();
   return {
     type: 'FeatureCollection',
     features: [
@@ -97,7 +111,7 @@ export function selectedRouteFeatures(
         type: 'Feature',
         geometry: {
           type: 'LineString',
-          coordinates: trajectory.route_coords as unknown as number[][],
+          coordinates: coords as unknown as number[][],
         },
         properties: { color: getTrainTypeColor(trajectory.meta.train_type) },
       },
@@ -167,7 +181,13 @@ export function stopFeatures(
         state = 'next';
         nextFound = true;
       }
-      const point = line.pointAt(line.distanceAtFraction(pos.geom_fraction));
+      // Older servers do not pin anchors; their route_coords was whole.
+      const point =
+        pos.lon != null && pos.lat != null
+          ? { lon: pos.lon, lat: pos.lat }
+          : line.pointAt(
+              windowDistanceAt(line, trajectory.route_window, pos.geom_fraction)
+            );
       const scheduled = formatMinutes(time.scheduled_minutes);
       const late = !passed && time.delay_minutes > 0;
       return {

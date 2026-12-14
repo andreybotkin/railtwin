@@ -59,6 +59,15 @@ def test_trajectory_rejects_inverted_validity_window() -> None:
         Trajectory.model_validate(_trajectory(valid_until_ms=10))
 
 
+def test_route_defaults_to_the_whole_route_and_rejects_bad_windows() -> None:
+    assert Trajectory.model_validate(_trajectory()).route_window == (0.0, 1.0)
+    window = Trajectory.model_validate(_trajectory(route_window=(0.2, 0.3)))
+    assert window.route_window == (0.2, 0.3)
+    for bad in [(0.3, 0.2), (-0.1, 0.5), (0.5, 1.5), (0.4, 0.4)]:
+        with pytest.raises(ValidationError, match="route_window"):
+            Trajectory.model_validate(_trajectory(route_window=bad))
+
+
 def test_stream_messages_are_discriminated_by_source() -> None:
     adapter: TypeAdapter[object] = TypeAdapter(TrajectoryStreamMessage)
     delta = adapter.validate_python(

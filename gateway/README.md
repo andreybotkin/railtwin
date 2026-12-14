@@ -27,6 +27,7 @@ WebSocket: [`docs/api/asyncapi.yaml`](../docs/api/asyncapi.yaml).
 | `GET /api/v1/trains/trajectories?bbox=` | Redis | active trajectories, optionally viewport-filtered |
 | `GET /api/v1/trains/{id}/trajectory` | Redis | one trajectory |
 | `GET /api/v1/trains/{id}/stopsequence` | Redis | passed / current / upcoming stops |
+| `GET /api/v1/trains/{id}/route` | Redis | the whole route polyline (trajectories carry only a window); `Cache-Control: max-age=300` |
 | `GET /api/v1/system/topology` | Redis | topology metadata |
 | `GET /api/v1/{stations,routes,trains,schedules,network}/…` | simulation-api | allow-listed proxy; anything else is 404 |
 | `WS /ws/trajectory?bbox=` | Redis | live stream, see below |

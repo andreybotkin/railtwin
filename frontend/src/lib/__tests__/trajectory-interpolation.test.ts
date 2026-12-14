@@ -30,6 +30,7 @@ function makeTrajectory(frames: TrajectoryFrame[]): Trajectory {
       [100, 13],
       [101, 13],
     ],
+    route_window: [0, 1],
     route_length_m: 111_320,
     frames,
     anchors: [],

@@ -79,6 +79,13 @@ class TrajectoryAnchor(WireModel):
     station_name: str
     event: Literal["arrival", "departure"]
     geom_fraction: float = Field(..., ge=0.0, le=1.0)
+    lon: float | None = Field(
+        None,
+        ge=-180.0,
+        le=180.0,
+        description="Where the stop lies on the full route (route_coords is a window).",
+    )
+    lat: float | None = Field(None, ge=-90.0, le=90.0)
     scheduled_minutes: int
     adjusted_minutes: int
     delay_minutes: int
@@ -119,8 +126,22 @@ class Trajectory(WireModel):
     train_id: int
     generated_at_ms: int
     valid_until_ms: int
-    route_coords: list[tuple[float, float]] = Field(..., min_length=2)
-    route_length_m: float = Field(..., ge=0.0)
+    route_coords: list[tuple[float, float]] = Field(
+        ...,
+        min_length=2,
+        description=(
+            "The stretch of the route around the train: its frames plus its "
+            "length and a margin. The whole route is served apart, per train."
+        ),
+    )
+    route_window: tuple[float, float] = Field(
+        (0.0, 1.0),
+        description=(
+            "geom_fraction of the full route at the first and the last point of "
+            "route_coords; (0, 1) when route_coords is the whole route."
+        ),
+    )
+    route_length_m: float = Field(..., ge=0.0, description="Length of the full route.")
     frames: list[TrajectoryFrame] = Field(..., min_length=1)
     anchors: list[TrajectoryAnchor] = Field(default_factory=list)
     consist: ConsistSpec
@@ -133,7 +154,22 @@ class Trajectory(WireModel):
     def _validity_window_is_ordered(self) -> Self:
         if self.valid_until_ms < self.generated_at_ms:
             raise ValueError("valid_until_ms must not precede generated_at_ms")
+        start, end = self.route_window
+        if not 0.0 <= start < end <= 1.0:
+            raise ValueError("route_window must satisfy 0 <= start < end <= 1")
         return self
+
+
+class TrainRoute(WireModel):
+    """The whole route polyline of one active train.
+
+    Trajectories carry only the stretch around the train; a client that
+    highlights a selected train's route fetches this once.
+    """
+
+    train_id: int
+    route_coords: list[tuple[float, float]] = Field(..., min_length=2)
+    route_length_m: float = Field(..., ge=0.0)
 
 
 class StopState(StrEnum):

@@ -495,12 +495,14 @@ def build_trajectory(
     lookahead_seconds: int = DEFAULT_LOOKAHEAD_SECONDS,
     step_seconds: int = DEFAULT_STEP_SECONDS,
     leg_cache: LegCache | None = None,
+    route_line: geo_utils.Polyline | None = None,
 ) -> Trajectory | None:
     """Return a :class:`Trajectory` for ``train`` at ``current_minutes`` or ``None``.
 
     The function performs no I/O.  Callers provide pre-fetched domain objects
     and the server clock in ``now_unix_ms`` (defaults to ``time.time()``).
-    A long-lived ``leg_cache`` lets repeated calls reuse solved legs.
+    A long-lived ``leg_cache`` lets repeated calls reuse solved legs, and
+    ``route_line`` is ``route_coords`` already measured by a previous call.
     """
 
     if not schedules or len(schedules) < 2:
@@ -524,9 +526,11 @@ def build_trajectory(
         if fallback is None:
             return None
         polyline = fallback
+        route_line = None  # measured for other coordinates
 
     # Built once per train: every frame samples this line several times.
-    route_line = geo_utils.Polyline(polyline)
+    if route_line is None:
+        route_line = geo_utils.Polyline(polyline)
     route_length_m = (
         float(route_distance_km) * 1000.0
         if route_distance_km and route_distance_km > 0

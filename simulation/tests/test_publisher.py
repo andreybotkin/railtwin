@@ -14,7 +14,7 @@ from app.services.publisher import ReadModelPublisher
 from app.services.reference_data import RedisReferenceReader
 from app.services.simulation import SimulationSnapshot
 from railtwin_core import redis_keys
-from railtwin_core.contracts import StopSequenceItem, StopState
+from railtwin_core.contracts import StopSequenceItem, StopState, TrainRoute
 from tests.factories import make_trajectory
 
 NAMESPACE = "test:ref"
@@ -149,3 +149,27 @@ async def test_snapshot_is_rebuilt_after_raildbsetup_bumps_the_generation(
 
     assert await publisher.ensure_reference_data() is True
     assert FakeLoader.loads == 1
+
+
+async def test_routes_are_written_once_and_rewritten_after_data_loss(
+    publisher: ReadModelPublisher, redis: FakeAsyncRedis, engine: FakeEngine
+) -> None:
+    await _mark_reference_data_ready(redis)
+    route = TrainRoute(
+        train_id=7, route_coords=[(100.0, 13.0), (100.5, 13.5)], route_length_m=7.0e4
+    )
+    engine.snapshot.routes = {7: route}
+    key = redis_keys.train_route_key(7)
+
+    await publisher.tick()
+    assert TrainRoute.model_validate_json(await redis.get(key)) == route
+    await redis.set(key, "unchanged-marker", keepttl=True)
+
+    await publisher.tick()  # same route: only the TTL is refreshed
+    assert await redis.get(key) == "unchanged-marker"
+    assert await redis.ttl(key) > 0
+
+    await redis.delete(key)  # Redis lost it
+    await publisher.tick()  # the refresh finds no key ...
+    await publisher.tick()  # ... so the next tick writes it again
+    assert TrainRoute.model_validate_json(await redis.get(key)) == route

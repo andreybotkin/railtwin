@@ -119,6 +119,22 @@ function lastNonZeroSegment(cumulative: Float64Array): number {
   return cumulative.length - 2;
 }
 
+/**
+ * Metres along a trajectory's `route_coords` at a `geom_fraction` of its full
+ * route. `route_coords` is only the stretch around the train; `window` gives
+ * the full-route fractions of its two ends (absent from older servers, whose
+ * `route_coords` was the whole route).
+ */
+export function windowDistanceAt(
+  line: RouteLine,
+  window: readonly [number, number] | undefined,
+  fraction: number
+): number {
+  const [start, end] = window ?? [0, 1];
+  const local = end > start ? (fraction - start) / (end - start) : fraction;
+  return line.distanceAtFraction(local);
+}
+
 const cache = new WeakMap<object, RouteLine>();
 
 /** The measured line of a `route_coords` array, measured at most once. */

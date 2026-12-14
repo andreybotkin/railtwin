@@ -24,6 +24,7 @@ export type TrajectoryFrame = GatewaySchemas['TrajectoryFrame'];
 export type TrajectoryStatus = TrajectoryFrame['status'];
 export type ConsistSpec = GatewaySchemas['ConsistSpec'];
 export type StopSequenceItem = GatewaySchemas['StopSequenceItem'];
+export type TrainRoute = GatewaySchemas['TrainRoute'];
 export type TrainStopSequence = StopSequenceItem[];
 
 // Map topology (gateway).

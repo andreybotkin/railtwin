@@ -3,6 +3,7 @@ import {
   haversineM,
   RouteLine,
   routeLineFor,
+  windowDistanceAt,
   type LonLat,
 } from '@/lib/route-line';
 
@@ -69,5 +70,29 @@ describe('bearingDeg', () => {
   it('points east and south', () => {
     expect(bearingDeg([100, 0], [101, 0])).toBeCloseTo(90, 6);
     expect(bearingDeg([100, 1], [100, 0])).toBeCloseTo(180, 6);
+  });
+});
+
+describe('windowDistanceAt', () => {
+  // A 2.2 km window cut from 40%..60% of an 11 km route.
+  const line = new RouteLine(NORTHBOUND);
+
+  it('maps a full-route fraction into the window', () => {
+    expect(windowDistanceAt(line, [0.4, 0.6], 0.5)).toBeCloseTo(
+      line.lengthM / 2
+    );
+    expect(windowDistanceAt(line, [0.4, 0.6], 0.4)).toBe(0);
+    expect(windowDistanceAt(line, [0.4, 0.6], 0.6)).toBeCloseTo(line.lengthM);
+  });
+
+  it('treats a trajectory without a window as the whole route', () => {
+    expect(windowDistanceAt(line, undefined, 0.25)).toBeCloseTo(
+      line.lengthM / 4
+    );
+  });
+
+  it('clamps fractions outside the window to its ends', () => {
+    expect(windowDistanceAt(line, [0.4, 0.6], 0.1)).toBe(0);
+    expect(windowDistanceAt(line, [0.4, 0.6], 0.9)).toBeCloseTo(line.lengthM);
   });
 });

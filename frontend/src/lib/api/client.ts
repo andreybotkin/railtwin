@@ -10,6 +10,7 @@ import axios, { AxiosInstance, AxiosError } from 'axios';
 import type {
   MapSnapshot,
   StationSchedule,
+  TrainRoute,
   TrainStopSequence,
   Trajectory,
 } from '@/types';
@@ -62,6 +63,11 @@ export const gatewayApi = {
     const response = await api.get<Trajectory[]>('/trains/trajectories', {
       params: bbox ? { bbox } : undefined,
     });
+    return response.data;
+  },
+  /** The whole route of an active train; trajectories carry a stretch of it. */
+  getTrainRoute: async (trainId: number): Promise<TrainRoute> => {
+    const response = await api.get<TrainRoute>(`/trains/${trainId}/route`);
     return response.data;
   },
   getStopSequence: async (trainId: number): Promise<TrainStopSequence> => {

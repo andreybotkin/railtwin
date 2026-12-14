@@ -319,6 +319,7 @@ def resolve_trajectory(
     now_unix_ms: int | None = None,
     lookahead_seconds: int = DEFAULT_LOOKAHEAD_SECONDS,
     step_seconds: int = DEFAULT_STEP_SECONDS,
+    route_line: geo_utils.Polyline | None = None,
 ) -> Trajectory | None:
     """Return a :class:`Trajectory` from a precomputed movement plan, or ``None``.
 
@@ -354,6 +355,8 @@ def resolve_trajectory(
         How far ahead frames are generated.
     step_seconds:
         Spacing between consecutive frames.
+    route_line:
+        ``route_coords`` already measured, e.g. by a previous tick.
     """
     if not planned_run.is_usable():
         return None
@@ -364,7 +367,8 @@ def resolve_trajectory(
     if route_length_m <= 0:
         return None
 
-    route_line = geo_utils.Polyline(route_coords)
+    if route_line is None:
+        route_line = geo_utils.Polyline(route_coords)
     lookahead = lookahead_seconds
     step = step_seconds
 

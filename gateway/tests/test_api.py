@@ -1,5 +1,9 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
+
+from railtwin_core import redis_keys
 
 from .conftest import Harness, make_trajectory
 
@@ -57,6 +61,24 @@ def test_single_trajectory_and_missing_train(
     assert client.get("/api/v1/trains/7/trajectory").json()["train_id"] == 7
     assert client.get("/api/v1/trains/8/trajectory").status_code == 404
     assert client.get("/api/v1/trains/8/stopsequence").status_code == 404
+
+
+def test_train_route_is_served_from_its_own_key(
+    client: TestClient, harness: Harness
+) -> None:
+    route = {
+        "train_id": 7,
+        "route_coords": [[100.5, 13.5], [100.6, 13.6]],
+        "route_length_m": 15000.0,
+    }
+    harness.redis.set(redis_keys.train_route_key(7), json.dumps(route))
+
+    served = client.get("/api/v1/trains/7/route")
+
+    assert served.status_code == 200
+    assert served.json() == route
+    assert served.headers["cache-control"].startswith("public")
+    assert client.get("/api/v1/trains/8/route").status_code == 404
 
 
 @pytest.mark.parametrize(

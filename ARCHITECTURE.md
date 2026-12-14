@@ -107,7 +107,7 @@ sequenceDiagram
     end
     W->>R: GET tts:train_delays
     W->>W: build trajectories (physics, LegCache)
-    W->>R: MULTI: train:trajectories:latest, train:trajectory:{id},<br/>train:stopsequence:{id}, map:* ; EXEC
+    W->>R: MULTI: train:trajectories:latest, train:trajectory:{id},<br/>train:stopsequence:{id}, train:route:{id} (when changed), map:* ; EXEC
     W->>R: PUBLISH railtwin:trajectories:updated
     R-->>G: notification
     G->>R: GET train:trajectories:latest (once per process)
@@ -148,6 +148,7 @@ payload shapes are Pydantic models in
 | `train:trajectories:latest` | worker | gateway | `list[Trajectory]`, all active trains |
 | `train:trajectory:{id}` | worker | gateway | one `Trajectory` |
 | `train:stopsequence:{id}` | worker | gateway | `list[StopSequenceItem]` |
+| `train:route:{id}` | worker | gateway | `TrainRoute`, the whole route polyline; rewritten only when it changes, TTL 1 h |
 | `map:stations:all`, `map:network_edges:all`, `system:topology:metadata` | worker | gateway | map payloads |
 | `sim:ref:v1:*` | worker | simulation-api, worker | reference-data snapshot |
 | `system:reference-data:generation` | raildbsetup | worker | load marker |
@@ -300,10 +301,10 @@ and the workflows.
 
 ## 10. Known limitations
 
-- **Trajectory payload size.** A full snapshot is ~3.3 MB raw / ~750 KB
-  gzipped, 60 % of it `route_coords` repeated in every trajectory. Sending
-  route geometry once (by route id) would cut it substantially, but changes
-  the wire contract.
+- **Trajectory payload size.** Frames now dominate it: with `route_coords`
+  cut to a window ([ADR 0009](docs/adr/0009-trajectory-route-window.md)) a
+  full snapshot of 39 trains is ~1.0 MB raw / ~130 KB gzipped, down from
+  ~3.9 MB / ~1.07 MB. Sampling frames more sparsely would be the next step.
 - **Movement plans are unused today.** Every train currently resolves
   `station_graph` geometry, which the plan replay does not cover, so the
   worker always takes the physics path even with

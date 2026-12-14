@@ -11,7 +11,7 @@ relies on when it converts ``geom_fraction`` into ``head_distance_m``.
 """
 
 import math
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections.abc import Sequence
 
 EARTH_RADIUS_KM = 6371.0
@@ -117,6 +117,21 @@ class Polyline:
         t = (target - start_km) / segment_km if segment_km > 0 else 0.0
         (lon_a, lat_a), (lon_b, lat_b) = coords[index - 1][:2], coords[index][:2]
         return (lon_a + t * (lon_b - lon_a), lat_a + t * (lat_b - lat_a))
+
+    def slice(self, start: float, end: float) -> list[tuple[float, float]]:
+        """The line between two fractions of its length, ``start < end``.
+
+        Cut points are interpolated exactly as :meth:`point_at` places them,
+        so a fraction measured on the slice maps linearly back to the line.
+        """
+        first = self.point_at(start)
+        last = self.point_at(end)
+        if self.length_km <= 0:
+            return [first, last]
+        lo = bisect_right(self.cumulative_km, start * self.length_km)
+        hi = bisect_left(self.cumulative_km, end * self.length_km)
+        inner = [(c[0], c[1]) for c in self.coords[lo:hi]]
+        return [first, *inner, last]
 
 
 def _as_polyline(coords: Coordinates | Polyline) -> Polyline:

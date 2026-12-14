@@ -55,6 +55,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/trains/{train_id}/route': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The whole route polyline of an active train
+     * @description Trajectories carry only the stretch of route around their train; fetch this to draw the whole route of a selected train.
+     */
+    get: operations['get_train_route_api_v1_trains__train_id__route_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/trains/{train_id}/stopsequence': {
     parameters: {
       query?: never;
@@ -363,6 +383,21 @@ export interface components {
       unsnapped_station_count: number;
     };
     /**
+     * TrainRoute
+     * @description The whole route polyline of one active train.
+     *
+     *     Trajectories carry only the stretch around the train; a client that
+     *     highlights a selected train's route fetches this once.
+     */
+    TrainRoute: {
+      /** Route Coords */
+      route_coords: [number, number][];
+      /** Route Length M */
+      route_length_m: number;
+      /** Train Id */
+      train_id: number;
+    };
+    /**
      * Trajectory
      * @description Full trajectory of one active train within its validity window.
      */
@@ -380,10 +415,25 @@ export interface components {
       /** Generated At Ms */
       generated_at_ms: number;
       meta: components['schemas']['TrajectoryMeta'];
-      /** Route Coords */
+      /**
+       * Route Coords
+       * @description The stretch of the route around the train: its frames plus its length and a margin. The whole route is served apart, per train.
+       */
       route_coords: [number, number][];
-      /** Route Length M */
+      /**
+       * Route Length M
+       * @description Length of the full route.
+       */
       route_length_m: number;
+      /**
+       * Route Window
+       * @description geom_fraction of the full route at the first and the last point of route_coords; (0, 1) when route_coords is the whole route.
+       * @default [
+       *       0,
+       *       1
+       *     ]
+       */
+      route_window: [number, number];
       /** Train Id */
       train_id: number;
       /** Valid Until Ms */
@@ -405,6 +455,13 @@ export interface components {
       event: 'arrival' | 'departure';
       /** Geom Fraction */
       geom_fraction: number;
+      /** Lat */
+      lat: number | null;
+      /**
+       * Lon
+       * @description Where the stop lies on the full route (route_coords is a window).
+       */
+      lon: number | null;
       /** Scheduled Minutes */
       scheduled_minutes: number;
       /** Station Id */
@@ -617,6 +674,44 @@ export interface operations {
         content: {
           'application/json': components['schemas']['Trajectory'][];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_train_route_api_v1_trains__train_id__route_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        train_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TrainRoute'];
+        };
+      };
+      /** @description Train not active */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {

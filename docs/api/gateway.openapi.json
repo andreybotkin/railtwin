@@ -634,6 +634,45 @@
         "title": "TopologyMetadata",
         "type": "object"
       },
+      "TrainRoute": {
+        "description": "The whole route polyline of one active train.\n\nTrajectories carry only the stretch around the train; a client that\nhighlights a selected train's route fetches this once.",
+        "properties": {
+          "route_coords": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "minItems": 2,
+            "title": "Route Coords",
+            "type": "array"
+          },
+          "route_length_m": {
+            "minimum": 0.0,
+            "title": "Route Length M",
+            "type": "number"
+          },
+          "train_id": {
+            "title": "Train Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "train_id",
+          "route_coords",
+          "route_length_m"
+        ],
+        "title": "TrainRoute",
+        "type": "object"
+      },
       "Trajectory": {
         "description": "Full trajectory of one active train within its validity window.",
         "properties": {
@@ -684,6 +723,7 @@
             "$ref": "#/components/schemas/TrajectoryMeta"
           },
           "route_coords": {
+            "description": "The stretch of the route around the train: its frames plus its length and a margin. The whole route is served apart, per train.",
             "items": {
               "maxItems": 2,
               "minItems": 2,
@@ -702,9 +742,29 @@
             "type": "array"
           },
           "route_length_m": {
+            "description": "Length of the full route.",
             "minimum": 0.0,
             "title": "Route Length M",
             "type": "number"
+          },
+          "route_window": {
+            "default": [
+              0.0,
+              1.0
+            ],
+            "description": "geom_fraction of the full route at the first and the last point of route_coords; (0, 1) when route_coords is the whole route.",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Route Window",
+            "type": "array"
           },
           "train_id": {
             "title": "Train Id",
@@ -720,6 +780,7 @@
           "generated_at_ms",
           "valid_until_ms",
           "route_coords",
+          "route_window",
           "route_length_m",
           "frames",
           "anchors",
@@ -755,6 +816,33 @@
             "title": "Geom Fraction",
             "type": "number"
           },
+          "lat": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": -90.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": -180.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the stop lies on the full route (route_coords is a window).",
+            "title": "Lon"
+          },
           "scheduled_minutes": {
             "title": "Scheduled Minutes",
             "type": "integer"
@@ -785,6 +873,8 @@
           "station_name",
           "event",
           "geom_fraction",
+          "lon",
+          "lat",
           "scheduled_minutes",
           "adjusted_minutes",
           "delay_minutes"
@@ -1256,6 +1346,52 @@
           }
         },
         "summary": "Active trajectories, optionally limited to a viewport",
+        "tags": [
+          "Trains"
+        ]
+      }
+    },
+    "/api/v1/trains/{train_id}/route": {
+      "get": {
+        "description": "Trajectories carry only the stretch of route around their train; fetch this to draw the whole route of a selected train.",
+        "operationId": "get_train_route_api_v1_trains__train_id__route_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "train_id",
+            "required": true,
+            "schema": {
+              "title": "Train Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainRoute"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Train not active"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The whole route polyline of an active train",
         "tags": [
           "Trains"
         ]

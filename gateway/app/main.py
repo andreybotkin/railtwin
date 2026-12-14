@@ -49,6 +49,7 @@ from railtwin_core.contracts import (
     MapSnapshot,
     StopSequenceItem,
     TopologyMetadata,
+    TrainRoute,
     Trajectory,
 )
 from railtwin_core.observability import configure_logging, get_logger
@@ -207,6 +208,25 @@ async def get_trajectory(request: Request, train_id: int) -> Response:
     if raw is None:
         raise HTTPException(404, f"Train {train_id} is not active")
     return Response(raw, media_type=JSON)
+
+
+@api.get(
+    "/trains/{train_id}/route",
+    tags=["Trains"],
+    summary="The whole route polyline of an active train",
+    description=(
+        "Trajectories carry only the stretch of route around their train; "
+        "fetch this to draw the whole route of a selected train."
+    ),
+    responses={200: {"model": TrainRoute}, 404: {"description": "Train not active"}},
+)
+async def get_train_route(request: Request, train_id: int) -> Response:
+    raw = await _state(request).read_model.train_route(train_id)
+    if raw is None:
+        raise HTTPException(404, f"Route of train {train_id} not found")
+    return Response(
+        raw, media_type=JSON, headers={"Cache-Control": "public, max-age=300"}
+    )
 
 
 @api.get(

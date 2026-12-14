@@ -14,5 +14,6 @@ trimmed. A superseded record stays in place with its status updated.
 | [0006](0006-postgres-deployment.md) | Run PostgreSQL as a single-replica Deployment | Accepted |
 | [0007](0007-immutable-image-deploys.md) | Deploy immutable SHA-tagged images; setup runs as a Job | Accepted |
 | [0008](0008-maplibre-3d-real-scale-trains.md) | Render the map with MapLibre GL and real-scale 3D trains | Accepted |
+| [0009](0009-trajectory-route-window.md) | Send each trajectory a window of its route, the whole route apart | Accepted |
 
 New record: copy the most similar one, take the next number, add it here.

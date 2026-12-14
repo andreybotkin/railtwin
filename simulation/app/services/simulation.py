@@ -17,11 +17,13 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol
 
 from app.services import schedule_utils
+from app.services.geo_utils import Polyline
 from app.services.movement_plan_runtime import resolve_trajectory
 from app.services.reference_data import (
     schedule_payloads_to_domain,
     train_payload_to_domain,
 )
+from app.services.route_window import full_route, window_trajectory
 from app.services.train_physics import LegCache
 from app.services.trajectory_service import (
     DEFAULT_LOOKAHEAD_SECONDS,
@@ -36,7 +38,7 @@ if TYPE_CHECKING:
 
     from app.domain.movement_plan import PlannedTrainRun
     from app.domain.reference import ScheduleStop, TrainRef
-    from railtwin_core.contracts import StopSequenceItem, Trajectory
+    from railtwin_core.contracts import StopSequenceItem, TrainRoute, Trajectory
 
 logger = get_logger(__name__)
 
@@ -84,6 +86,8 @@ class SimulationSnapshot:
 
     trajectories: list[Trajectory] = field(default_factory=list)
     stop_sequences: dict[int, list[StopSequenceItem]] = field(default_factory=dict)
+    #: The whole route of every trajectory, which itself carries only a window.
+    routes: dict[int, TrainRoute] = field(default_factory=dict)
     skipped_invalid_geometry: int = 0
 
 
@@ -112,8 +116,10 @@ class TrajectoryEngine:
         self._delays = delays
         self._options = options or EngineOptions()
         self._clock = clock
-        # Outlives ticks: solved legs are reused until the timetable changes.
+        # Outlive ticks: solved legs are reused until the timetable changes,
+        # measured routes until a train's geometry does.
         self._leg_cache = LegCache()
+        self._lines: dict[int, tuple[tuple[Any, ...], Polyline]] = {}
 
     async def compute(self, *, topology_version: str | None) -> SimulationSnapshot:
         """Run one simulation tick over all trains, in batches."""
@@ -187,17 +193,36 @@ class TrajectoryEngine:
         *,
         topology_version: str | None,
     ) -> None:
-        trajectory = self._trajectory(ctx, topology_version=topology_version)
+        line = self._route_line(ctx)
+        trajectory = self._trajectory(ctx, line, topology_version=topology_version)
         if trajectory is not None:
-            snapshot.trajectories.append(trajectory)
+            snapshot.routes[ctx.train.id] = full_route(trajectory)
+            snapshot.trajectories.append(window_trajectory(trajectory, line))
         stops = build_stop_sequence(
             ctx.schedules, delay=ctx.delay, current_minutes=ctx.current_minutes
         )
         if stops:
             snapshot.stop_sequences[ctx.train.id] = stops
 
+    def _route_line(self, ctx: _TrainContext) -> Polyline | None:
+        """The train's route geometry, measured once and kept across ticks."""
+        coords = ctx.geometry.get("coords")
+        if not coords or len(coords) < 2:
+            return None
+        signature = (len(coords), tuple(coords[0][:2]), tuple(coords[-1][:2]))
+        cached = self._lines.get(ctx.train.id)
+        if cached is not None and cached[0] == signature:
+            return cached[1]
+        line = Polyline(coords)
+        self._lines[ctx.train.id] = (signature, line)
+        return line
+
     def _trajectory(
-        self, ctx: _TrainContext, *, topology_version: str | None
+        self,
+        ctx: _TrainContext,
+        line: Polyline | None,
+        *,
+        topology_version: str | None,
     ) -> Trajectory | None:
         options = self._options
         route_coords = ctx.geometry.get("coords") or None
@@ -226,6 +251,7 @@ class TrajectoryEngine:
                     topology_version=topology_version,
                     lookahead_seconds=options.lookahead_seconds,
                     step_seconds=options.step_seconds,
+                    route_line=line,
                 )
             except Exception as exc:
                 logger.warning(
@@ -253,4 +279,5 @@ class TrajectoryEngine:
             lookahead_seconds=options.lookahead_seconds,
             step_seconds=options.step_seconds,
             leg_cache=self._leg_cache,
+            route_line=line,
         )

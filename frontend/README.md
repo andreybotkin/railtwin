@@ -27,7 +27,10 @@ flowchart LR
    keep moving through a short disconnect.
    From zoom 12.5 each vehicle is placed in metres along the route
    (`lib/route-line.ts` measures a polyline once, then bisects) and drawn
-   in 3D; below that, trains are points.
+   in 3D; below that, trains are points. A trajectory's `route_coords` is
+   only the stretch around its train; `route_window` maps full-route
+   fractions into it, and the selected train's whole route is fetched from
+   `/api/v1/trains/{id}/route`.
 3. The socket reconnects forever with capped, jittered exponential backoff
    and pauses its heartbeat while the tab is hidden.
 

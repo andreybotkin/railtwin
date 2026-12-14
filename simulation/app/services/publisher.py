@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
     from app.services.simulation import TrajectoryEngine
+    from railtwin_core.contracts import TrainRoute
 
 logger = get_logger(__name__)
 
@@ -47,6 +48,7 @@ LAST_SUCCESS = Gauge(
 )
 
 STOP_SEQUENCE_TTL_SECONDS = 60 * 60
+TRAIN_ROUTE_TTL_SECONDS = 60 * 60
 TOPOLOGY_TTL_SECONDS = 60 * 60
 REBUILD_LOCK_TTL_SECONDS = 300
 
@@ -91,6 +93,9 @@ class ReadModelPublisher:
         # leaves the gateway without data, yet stale trains disappear quickly.
         self._trajectory_ttl = lookahead_seconds + 60
         self._static_map_version: str | None = None
+        # Route geometry changes rarely; a key is rewritten only when its
+        # route differs from the one last written (or Redis lost it).
+        self._routes_written: dict[int, tuple[Any, ...]] = {}
 
     async def tick(self) -> TickResult:
         started = time.perf_counter()
@@ -133,6 +138,7 @@ class ReadModelPublisher:
                 _dumps([stop.model_dump(mode="json") for stop in stops]),
                 ex=STOP_SEQUENCE_TTL_SECONDS,
             )
+        route_refreshes = self._queue_routes(pipe, snapshot.routes)
         if topology:
             pipe.set(
                 redis_keys.TOPOLOGY_METADATA, _dumps(topology), ex=TOPOLOGY_TTL_SECONDS
@@ -141,7 +147,10 @@ class ReadModelPublisher:
             edges, stations = static_map
             pipe.set(redis_keys.MAP_NETWORK_EDGES, _dumps(edges))
             pipe.set(redis_keys.MAP_STATIONS, _dumps(stations))
-        await pipe.execute()
+        results = await pipe.execute()
+        for train_id, index in route_refreshes:
+            if not results[index]:  # the key was gone: write it again next tick
+                self._routes_written.pop(train_id, None)
 
         await self._redis.publish(
             redis_keys.TRAJECTORIES_UPDATED_CHANNEL, str(int(time.time() * 1000))
@@ -149,6 +158,23 @@ class ReadModelPublisher:
         if static_map is not None:
             self._static_map_version = version
         return TickResult(published=True, trajectories=len(dumps))
+
+    def _queue_routes(
+        self, pipe: Any, routes: dict[int, TrainRoute]
+    ) -> list[tuple[int, int]]:
+        """Queue route writes; return (train_id, pipeline index) of TTL refreshes."""
+        refreshes: list[tuple[int, int]] = []
+        for train_id, route in routes.items():
+            coords = route.route_coords
+            signature = (len(coords), coords[0], coords[-1], route.route_length_m)
+            key = redis_keys.train_route_key(train_id)
+            if self._routes_written.get(train_id) == signature:
+                pipe.expire(key, TRAIN_ROUTE_TTL_SECONDS)
+                refreshes.append((train_id, len(pipe) - 1))
+            else:
+                pipe.set(key, route.model_dump_json(), ex=TRAIN_ROUTE_TTL_SECONDS)
+                self._routes_written[train_id] = signature
+        return refreshes
 
     async def _static_map_payloads(
         self, topology_version: str | None

@@ -14,6 +14,7 @@ import pytest
 import app.services.simulation as engine_module
 from app.domain.movement_plan import PlannedMovementSegment, PlannedTrainRun
 from app.services.simulation import EngineOptions, TrajectoryEngine
+from tests.factories import make_trajectory
 
 _ROUTE = [[100.5, 13.75], [100.6, 14.35]]
 
@@ -144,6 +145,9 @@ def builders(monkeypatch: pytest.MonkeyPatch) -> Builders:
     recorder = Builders()
     monkeypatch.setattr(engine_module, "resolve_trajectory", recorder.resolve)
     monkeypatch.setattr(engine_module, "build_trajectory", recorder.build)
+    # The recorded "trajectories" are markers, not models: publish them as is.
+    monkeypatch.setattr(engine_module, "window_trajectory", lambda t, _line: t)
+    monkeypatch.setattr(engine_module, "full_route", lambda t: t)
     return recorder
 
 
@@ -271,3 +275,46 @@ async def test_large_fleets_are_processed_in_batches_with_cooperative_yields(
 
     assert len(snapshot.trajectories) == reader.train_count
     assert len(yields) == reader.train_count // engine_module._COOPERATIVE_YIELD_EVERY
+
+
+async def test_trajectories_carry_a_window_and_the_full_route_is_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The real windowing step, with a long route and measured lines reused."""
+    route = [[100.0 + i * 0.01, 13.0] for i in range(101)]
+    trajectory = make_trajectory(1).model_copy(
+        update={"route_coords": [tuple(p) for p in route], "route_length_m": 108_000}
+    )
+    monkeypatch.setattr(engine_module, "resolve_trajectory", lambda **_: trajectory)
+    measured: list[int] = []
+
+    class CountingPolyline(engine_module.Polyline):  # type: ignore[name-defined, misc]
+        def __init__(self, coords: Any) -> None:
+            measured.append(len(coords))
+            super().__init__(coords)
+
+    monkeypatch.setattr(engine_module, "Polyline", CountingPolyline)
+    reader = FakeReader(plans={1: _plan()})
+    monkeypatch.setattr(
+        reader,
+        "get_train_geometry_bulk",
+        _async_return({1: {"valid": True, "coords": route, "distance_km": 108.0}}),
+    )
+    engine = _engine(reader, movement_plan_runtime_enabled=True)
+
+    first = await engine.compute(topology_version=None)
+    second = await engine.compute(topology_version=None)
+
+    published = first.trajectories[0]
+    assert len(published.route_coords) < len(route)
+    assert published.route_window != (0.0, 1.0)
+    assert len(first.routes[1].route_coords) == len(route)
+    assert second.routes[1] == first.routes[1]
+    assert measured == [len(route)]  # measured once, reused by the next tick
+
+
+def _async_return(value: Any) -> Any:
+    async def call(*_: Any, **__: Any) -> Any:
+        return value
+
+    return call
