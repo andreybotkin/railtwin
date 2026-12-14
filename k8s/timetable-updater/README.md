@@ -80,6 +80,18 @@ absent_over_time({namespace="railway", container="timetable-updater"}
 Kubernetes events, such as a failed Job or a pull error, also reach Loki
 through Alloy's `kubernetes_events` source.
 
+Grafana alert rules for both queries live in folder `RAILTWIN`, group
+`railtwin-timetables`, evaluated every 5 minutes:
+
+| Rule | Fires when | Severity |
+|---|---|---|
+| RailTwin: сбой обновления расписания | any `level=error` line in the last hour; label `event` says which | critical |
+| RailTwin: расписание не обновлялось 8 дней | no `succeeded` / `no_changes` event for 8 days (Loki keeps 14) | warning |
+
+They are created by [`grafana_alert_rules.py`](grafana_alert_rules.py), which
+is idempotent. Pass `--receiver "<contact point>"` to route the rules to a
+contact point; without it they follow the default notification policy.
+
 ## Install / update
 
 The live ConfigMap must already exist and be mounted into raildbsetup:
