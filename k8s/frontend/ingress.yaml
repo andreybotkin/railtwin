@@ -113,3 +113,46 @@ spec:
                 name: gateway-service
                 port:
                   number: 8002
+---
+# Prometheus scrapes /metrics inside the cluster; from the Internet it only
+# leaks internals (route names, traffic, error rates). Traefik prefers the
+# longer path, so this router wins over api.rthfi.com's "/" and answers 403.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: deny-external
+  namespace: railway
+spec:
+  ipAllowList:
+    sourceRange:
+      - 127.0.0.1/32
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: railway-ingress-internal-paths
+  namespace: railway
+  labels:
+    app.kubernetes.io/name: railway
+    app.kubernetes.io/component: ingress
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: railway-deny-external@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - api.rthfi.com
+      secretName: railway-tls
+  rules:
+    - host: api.rthfi.com
+      http:
+        paths:
+          - path: /metrics
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway-service
+                port:
+                  number: 8002
