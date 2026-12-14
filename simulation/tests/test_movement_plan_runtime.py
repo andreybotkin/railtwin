@@ -641,3 +641,47 @@ def test_resolve_trajectory_bounds_contain_all_frames() -> None:
     for frame in result.frames:
         assert min_lon <= frame.lon <= max_lon
         assert min_lat <= frame.lat <= max_lat
+
+
+# ---------------------------------------------------------------------------
+# Cost regression: the route is measured once per train, not once per frame
+# ---------------------------------------------------------------------------
+
+
+def test_resolve_trajectory_measures_route_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Re-measuring the polyline for every frame made one publish tick cost
+    ~30 CPU-seconds in production (61 frames x 3 lookups x ~2k vertices of
+    Haversine per train). Every frame must reuse one precomputed Polyline.
+    """
+    from app.services import geo_utils
+
+    calls = 0
+    original = geo_utils.cumulative_haversine_km
+
+    def counting(coords: geo_utils.Coordinates) -> list[float]:
+        nonlocal calls
+        calls += 1
+        return original(coords)
+
+    monkeypatch.setattr(geo_utils, "cumulative_haversine_km", counting)
+    route = [[100.5 + i * 0.001, 13.75 + i * 0.006] for i in range(101)]
+    planned = _run([_move_segment(abs_start=600.0, abs_end=720.0)])
+
+    result = resolve_trajectory(
+        planned_run=planned,
+        route_coords=route,
+        route_length_m=_ROUTE_LEN_M,
+        current_minutes=660.0,
+        delay_minutes=0,
+        train=_TRAIN,
+        schedules=[_SCHEDULE_A, _SCHEDULE_B],
+        now_unix_ms=_NOW_MS,
+        lookahead_seconds=600,
+        step_seconds=10,
+    )
+
+    assert result is not None
+    assert len(result.frames) == 61
+    assert calls == 1
