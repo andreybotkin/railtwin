@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from app.services.reference_data import (
-    _movement_plan_to_domain,
+from app.repositories.reference_snapshot import (
     schedule_payloads_to_domain,
     train_payload_to_domain,
 )
+from app.repositories.reference_snapshot.payloads import movement_plan_to_domain
 
 
 def test_movement_plan_payload_round_trips_with_a_timestamp_version() -> None:
@@ -35,7 +35,7 @@ def test_movement_plan_payload_round_trips_with_a_timestamp_version() -> None:
         ],
     }
 
-    plan = _movement_plan_to_domain(payload)
+    plan = movement_plan_to_domain(payload)
 
     assert plan.plan_version == "20261206T073627"
     assert plan.is_usable()

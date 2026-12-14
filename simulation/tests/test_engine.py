@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 import app.services.simulation as engine_module
+from app.domain.geometry.train_route import TrainGeometry
 from app.domain.movement_plan import PlannedMovementSegment, PlannedTrainRun
 from app.services.simulation import EngineOptions, TrajectoryEngine
 from tests.factories import make_trajectory
@@ -99,9 +100,14 @@ class FakeReader:
 
     async def get_train_geometry_bulk(
         self, train_ids: list[int]
-    ) -> dict[int, dict[str, Any]]:
+    ) -> dict[int, TrainGeometry]:
         return {
-            i: {"valid": self.geometry_valid, "coords": _ROUTE, "distance_km": 70.0}
+            i: TrainGeometry(
+                valid=self.geometry_valid,
+                coords=_ROUTE if self.geometry_valid else [],
+                distance_km=70.0,
+                source="route",
+            )
             for i in train_ids
         }
 
@@ -298,7 +304,13 @@ async def test_trajectories_carry_a_window_and_the_full_route_is_kept(
     monkeypatch.setattr(
         reader,
         "get_train_geometry_bulk",
-        _async_return({1: {"valid": True, "coords": route, "distance_km": 108.0}}),
+        _async_return(
+            {
+                1: TrainGeometry(
+                    valid=True, coords=route, distance_km=108.0, source="route"
+                )
+            }
+        ),
     )
     engine = _engine(reader, movement_plan_runtime_enabled=True)
 

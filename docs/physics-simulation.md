@@ -24,7 +24,7 @@ Each `network_edges.elevation_profile` is a JSON array of local samples:
 
 Samples should be produced by projecting edge coordinates into the DEM CRS and
 sampling its elevation band. `integrate_dem_elevations(coords, sampler)` in
-`simulation/app/services/train_physics.py` is the reusable adapter: it produces
+`simulation/app/domain/physics/train_physics.py` is the reusable adapter: it produces
 3D `[lon, lat, elevation]` coordinates, retains existing Z values, and fills DEM
 voids by interpolation. The runtime accepts either these 3D route coordinates
 or the per-edge JSON profiles above.
@@ -96,7 +96,7 @@ must not invent corrected times.
 A full tick re-solves every active train, so two caches keep it well inside
 the 20 s publish interval (~2.6 s warm, ~5.5 s cold):
 
-- **`geo_utils.Polyline`** stores a route's coordinates with cumulative
+- **`geodesy.Polyline`** stores a route's coordinates with cumulative
   distances and a longitude scale computed once. `point_at(fraction)` and
   projections use binary search instead of re-measuring the line.
 - **`train_physics.LegCache`** is an LRU (4 096 entries) of solved legs keyed

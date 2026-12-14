@@ -10,8 +10,8 @@ import pytest
 from fakeredis import FakeAsyncRedis
 
 import app.services.publisher as publisher_module
+from app.repositories.reference_snapshot import RedisReferenceReader
 from app.services.publisher import ReadModelPublisher
-from app.services.reference_data import RedisReferenceReader
 from app.services.simulation import SimulationSnapshot
 from railtwin_core import redis_keys
 from railtwin_core.contracts import StopSequenceItem, StopState, TrainRoute

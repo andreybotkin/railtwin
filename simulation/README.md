@@ -38,21 +38,29 @@ that hangs stops renewing the lease, so any standby replica takes over.
 ### Trajectory engine
 
 ```
-app/services/
-├── simulation.py            TrajectoryEngine: selects runs, owns the LegCache
-├── trajectory_service.py    route → stops → legs → frames for one train
-├── train_physics.py         TrackProfile, leg solver, LegCache (LRU)
-├── geo_utils.py             Polyline (cumulative distances, bisection lookup)
-├── train_route_geometry.py  station sequence → polyline on the topology graph
-├── movement_plan_runtime.py replay of precomputed plans (optional fast path)
-├── publisher.py             ReadModelPublisher: one tick, Redis writes
-└── leader.py                LeaderLease
+app/domain/                     pure: no Redis, SQL or web framework (import-linter)
+├── geometry/
+│   ├── geodesy.py              Polyline (cumulative distances, bisection lookup)
+│   ├── train_route.py          station sequence → polyline on the topology graph
+│   └── route_window.py         the slice of a route a trajectory carries
+├── timetable/clock.py          Bangkok wall-clock minutes, stop times
+├── physics/train_physics.py    TrackProfile, leg solver, LegCache (LRU)
+├── trajectory/
+│   ├── schedule_builder.py     route → stops → legs → frames for one train
+│   └── plan_builder.py         replay of precomputed plans (optional fast path)
+├── consist.py, reference.py, movement_plan.py
+app/repositories/reference_snapshot/   PostgreSQL → Redis snapshot (keys, payloads,
+                                       loader with atomic slot switch, reader)
+app/services/                   orchestration over the read model
+├── simulation.py               TrajectoryEngine: selects runs, owns the LegCache
+├── publisher.py                ReadModelPublisher: one tick, Redis writes
+└── leader.py                   LeaderLease
 ```
 
 A full tick (every train running or about to depart) takes ~5.5 s the first time and ~2.6 s after
 that, against a 20 s budget. Two structures make that possible:
 
-- `geo_utils.Polyline` computes cumulative segment lengths once per route;
+- `geodesy.Polyline` computes cumulative segment lengths once per route;
   `point_at(fraction)` is a binary search.
 - `train_physics.LegCache` memoises solved legs by
   `(start, end, duration, consist, track fingerprint)`. Infeasible legs are

@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import time
 
 from app.domain.reference import ScheduleStop
-from app.services.schedule_utils import candidate_current_minutes
-from app.services.trajectory_service import build_stop_sequence
+from app.domain.timetable.clock import candidate_current_minutes
+from app.domain.trajectory.schedule_builder import build_stop_sequence
 from railtwin_core.contracts import StopState
 
 

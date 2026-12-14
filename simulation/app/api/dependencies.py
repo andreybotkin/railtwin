@@ -12,8 +12,8 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
+from app.repositories.reference_snapshot import RedisReferenceReader
 from app.services.movement_plan import MovementPlanService
-from app.services.reference_data import RedisReferenceReader
 from app.services.route import RouteService
 from app.services.schedule import ScheduleService
 from app.services.station import StationService

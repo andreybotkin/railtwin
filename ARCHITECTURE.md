@@ -211,7 +211,7 @@ For each train with a run in progress (or about to start):
 2. **Stops.** Each timetabled station is projected onto the route polyline,
    giving a monotonic chainage per stop.
 3. **Legs.** Every stop-to-stop leg is solved by
-   [`train_physics`](simulation/app/services/train_physics.py): a
+   [`train_physics`](simulation/app/domain/physics/train_physics.py): a
    speed-limit- and grade-aware acceleration / cruise / braking profile that
    meets the timetabled dwell and arrival times, adjusted by the live delay.
 4. **Frames.** The profile is sampled every `TRAJECTORY_STEP_SECONDS` over
@@ -221,7 +221,7 @@ For each train with a run in progress (or about to start):
 Two caches keep a full tick (every train running or about to depart) at ~2.6 s (5.5 s cold) against a 20 s
 budget:
 
-- `geo_utils.Polyline` precomputes cumulative distances once per route, so
+- `geodesy.Polyline` precomputes cumulative distances once per route, so
   each interpolation is a binary search instead of a full scan.
 - `train_physics.LegCache`, an LRU keyed by the leg's inputs and the track
   profile fingerprint, skips re-solving legs that did not change between ticks.

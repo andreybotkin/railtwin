@@ -21,7 +21,7 @@ from redis.asyncio import Redis
 
 from app.api.v1.router import api_router
 from app.config import Settings, get_settings
-from app.services.reference_data import RedisReferenceReader
+from app.repositories.reference_snapshot import RedisReferenceReader
 from railtwin_core.db import create_engine, create_session_factory
 from railtwin_core.observability import configure_logging, get_logger
 from railtwin_core.observability.health import health_router

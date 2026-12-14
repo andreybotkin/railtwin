@@ -7,6 +7,7 @@ the ``raildbsetup`` service; this service never writes to PostgreSQL.
 from math import ceil
 from typing import TYPE_CHECKING, Any
 
+from app.domain.geometry.geodesy import haversine_km
 from app.schemas.station import (
     GeoJSONPoint,
     NearbyStation,
@@ -14,11 +15,10 @@ from app.schemas.station import (
     StationListResponse,
     StationResponse,
 )
-from app.services.geo_utils import haversine_km
 from railtwin_core.observability.logging import get_logger
 
 if TYPE_CHECKING:
-    from app.services.reference_data import RedisReferenceReader
+    from app.repositories.reference_snapshot import RedisReferenceReader
 
 logger = get_logger(__name__)
 

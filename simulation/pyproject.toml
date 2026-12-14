@@ -51,6 +51,7 @@ exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
 # Architecture contract, enforced in CI with `lint-imports`.
 [tool.importlinter]
 root_packages = ["app", "railtwin_core"]
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "Simulation layers"
@@ -61,6 +62,29 @@ layers = [
     "app.services",
     "app.repositories | app.schemas",
     "app.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "Domain layers"
+type = "layers"
+layers = [
+    "app.domain.trajectory",
+    "app.domain.physics",
+    "app.domain.geometry",
+    "app.domain.timetable",
+]
+
+[[tool.importlinter.contracts]]
+name = "The domain is persistence- and framework-free"
+type = "forbidden"
+source_modules = ["app.domain"]
+forbidden_modules = [
+    "redis",
+    "sqlalchemy",
+    "geoalchemy2",
+    "fastapi",
+    "starlette",
+    "railtwin_core.db",
 ]
 
 [[tool.importlinter.contracts]]

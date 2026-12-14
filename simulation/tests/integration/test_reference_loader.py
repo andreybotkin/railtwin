@@ -16,7 +16,7 @@ from fakeredis import FakeAsyncRedis
 from geoalchemy2 import WKTElement
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.reference_data import (
+from app.repositories.reference_snapshot import (
     RedisReferenceDataLoader,
     RedisReferenceReader,
     schedule_payloads_to_domain,

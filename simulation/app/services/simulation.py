@@ -4,9 +4,9 @@ The engine performs all I/O for one simulation tick (trains, timetables, route
 geometry and movement plans from the Redis read model, real-time delays from
 the collector) and delegates the computation to two pure builders:
 
-* :func:`app.services.movement_plan_runtime.resolve_trajectory` replays a
+* :func:`app.domain.trajectory.plan_builder.resolve_trajectory` replays a
   precomputed movement plan (fast path, feature-flagged);
-* :func:`app.services.trajectory_service.build_trajectory` runs the physics
+* :func:`app.domain.trajectory.schedule_builder.build_trajectory` runs the physics
   model directly (fallback, and the default when plans are disabled).
 """
 
@@ -16,20 +16,21 @@ import asyncio
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol
 
-from app.services import schedule_utils
-from app.services.geo_utils import Polyline
-from app.services.movement_plan_runtime import resolve_trajectory
-from app.services.reference_data import (
-    schedule_payloads_to_domain,
-    train_payload_to_domain,
-)
-from app.services.route_window import full_route, window_trajectory
-from app.services.train_physics import LegCache
-from app.services.trajectory_service import (
+from app.domain.geometry.geodesy import Polyline
+from app.domain.geometry.route_window import full_route, window_trajectory
+from app.domain.geometry.train_route import TrainGeometry
+from app.domain.physics.train_physics import LegCache
+from app.domain.timetable import clock
+from app.domain.trajectory.plan_builder import resolve_trajectory
+from app.domain.trajectory.schedule_builder import (
     DEFAULT_LOOKAHEAD_SECONDS,
     DEFAULT_STEP_SECONDS,
     build_stop_sequence,
     build_trajectory,
+)
+from app.repositories.reference_snapshot import (
+    schedule_payloads_to_domain,
+    train_payload_to_domain,
 )
 from railtwin_core.observability.logging import get_logger
 
@@ -45,6 +46,7 @@ logger = get_logger(__name__)
 # Yield to the event loop every N trains so a long tick never starves the
 # worker's health endpoint.
 _COOPERATIVE_YIELD_EVERY = 25
+_MISSING_GEOMETRY = TrainGeometry(valid=False, issues=({"code": "missing_geometry"},))
 _TRAIN_BATCH_SIZE = 100
 
 
@@ -61,7 +63,7 @@ class SimulationReader(Protocol):
 
     async def get_train_geometry_bulk(
         self, train_ids: list[int]
-    ) -> dict[int, dict[str, Any]]: ...
+    ) -> dict[int, TrainGeometry]: ...
 
     async def get_movement_plans_bulk(
         self, train_ids: list[int]
@@ -95,7 +97,7 @@ class SimulationSnapshot:
 class _TrainContext:
     train: TrainRef
     schedules: list[ScheduleStop]
-    geometry: dict[str, Any]
+    geometry: TrainGeometry
     plan: PlannedTrainRun | None
     delay: int
     current_minutes: float
@@ -110,7 +112,7 @@ class TrajectoryEngine:
         delays: DelaySource,
         options: EngineOptions | None = None,
         *,
-        clock: Callable[[], float] = schedule_utils.get_current_time_minutes,
+        clock: Callable[[], float] = clock.get_current_time_minutes,
     ) -> None:
         self._reader = reader
         self._delays = delays
@@ -162,17 +164,17 @@ class TrajectoryEngine:
             schedules = schedule_payloads_to_domain(raw_schedules.get(train.id, []))
             if not schedules:
                 continue
-            geometry = geometry_by_train.get(train.id) or {}
-            if not geometry.get("valid"):
+            geometry = geometry_by_train.get(train.id) or _MISSING_GEOMETRY
+            if not geometry.valid:
                 snapshot.skipped_invalid_geometry += 1
                 logger.debug(
                     "train_geometry_invalid",
                     train_id=train.id,
-                    issues=geometry.get("issues") or [{"code": "missing_geometry"}],
+                    issues=list(geometry.issues),
                 )
                 continue
             delay = delays.get(train.train_number, 0)
-            current_minutes = schedule_utils.candidate_current_minutes(
+            current_minutes = clock.candidate_current_minutes(
                 schedules, self._clock(), delay=delay
             )
             if current_minutes is None:
@@ -206,8 +208,8 @@ class TrajectoryEngine:
 
     def _route_line(self, ctx: _TrainContext) -> Polyline | None:
         """The train's route geometry, measured once and kept across ticks."""
-        coords = ctx.geometry.get("coords")
-        if not coords or len(coords) < 2:
+        coords = ctx.geometry.coords
+        if len(coords) < 2:
             return None
         signature = (len(coords), tuple(coords[0][:2]), tuple(coords[-1][:2]))
         cached = self._lines.get(ctx.train.id)
@@ -225,15 +227,15 @@ class TrajectoryEngine:
         topology_version: str | None,
     ) -> Trajectory | None:
         options = self._options
-        route_coords = ctx.geometry.get("coords") or None
-        route_distance_km = ctx.geometry.get("distance_km")
-        route_segments = ctx.geometry.get("segments")
+        route_coords = ctx.geometry.coords or None
+        route_distance_km = ctx.geometry.distance_km
+        route_segments = ctx.geometry.segments
 
         # Plans are built against the route polyline; station-graph geometry
         # (a different polyline) cannot replay them.
         use_plan = (
             options.movement_plan_runtime_enabled
-            and ctx.geometry.get("source") != "station_graph"
+            and ctx.geometry.source != "station_graph"
             and ctx.plan is not None
             and ctx.plan.is_usable()
         )
@@ -275,7 +277,7 @@ class TrajectoryEngine:
             current_minutes=ctx.current_minutes,
             topology_version=topology_version,
             route_segments=route_segments,
-            route_stop_positions=ctx.geometry.get("stop_positions"),
+            route_stop_positions=ctx.geometry.stop_positions,
             lookahead_seconds=options.lookahead_seconds,
             step_seconds=options.step_seconds,
             leg_cache=self._leg_cache,

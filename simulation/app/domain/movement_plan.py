@@ -2,7 +2,7 @@
 
 These are **data-only** classes used as the shared vocabulary between:
 - the plan builder  (raildbsetup, Phase 3)
-- the Redis serialiser (simulation/reference_data, Phase 4)
+- the Redis serialiser (simulation/repositories/reference_snapshot, Phase 4)
 - the runtime resolver (simulation/movement_plan_resolver, Phase 4)
 
 No runtime behaviour is implemented here; importing this module has no
@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Literal
+
+from app.domain.timetable.clock import MINUTES_PER_DAY
 
 # ---------------------------------------------------------------------------
 # Segment type aliases
@@ -82,12 +84,12 @@ class PlannedMovementSegment:
     @property
     def absolute_start_minutes(self) -> float:
         """Start time in absolute minutes (midnight of day 0 = 0)."""
-        return self.start_time_minutes + self.start_day_offset * 24 * 60
+        return self.start_time_minutes + self.start_day_offset * MINUTES_PER_DAY
 
     @property
     def absolute_end_minutes(self) -> float:
         """End time in absolute minutes (midnight of day 0 = 0)."""
-        return self.end_time_minutes + self.end_day_offset * 24 * 60
+        return self.end_time_minutes + self.end_day_offset * MINUTES_PER_DAY
 
     def contains_time(self, absolute_minutes: float) -> bool:
         """Return True when *absolute_minutes* falls within this segment."""

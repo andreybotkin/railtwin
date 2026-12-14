@@ -86,6 +86,15 @@ app.infrastructure   KML / JSON parsers, SQLAlchemy repositories
 app.domain           entities, repository interfaces, pure services
 ```
 
+The rules for loading timetables are in pure domain code, tested without a
+database. `app.domain.schedule.station_matching` (`StationCatalog`) maps a
+timetable stop name to a station. It tries the exact name first, then the
+curated or learned aliases, then a fuzzy match. Ties go to the station on the
+train's line that is nearest the previous stop.
+`app.domain.schedule.route_binding` binds stops to the stations of the assigned
+route. The SQL repository only loads the catalog and stores the aliases it
+learns.
+
 ## Migrations
 
 Alembic lives in this package (`alembic.ini`, `alembic/versions/`); the

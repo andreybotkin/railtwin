@@ -25,9 +25,9 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 
 from app.config import Settings, get_settings
+from app.repositories.reference_snapshot import RedisReferenceReader
 from app.services.leader import LeaderLease
 from app.services.publisher import ReadModelPublisher
-from app.services.reference_data import RedisReferenceReader
 from app.services.simulation import EngineOptions, TrajectoryEngine
 from railtwin_core import redis_keys
 from railtwin_core.db import create_engine, create_session_factory

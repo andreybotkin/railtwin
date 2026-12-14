@@ -7,14 +7,14 @@ from typing import Any, ClassVar
 import pytest
 from fakeredis import FakeAsyncRedis
 
-from app.services import reference_data
-from app.services.reference_data import (
+from app.repositories.reference_snapshot import (
     LOADING_SLOT_TTL_SECONDS,
     RETIRED_SLOT_TTL_SECONDS,
     RedisReferenceDataLoader,
     RedisReferenceReader,
     ReferenceDataKeys,
 )
+from app.repositories.reference_snapshot import loader as reference_loader
 
 NAMESPACE = "test:ref"
 
@@ -76,8 +76,8 @@ def fake_repositories(monkeypatch: pytest.MonkeyPatch) -> type[_FakeRepo]:
         "NetworkRepository",
         "MovementPlanRepository",
     ):
-        monkeypatch.setattr(reference_data, name, _FakeRepo)
-    monkeypatch.setattr(reference_data, "_serialize_station", lambda station: station)
+        monkeypatch.setattr(reference_loader, name, _FakeRepo)
+    monkeypatch.setattr(reference_loader, "serialize_station", lambda station: station)
     monkeypatch.setattr(_FakeRepo, "stations", [_station(1, "OLD")])
     monkeypatch.setattr(_FakeRepo, "fail_on_stations", False)
     return _FakeRepo
@@ -205,7 +205,7 @@ async def test_flat_snapshot_is_read_until_the_first_slot_replaces_it(
 
 
 async def test_writes_are_sent_in_chunks(redis: FakeAsyncRedis) -> None:
-    pipe = reference_data._ChunkedPipeline(redis, chunk=2)
+    pipe = reference_loader._ChunkedPipeline(redis, chunk=2)
     for index in range(5):
         pipe.set(f"{NAMESPACE}:chunk:{index}", index)
     assert len(pipe._pipes) == 3

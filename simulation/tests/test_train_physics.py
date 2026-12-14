@@ -4,8 +4,8 @@ from typing import Any
 
 import pytest
 
-from app.domain.reference import TrainRef
-from app.services.train_physics import (
+from app.domain.geometry.train_route import RouteSegment
+from app.domain.physics.train_physics import (
     InfeasibleLegError,
     LegCache,
     TrackProfile,
@@ -14,6 +14,7 @@ from app.services.train_physics import (
     resolve_train_physics,
     simulate_leg,
 )
+from app.domain.reference import TrainRef
 
 
 def _train(**overrides: Any) -> TrainRef:
@@ -58,14 +59,16 @@ def test_profile_exposes_grade_and_nested_speed_zone() -> None:
         [[100.0, 13.0, 0.0], [100.1, 13.0, 100.0]],
         10_000.0,
         [
-            {
-                "start_km": 0,
-                "end_km": 10,
-                "max_speed_kmh": 100,
-                "speed_limit_zones": [
-                    {"start_m": 4000, "end_m": 6000, "max_speed_kmh": 40}
-                ],
-            }
+            RouteSegment.from_payload(
+                {
+                    "start_km": 0,
+                    "end_km": 10,
+                    "max_speed_kmh": 100,
+                    "speed_limit_zones": [
+                        {"start_m": 4000, "end_m": 6000, "max_speed_kmh": 40}
+                    ],
+                }
+            )
         ],
     )
     assert track.grade_at(5000) == pytest.approx(0.01, rel=0.05)
@@ -78,7 +81,7 @@ def test_simulation_accelerates_and_brakes_to_stop() -> None:
     track = build_track_profile(
         [[100.0, 13.0], [100.1, 13.0]],
         10_000.0,
-        [{"start_km": 0, "end_km": 10, "max_speed_kmh": 90}],
+        [RouteSegment(None, None, None, start_km=0, end_km=10, max_speed_kmh=90)],
     )
     states = simulate_leg(0.0, 10_000.0, 900.0, spec, track)
     assert max(state.speed_mps for state in states) > 5.0

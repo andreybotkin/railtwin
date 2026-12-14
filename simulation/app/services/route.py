@@ -16,7 +16,7 @@ from app.schemas.route import (
 from railtwin_core.observability.logging import get_logger
 
 if TYPE_CHECKING:
-    from app.services.reference_data import RedisReferenceReader
+    from app.repositories.reference_snapshot import RedisReferenceReader
 
 logger = get_logger(__name__)
 

@@ -2,7 +2,7 @@
 
 The pure computation modules (trajectory building, movement-plan resolution,
 physics) operate on these dataclasses only. They are hydrated from the Redis
-read model by :mod:`app.services.reference_data`, so the domain never sees ORM
+read model by :mod:`app.repositories.reference_snapshot`, so the domain never sees ORM
 instances, PostGIS geometries or loosely typed dictionaries.
 """
 

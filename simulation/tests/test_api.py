@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from app import main
 from app.config import Settings
-from app.services.reference_data import ReferenceDataKeys
+from app.repositories.reference_snapshot import ReferenceDataKeys
 
 NAMESPACE = "test:ref"
 KEYS = ReferenceDataKeys(NAMESPACE)

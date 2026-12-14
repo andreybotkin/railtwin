@@ -6,8 +6,12 @@ import math
 
 import pytest
 
-from app.services.geo_utils import Polyline, haversine_km
-from app.services.route_window import ROUTE_MARGIN_M, full_route, window_trajectory
+from app.domain.geometry.geodesy import Polyline, haversine_km
+from app.domain.geometry.route_window import (
+    ROUTE_MARGIN_M,
+    full_route,
+    window_trajectory,
+)
 from railtwin_core.contracts import Trajectory, TrajectoryAnchor, TrajectoryFrame
 from tests.factories import NOW_MS, make_trajectory
 

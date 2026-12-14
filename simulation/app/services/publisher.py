@@ -18,7 +18,10 @@ from typing import TYPE_CHECKING, Any
 
 from prometheus_client import Counter, Gauge, Histogram
 
-from app.services.reference_data import RedisReferenceDataLoader, RedisReferenceReader
+from app.repositories.reference_snapshot import (
+    RedisReferenceDataLoader,
+    RedisReferenceReader,
+)
 from railtwin_core import redis_keys
 from railtwin_core.observability.logging import get_logger
 
