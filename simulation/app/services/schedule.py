@@ -158,38 +158,27 @@ class ScheduleService:
         if not station:
             return None
 
-        terminals = await self._terminals(
-            sorted({int(s["train_id"]) for s in schedules})
-        )
+        runs = await self._runs(sorted({int(s["train_id"]) for s in schedules}))
         responses = []
         for payload in schedules:
             response = self._payload_to_response(payload)
-            origin, destination = terminals.get(response.train_id, (None, None))
+            run = runs.get(response.train_id, [])
             responses.append(
-                response.model_copy(
-                    update={"origin": origin, "destination": destination}
-                )
+                response.model_copy(update=_place_in_run(run, response.sequence))
             )
         return StationScheduleResponse(
             station=StationSummary.model_validate(station),
             schedules=responses,
         )
 
-    async def _terminals(
-        self, train_ids: list[int]
-    ) -> dict[int, tuple[StationSummary | None, StationSummary | None]]:
-        """First and last stop of each train, from one pipelined Redis read."""
+    async def _runs(self, train_ids: list[int]) -> dict[int, list[dict[str, Any]]]:
+        """Every train's stops in order, from one pipelined Redis read."""
         by_train = await self.reader.get_schedules_by_trains(train_ids)
-        terminals: dict[int, tuple[StationSummary | None, StationSummary | None]] = {}
-        for train_id, stops in by_train.items():
-            if not stops:
-                continue
-            ordered = sorted(stops, key=lambda stop: stop.get("sequence", 0))
-            terminals[train_id] = (
-                _station_summary(ordered[0]),
-                _station_summary(ordered[-1]),
-            )
-        return terminals
+        return {
+            train_id: sorted(stops, key=lambda stop: stop.get("sequence", 0))
+            for train_id, stops in by_train.items()
+            if stops
+        }
 
     async def get_upcoming_departures(
         self,
@@ -216,6 +205,31 @@ class ScheduleService:
             limit=limit,
         )
         return [self._payload_to_response(s) for s in schedules]
+
+
+def _place_in_run(
+    run: list[dict[str, Any]], sequence: int
+) -> dict[str, StationSummary | None]:
+    """Where a stop sits in its train's run: the terminals and its neighbours."""
+    if not run:
+        return {}
+    index = next(
+        (i for i, stop in enumerate(run) if stop.get("sequence") == sequence), None
+    )
+    return {
+        "origin": _station_summary(run[0]),
+        "destination": _station_summary(run[-1]),
+        "previous_station": (
+            _station_summary(run[index - 1])
+            if index is not None and index > 0
+            else None
+        ),
+        "next_station": (
+            _station_summary(run[index + 1])
+            if index is not None and index + 1 < len(run)
+            else None
+        ),
+    }
 
 
 def _station_summary(stop: dict[str, Any]) -> StationSummary | None:

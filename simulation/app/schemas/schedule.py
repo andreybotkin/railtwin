@@ -92,6 +92,20 @@ class ScheduleResponse(ScheduleBase):
         None,
         description="Last stop of the train's run; set on station schedules.",
     )
+    previous_station: StationSummary | None = Field(
+        None,
+        description=(
+            "The stop the train comes from; set on station schedules, None at "
+            "its origin."
+        ),
+    )
+    next_station: StationSummary | None = Field(
+        None,
+        description=(
+            "The stop the train goes on to; set on station schedules, None at "
+            "its destination. Its side of the line is the service's direction."
+        ),
+    )
 
 
 class ScheduleListResponse(WireModel):

@@ -908,10 +908,14 @@ export interface components {
       distance_from_origin_km: number | null;
       /** Id */
       id: number;
+      /** @description The stop the train goes on to; set on station schedules, None at its destination. Its side of the line is the service's direction. */
+      next_station: components['schemas']['StationSummary'] | null;
       /** @description First stop of the train's run; set on station schedules, where it tells the direction of each service. */
       origin: components['schemas']['StationSummary'] | null;
       /** Platform */
       platform: string | null;
+      /** @description The stop the train comes from; set on station schedules, None at its origin. */
+      previous_station: components['schemas']['StationSummary'] | null;
       /** Route Progress */
       route_progress: number | null;
       /** Route Station Id */

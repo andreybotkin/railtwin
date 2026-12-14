@@ -2,9 +2,23 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Building2, Clock, Info, Link2, MapPin, Timer, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  Clock,
+  Info,
+  Link2,
+  MapPin,
+  Timer,
+  X,
+} from 'lucide-react';
 
-import { useStationDeepLink, useStationSchedule } from '@/lib/hooks';
+import {
+  useNearbyTrajectories,
+  useStationDeepLink,
+  useStationSchedule,
+} from '@/lib/hooks';
 import { useBottomSheetDrag } from '@/lib/hooks/useBottomSheetDrag';
 import { useRailwayStore } from '@/lib/stores/railway-store';
 import {
@@ -16,14 +30,19 @@ import {
   formatClock,
   liveStopsAt,
 } from '@/lib/station-board';
+import type { LonLat } from '@/lib/route-line';
 import { cn, getTrainTypeColor } from '@/lib/utils';
-import type { Station } from '@/types';
+import type { Station, Trajectory } from '@/types';
 
 /** Direction cards on the board, and trains shown in each. */
 const MAX_DIRECTIONS = 4;
 const PER_DIRECTION = 3;
 const MAX_LIST = 12;
 const TICK_MS = 15_000;
+/** The line diagram shows trains this many minutes either side of the station. */
+const NEARBY_MIN = 60;
+/** Timeline rows: the busiest directions, each on its own strip. */
+const MAX_TIMELINE_ROWS = 3;
 
 function findStation(
   topology: ReturnType<typeof useRailwayStore.getState>['topology'],
@@ -61,15 +80,33 @@ export default function StationInfoSheet() {
     return () => window.clearInterval(id);
   }, [selectedStationId]);
 
+  const locate = useMemo(() => {
+    const where = new Map<number, LonLat>(
+      (topology?.stations ?? []).map((s) => [s.id, s.location.coordinates])
+    );
+    return (id: number) => where.get(id) ?? null;
+  }, [topology]);
+
+  const { data: nearby } = useNearbyTrajectories(
+    selectedStationId,
+    station?.location.coordinates ?? null
+  );
+
   const board = useMemo(() => {
     if (selectedStationId === null || !schedule?.schedules) return null;
+    // The stream is fresher for trains in view; the nearby fetch fills in the rest.
+    const running = new Map<number, Trajectory>(
+      (nearby ?? []).map((tr) => [tr.train_id, tr])
+    );
+    for (const [id, tr] of trajectories) running.set(id, tr);
     return buildStationBoard(
       selectedStationId,
       schedule.schedules,
-      liveStopsAt(selectedStationId, trajectories.values()),
-      nowMs
+      liveStopsAt(selectedStationId, running.values()),
+      nowMs,
+      { locate }
     );
-  }, [selectedStationId, schedule, trajectories, nowMs]);
+  }, [selectedStationId, schedule, trajectories, nearby, nowMs, locate]);
 
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -116,12 +153,51 @@ export default function StationInfoSheet() {
     });
   };
 
-  const directionTitle = (d: BoardDirection): string =>
-    d.key === 'terminating'
-      ? t('schedule.terminatesHere')
-      : d.destination
-        ? t('schedule.towards', { name: stationName(d.destination) })
+  const directionTitle = (d: BoardDirection): string => {
+    const [first, ...others] = d.destinations;
+    if (!first) {
+      return d.day.some((s) => s.terminates)
+        ? t('schedule.terminatesHere')
         : t('schedule.departures');
+    }
+    return others.length > 0
+      ? t('schedule.towardsMore', {
+          name: stationName(first),
+          n: others.length,
+        })
+      : t('schedule.towards', { name: stationName(first) });
+  };
+
+  const directionVia = (d: BoardDirection): string | null =>
+    d.toward && d.destinations[0]?.id !== d.toward.id
+      ? t('schedule.via', { name: stationName(d.toward) })
+      : null;
+
+  const ago = (minutes: number): string => {
+    const m = Math.max(0, Math.round(-minutes));
+    return m < 60
+      ? t('schedule.minAgo', { m })
+      : t('schedule.hourAgo', {
+          h: Math.floor(m / 60),
+          m: String(m % 60).padStart(2, '0'),
+        });
+  };
+
+  const lastLine = (d: BoardDirection): string | null =>
+    d.last
+      ? t(d.last.terminates ? 'schedule.lastArrived' : 'schedule.lastLeft', {
+          train: d.last.trainNumber,
+          ago: ago(d.last.minutesUntil),
+        })
+      : null;
+
+  /** Where a service goes, for rows of a card that serves several places. */
+  const shortDestination = (s: BoardService): string | null =>
+    s.terminates
+      ? t('schedule.terminatesHere')
+      : s.destination
+        ? stationName(s.destination)
+        : null;
 
   const listHeading = (s: BoardService): string =>
     s.terminates
@@ -145,7 +221,26 @@ export default function StationInfoSheet() {
   const province =
     station?.province && station.province !== city ? station.province : null;
   const code = station?.code ?? schedule?.station?.code ?? null;
-  const directions = board?.directions.slice(0, MAX_DIRECTIONS) ?? [];
+  const directions =
+    board?.directions
+      .filter((d) => d.services.length > 0)
+      .slice(0, MAX_DIRECTIONS) ?? [];
+  const timelineRows =
+    board?.directions
+      .slice()
+      .sort((a, b) => b.day.length - a.day.length)
+      .slice(0, MAX_TIMELINE_ROWS)
+      .map((d) => ({
+        key: d.key,
+        label: d.toward
+          ? stationName(d.toward)
+          : d.destinations[0]
+            ? stationName(d.destinations[0])
+            : t('schedule.terminatesHere'),
+        bearing: d.bearing,
+        services: d.day,
+      })) ?? [];
+  const diagram = board ? lineDiagram(board.directions) : null;
   const upcoming = board?.upcoming.slice(0, MAX_LIST) ?? [];
   const serviceCount = board?.day.length ?? 0;
 
@@ -255,10 +350,14 @@ export default function StationInfoSheet() {
               <DirectionCard
                 key={direction.key}
                 title={directionTitle(direction)}
+                via={directionVia(direction)}
+                last={lastLine(direction)}
                 services={direction.services.slice(0, PER_DIRECTION)}
+                manyPlaces={direction.destinations.length > 1}
                 primary={index === 0}
                 countdown={countdown}
                 typeName={typeName}
+                destinationName={shortDestination}
                 originName={(s) =>
                   s.terminates && s.origin
                     ? t('schedule.from', { name: stationName(s.origin) })
@@ -272,9 +371,21 @@ export default function StationInfoSheet() {
         {/* Snap-2 sentinel: sheet stops here showing header + next direction */}
         <div ref={snap2Ref} />
 
+        {diagram ? (
+          <LineDiagram
+            {...diagram}
+            here={code ?? ''}
+            name={stationName}
+            label={t('schedule.nearby')}
+            empty={t('schedule.nothingNearby')}
+            hint={t('schedule.scheduledOnly')}
+            minutes={(m) => t('schedule.minShort', { m })}
+          />
+        ) : null}
+
         {board && board.day.length > 0 ? (
           <DayTimeline
-            services={board.day}
+            rows={timelineRows}
             nowMin={bangkokMinutes(nowMs)}
             label={`${t('schedule.today')} · ${formatClock(bangkokMinutes(nowMs))}`}
             count={t('schedule.services', { count: serviceCount })}
@@ -357,7 +468,7 @@ export default function StationInfoSheet() {
     }
     const late = service.delayMinutes >= 1;
     return (
-      <span className="inline-flex items-center gap-1 text-[10px] font-semibold">
+      <span className="inline-flex items-center gap-1 text-[10px] font-semibold whitespace-nowrap">
         <span
           className="inline-block h-1.5 w-1.5 animate-pulse rounded-full"
           style={{ background: late ? '#ef4444' : '#22c55e' }}
@@ -425,18 +536,27 @@ function ClockTime({
 
 function DirectionCard({
   title,
+  via,
+  last,
   services,
+  manyPlaces,
   primary,
   countdown,
   typeName,
+  destinationName,
   originName,
   badges,
 }: {
   title: string;
+  via: string | null;
+  last: string | null;
   services: BoardService[];
+  /** Trains this way go to different places: name each one's. */
+  manyPlaces: boolean;
   primary: boolean;
   countdown: (s: BoardService) => string;
   typeName: (type: string | null) => string;
+  destinationName: (s: BoardService) => string | null;
   originName: (s: BoardService) => string | null;
   badges: (s: BoardService) => React.ReactNode;
 }) {
@@ -457,7 +577,13 @@ function DirectionCard({
         className="flex items-center gap-1.5 truncate text-[11px] font-semibold tracking-wide"
         style={{ opacity: 0.75 }}
       >
-        <Timer className="h-3 w-3 shrink-0" /> {title}
+        <Timer className="h-3 w-3 shrink-0" />
+        <span className="truncate">{title}</span>
+        {via ? (
+          <span className="shrink-0 font-normal" style={{ opacity: 0.75 }}>
+            · {via}
+          </span>
+        ) : null}
       </div>
       <div className="mt-2 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
@@ -465,6 +591,12 @@ function DirectionCard({
           <div className="min-w-0 leading-tight">
             <div className="truncate text-xs font-medium">
               {typeName(first.trainType)}
+              {manyPlaces && destinationName(first) ? (
+                <span style={{ opacity: 0.75 }}>
+                  {' '}
+                  → {destinationName(first)}
+                </span>
+              ) : null}
             </div>
             <div className="mt-0.5 flex items-center gap-1.5 text-[11px]">
               <ClockTime service={first} />
@@ -485,25 +617,224 @@ function DirectionCard({
         <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] tabular-nums">
           {rest.map((s) => (
             <span key={s.scheduleId} className="inline-flex items-center gap-1">
-              <span style={{ opacity: 0.6 }}>#{s.trainNumber}</span>
+              <span style={{ opacity: 0.6 }}>
+                #{s.trainNumber}
+                {manyPlaces && destinationName(s)
+                  ? ` → ${destinationName(s)}`
+                  : ''}
+              </span>
               <ClockTime service={s} />
               <span style={{ opacity: 0.6 }}>· {countdown(s)}</span>
             </span>
           ))}
         </div>
       ) : null}
+      {last ? (
+        <div className="mt-2 text-[10px]" style={{ opacity: 0.6 }}>
+          {last}
+        </div>
+      ) : null}
     </section>
   );
 }
 
-/** The day's services on a 24-hour strip, ARL style: what passed, what comes. */
+interface DiagramTrack {
+  /** The way trains on this track travel across the diagram. */
+  rightward: boolean;
+  /** Trains coming up to the station: minutes away, live or timetable. */
+  approaching: BoardService[];
+  /** Trains that just left, live only. */
+  leaving: BoardService[];
+}
+
+/**
+ * The two main track directions through the station as a bit of line, BKK
+ * style: the neighbouring stops either side, and the trains coming in.
+ * Null when the station has no clear line through it.
+ */
+function lineDiagram(directions: BoardDirection[]): {
+  left: StationRef | null;
+  right: StationRef | null;
+  tracks: DiagramTrack[];
+} | null {
+  const busiest = directions
+    .filter((d) => d.bearing !== null)
+    .sort((a, b) => b.day.length - a.day.length);
+  const main = busiest[0];
+  if (!main) return null;
+  const opposite = busiest.find(
+    (d) =>
+      d !== main &&
+      Math.abs(((d.bearing! - main.bearing! + 540) % 360) - 180) > 120
+  );
+  const track = (d: BoardDirection, rightward: boolean): DiagramTrack => ({
+    rightward,
+    approaching: d.services.filter(
+      (s) =>
+        s.status !== 'at_station' &&
+        s.arrivalMinutesUntil >= 0 &&
+        s.arrivalMinutesUntil <= NEARBY_MIN
+    ),
+    leaving: d.day.filter(
+      (s) =>
+        s.live &&
+        (s.status === 'at_station' ||
+          (s.minutesUntil < 0 && s.minutesUntil > -15))
+    ),
+  });
+  // Main direction runs left to right: it comes from the left neighbour.
+  return {
+    left: main.from ?? opposite?.toward ?? null,
+    right: main.toward ?? opposite?.from ?? null,
+    tracks: [track(main, true), ...(opposite ? [track(opposite, false)] : [])],
+  };
+}
+
+function LineDiagram({
+  left,
+  right,
+  tracks,
+  here,
+  name,
+  label,
+  empty,
+  hint,
+  minutes,
+}: {
+  left: StationRef | null;
+  right: StationRef | null;
+  tracks: DiagramTrack[];
+  here: string;
+  name: (ref: StationRef | null) => string;
+  label: string;
+  empty: string;
+  hint: string;
+  minutes: (m: number) => string;
+}) {
+  const anything = tracks.some(
+    (tr) => tr.approaching.length > 0 || tr.leaving.length > 0
+  );
+  const anyScheduled = tracks.some((tr) => tr.approaching.some((s) => !s.live));
+  /** Horizontal position: the station in the middle, an hour out at the edge. */
+  const x = (rightward: boolean, m: number) => {
+    const offset = (Math.min(Math.abs(m), NEARBY_MIN) / NEARBY_MIN) * 44;
+    const side = m >= 0 ? -1 : 1; // coming in: behind; gone: ahead
+    return `${50 + (rightward ? side : -side) * offset}%`;
+  };
+  const chip = (s: BoardService, rightward: boolean, gone: boolean) => (
+    <span
+      key={s.scheduleId}
+      title={`#${s.trainNumber}`}
+      className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full px-1.5 text-[10px] leading-4 font-semibold whitespace-nowrap tabular-nums"
+      style={{
+        left: x(rightward, gone ? s.minutesUntil : s.arrivalMinutesUntil),
+        background: 'var(--panel-bg-strong)',
+        color: s.trainType ? getTrainTypeColor(s.trainType) : '#2196F3',
+        border: `1.5px ${s.live ? 'solid' : 'dashed'} currentColor`,
+        opacity: gone ? 0.45 : 1,
+      }}
+    >
+      {s.status === 'at_station'
+        ? '●'
+        : minutes(
+            Math.round(Math.abs(gone ? s.minutesUntil : s.arrivalMinutesUntil))
+          )}
+    </span>
+  );
+  return (
+    <section className="mt-4 rounded-2xl px-3 pt-2.5 pb-2" style={panelInner}>
+      <div
+        className="text-[10px] tracking-[0.14em] uppercase"
+        style={{ color: 'var(--panel-subtext)' }}
+      >
+        {label}
+      </div>
+      {tracks.map((tr, i) => (
+        <div key={i}>
+          {i === 1 ? (
+            <StationTick left={name(left)} here={here} right={name(right)} />
+          ) : null}
+          <div className="relative mt-1 h-6">
+            <div
+              className="absolute inset-x-0 top-1/2 border-t border-dashed"
+              style={{ borderColor: 'var(--panel-inner-ring)' }}
+            />
+            <span
+              className="absolute top-1/2 -translate-y-1/2"
+              style={{
+                [tr.rightward ? 'right' : 'left']: 0,
+                color: 'var(--panel-subtext)',
+              }}
+            >
+              {tr.rightward ? (
+                <ArrowRight className="h-3 w-3" />
+              ) : (
+                <ArrowLeft className="h-3 w-3" />
+              )}
+            </span>
+            {tr.approaching.map((s) => chip(s, tr.rightward, false))}
+            {tr.leaving.map((s) => chip(s, tr.rightward, true))}
+          </div>
+        </div>
+      ))}
+      {tracks.length === 1 ? (
+        <StationTick left={name(left)} here={here} right={name(right)} />
+      ) : null}
+      <div
+        className="mt-1 text-[10px] leading-snug"
+        style={{ color: 'var(--panel-subtext)' }}
+      >
+        {!anything ? empty : anyScheduled ? hint : null}
+      </div>
+    </section>
+  );
+}
+
+/** The station and its neighbours, drawn between the two tracks. */
+function StationTick({
+  left,
+  here,
+  right,
+}: {
+  left: string;
+  here: string;
+  right: string;
+}) {
+  return (
+    <div
+      className="mt-1 grid grid-cols-[1fr_auto_1fr] items-center gap-1 text-[9px] leading-none"
+      style={{ color: 'var(--panel-subtext)' }}
+    >
+      <span className="truncate text-left">{left}</span>
+      <span
+        className="rounded-full px-1.5 py-0.5 font-semibold text-white"
+        style={{ background: 'var(--station-icon-bg)' }}
+      >
+        {here || '●'}
+      </span>
+      <span className="truncate text-right">{right}</span>
+    </div>
+  );
+}
+
+interface TimelineRow {
+  key: string;
+  label: string;
+  bearing: number | null;
+  services: BoardService[];
+}
+
+/**
+ * The day's services on 24-hour strips, one per direction, ARL style: what
+ * passed (faded), what comes, and now.
+ */
 function DayTimeline({
-  services,
+  rows,
   nowMin,
   label,
   count,
 }: {
-  services: BoardService[];
+  rows: TimelineRow[];
   nowMin: number;
   label: string;
   count: string;
@@ -518,25 +849,37 @@ function DayTimeline({
         <span>{label}</span>
         <span>{count}</span>
       </div>
-      <div className="relative mt-2 h-7 rounded-lg" style={panelInner}>
-        {services.map((s) => (
-          <span
-            key={s.scheduleId}
-            title={`#${s.trainNumber} ${formatClock(s.scheduledMin)}`}
-            className="absolute top-1.5 bottom-1.5 w-[2px] -translate-x-1/2 rounded-full"
-            style={{
-              left: pct(s.scheduledMin),
-              background: s.trainType
-                ? getTrainTypeColor(s.trainType)
-                : '#2196F3',
-              opacity: s.scheduledMin < nowMin ? 0.3 : 1,
-            }}
-          />
+      <div className="mt-2 space-y-1">
+        {rows.map((row) => (
+          <div key={row.key}>
+            <div
+              className="truncate text-[10px]"
+              style={{ color: 'var(--panel-subtext)' }}
+            >
+              → {row.label}
+            </div>
+            <div className="relative h-5 rounded-md" style={panelInner}>
+              {row.services.map((s) => (
+                <span
+                  key={s.scheduleId}
+                  title={`#${s.trainNumber} ${formatClock(s.scheduledMin)}`}
+                  className="absolute top-1 bottom-1 w-[3px] -translate-x-1/2 rounded-sm"
+                  style={{
+                    left: pct(s.scheduledMin),
+                    background: s.trainType
+                      ? getTrainTypeColor(s.trainType)
+                      : '#2196F3',
+                    opacity: s.scheduledMin < nowMin ? 0.3 : 1,
+                  }}
+                />
+              ))}
+              <span
+                className="absolute -top-0.5 -bottom-0.5 w-[2px] -translate-x-1/2 rounded-full bg-red-500"
+                style={{ left: pct(nowMin) }}
+              />
+            </div>
+          </div>
         ))}
-        <span
-          className="absolute -top-1 -bottom-1 w-[2px] -translate-x-1/2 rounded-full bg-red-500"
-          style={{ left: pct(nowMin) }}
-        />
       </div>
       <div
         className="mt-1 flex justify-between text-[9px] tabular-nums"

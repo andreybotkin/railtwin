@@ -161,7 +161,17 @@
     "from": "from {name}",
     "disclaimer": "Times are estimates: the timetable plus live delays from SRT where a train is running.",
     "copyLink": "Copy link to this station",
-    "linkCopied": "Link copied"
+    "linkCopied": "Link copied",
+    "via": "via {name}",
+    "towardsMore": "To {name} +{n}",
+    "lastLeft": "Last #{train} {ago}",
+    "lastArrived": "Last arrival #{train} {ago}",
+    "minAgo": "{m} min ago",
+    "hourAgo": "{h}h {m}m ago",
+    "nearby": "On the line now",
+    "nothingNearby": "No trains within an hour of this station.",
+    "minShort": "{m}m",
+    "scheduledOnly": "dashed: timetable only"
   },
   "station": {
     "majorStation": "Major Station",

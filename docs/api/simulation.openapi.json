@@ -981,6 +981,17 @@
             "title": "Id",
             "type": "integer"
           },
+          "next_station": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stop the train goes on to; set on station schedules, None at its destination. Its side of the line is the service's direction."
+          },
           "origin": {
             "anyOf": [
               {
@@ -1003,6 +1014,17 @@
               }
             ],
             "title": "Platform"
+          },
+          "previous_station": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stop the train comes from; set on station schedules, None at its origin."
           },
           "route_progress": {
             "anyOf": [
@@ -1101,7 +1123,9 @@
           "train",
           "station",
           "origin",
-          "destination"
+          "destination",
+          "previous_station",
+          "next_station"
         ],
         "title": "ScheduleResponse",
         "type": "object"

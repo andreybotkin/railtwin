@@ -10,6 +10,7 @@ import type {
   MapSnapshot,
   Schedule,
   StationSchedule,
+  Trajectory,
   TrainStopSequence,
 } from '@/types';
 
@@ -27,6 +28,38 @@ export function useStationSchedule(
       stationId ? scheduleApi.getStationSchedule(stationId) : null,
     enabled: !!stationId,
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+/** Half-size of the box around a station, degrees: about an hour of running. */
+const NEARBY_DEG = 1.2;
+
+/**
+ * Live trajectories of trains around a station, whatever the map shows: the
+ * stream only carries the viewport, and a station board zoomed in on its
+ * platforms still needs the trains half an hour away.
+ */
+export function useNearbyTrajectories(
+  stationId: number | null,
+  location: readonly [number, number] | null
+): UseQueryResult<Trajectory[]> {
+  return useQuery({
+    queryKey: ['station-nearby', stationId],
+    queryFn: () => {
+      const [lon, lat] = location!;
+      const bbox = [
+        lon - NEARBY_DEG,
+        lat - NEARBY_DEG,
+        lon + NEARBY_DEG,
+        lat + NEARBY_DEG,
+      ]
+        .map((v) => v.toFixed(3))
+        .join(',');
+      return gatewayApi.getTrajectories(bbox);
+    },
+    enabled: stationId !== null && location !== null,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
   });
 }
 

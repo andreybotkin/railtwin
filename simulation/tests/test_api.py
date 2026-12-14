@@ -187,3 +187,6 @@ def test_station_schedule_tells_each_trains_direction(
     assert by_train[7]["origin"]["code"] == "BKK"
     assert by_train[7]["destination"]["name_th"] == "เชียงใหม่"
     assert by_train[8]["destination"]["code"] == "BKK"
+    assert by_train[7]["previous_station"]["code"] == "BKK"
+    assert by_train[7]["next_station"]["code"] == "CMI"
+    assert by_train[8]["next_station"]["code"] == "BKK"

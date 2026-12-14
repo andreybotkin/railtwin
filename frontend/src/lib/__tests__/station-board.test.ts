@@ -142,6 +142,7 @@ describe('buildStationBoard', () => {
     expect(service.status).toBe('at_station');
     expect(service.minutesUntil).toBeCloseTo(4);
     expect(formatClock(service.expectedMin)).toBe('10:25');
+    expect(service.arrivalMinutesUntil).toBeCloseTo(-1);
   });
 
   it('works with servers that send no terminals yet', () => {
@@ -183,5 +184,77 @@ describe('stationCodeFromHash', () => {
     expect(stationCodeFromHash('#st=BKK&x=1')).toBe('BKK');
     expect(stationCodeFromHash('#map')).toBeNull();
     expect(stationCodeFromHash('')).toBeNull();
+  });
+});
+
+describe('track directions', () => {
+  // A north–south line through HERE; FAR_NORTH lies beyond NORTH, and BRANCH
+  // leaves the line north-north-east, close enough to count as the same way.
+  const FAR_NORTH: StationRef = { id: 10, name: 'Far North', code: 'FN' };
+  const BRANCH: StationRef = { id: 11, name: 'Branch', code: 'BR' };
+  const where: Record<number, readonly [number, number]> = {
+    [HERE.id]: [100.5, 14.0],
+    [NORTH.id]: [100.5, 14.2],
+    [FAR_NORTH.id]: [100.5, 15.0],
+    [BRANCH.id]: [100.7, 14.4],
+    [SOUTH.id]: [100.5, 13.8],
+  };
+  const locate = (id: number) => where[id] ?? null;
+
+  function run(
+    id: number,
+    time: string,
+    previous: StationRef | null,
+    next: StationRef | null,
+    origin: StationRef,
+    destination: StationRef
+  ): Schedule {
+    return {
+      ...schedule(id, time, next ? time : null, origin, destination),
+      previous_station: previous,
+      next_station: next,
+    } as Schedule;
+  }
+
+  it('puts trains that leave the same way on one card', () => {
+    const board = buildStationBoard(
+      HERE.id,
+      [
+        run(1, '10:10', SOUTH, NORTH, SOUTH, FAR_NORTH),
+        run(2, '10:20', NORTH, SOUTH, FAR_NORTH, SOUTH),
+        run(3, '10:30', SOUTH, BRANCH, SOUTH, BRANCH),
+        // ends here, coming up from the south: it was heading north
+        run(4, '10:40', SOUTH, null, SOUTH, HERE),
+      ],
+      new Map(),
+      bkk(10, 0),
+      { locate }
+    );
+    const [north, south] = board.directions;
+    expect(board.directions).toHaveLength(2);
+    expect(north.services.map((s) => s.trainNumber)).toEqual(['1', '3', '4']);
+    expect(north.destinations.map((d) => d.code).sort()).toEqual(['BR', 'FN']);
+    expect(north.toward?.code).toBe('NT');
+    expect(north.from?.code).toBe('ST');
+    expect(north.bearing).toBeGreaterThan(0);
+    expect(north.bearing).toBeLessThan(45);
+    expect(south.services.map((s) => s.trainNumber)).toEqual(['2']);
+    expect(south.toward?.code).toBe('ST');
+  });
+
+  it('remembers the last train that left each way', () => {
+    const board = buildStationBoard(
+      HERE.id,
+      [
+        run(1, '09:40', SOUTH, NORTH, SOUTH, FAR_NORTH),
+        run(2, '09:50', SOUTH, NORTH, SOUTH, FAR_NORTH),
+        run(3, '10:30', SOUTH, NORTH, SOUTH, FAR_NORTH),
+      ],
+      new Map(),
+      bkk(10, 0),
+      { locate }
+    );
+    expect(board.directions[0].last?.trainNumber).toBe('2');
+    expect(board.directions[0].day).toHaveLength(3);
   });
 });

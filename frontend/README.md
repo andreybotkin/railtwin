@@ -36,6 +36,24 @@ The protocol is specified in
 state-update logic is pure and unit-tested
 (`src/lib/__tests__/trajectory-protocol.test.ts`).
 
+## Station board
+
+Selecting a station opens its board (`TrainInfo/StationInfoSheet.tsx`),
+and `#st=<station code>` links straight to it (`hooks/useStationDeepLink.ts`).
+`lib/station-board.ts` builds it from the station schedule:
+
+- Times are Bangkok wall-clock, whatever the browser's time zone.
+- Services are grouped by **track direction**: the compass bearing towards
+  each train's next stop, so trains to Chiang Mai and to Ubon share a card
+  while they share the line. Without `next_station` (older API) it falls
+  back to one card per destination.
+- A running train's trajectory anchors give its expected arrival and
+  departure, delay included; anything else is marked as timetable only.
+  The board fetches trajectories within ~1.2° of the station itself, since
+  the stream only carries the map viewport.
+- A line diagram shows trains approaching on each track within the hour,
+  and a 24-hour strip per direction shows the day's services.
+
 ## API types
 
 The REST types are **generated**, not written by hand:
@@ -70,7 +88,8 @@ src/
 │   ├── trajectory-interpolation.ts
 │   ├── route-line.ts        polyline measured once, queried in metres
 │   ├── consist-layout.ts    real-scale vehicle placement along the rail
-│   └── platforms.ts         3D station platforms snapped to the track
+│   ├── platforms.ts         3D station platforms snapped to the track
+│   └── station-board.ts     station board: track directions, live delays
 ├── messages/{en,th}.json    translations (next-intl, cookie-based locale)
 └── types/                   generated API types and domain aliases
 ```
