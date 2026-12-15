@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- PostGIS integration tests for the timetable load (idempotent reload,
+  rejected loads leave the timetable intact, alias integrity) and for the full
+  Redis reference snapshot; unit tests for the simulation worker.
+- Frontend component tests with Testing Library (info sheet, direction card,
+  map view controls) and Jest coverage thresholds.
+- `make integration` (throwaway PostGIS via Docker), `make manifests`
+  (kustomize, kubeconform, shellcheck, actionlint) and `make check-all`.
+- `SECURITY.md`, `CODE_OF_CONDUCT.md`, issue and pull request templates,
+  `CODEOWNERS`; OCI labels on the published images.
+
+### Changed
+
+- Images are built only in GitHub Actions and deployed as `:latest` from GHCR
+  with `imagePullPolicy: Always`; `deploy.sh --tag <sha>` remains the
+  rollback path ([ADR-0010](docs/adr/0010-ci-built-latest-images.md)).
+- CI is reduced to two jobs that guard `main`. Integration tests and the
+  frontend build run locally, CodeQL runs on `main` and weekly, and
+  documentation-only changes skip CI and releases. Dependabot runs monthly.
+- Python coverage ratchets raised: simulation 74, gateway 90,
+  raildatacollector 82, raildbsetup 48, railtwin-core 55.
+- Grafana alert rules for the timetable updater are worded in English.
+
 ## [2.0.0] - 2026-12
 
 Architecture overhaul: a CQRS read model, a shared kernel, contract-first

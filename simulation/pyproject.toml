@@ -43,7 +43,7 @@ source = ["app"]
 branch = true
 
 [tool.coverage.report]
-fail_under = 60  # ratchet: raise as coverage grows
+fail_under = 74  # ratchet: raise as coverage grows
 show_missing = true
 skip_covered = true
 exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]

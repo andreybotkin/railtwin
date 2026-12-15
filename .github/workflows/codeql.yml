@@ -1,9 +1,13 @@
 name: CodeQL
 
+# Runs on main and weekly rather than on every pull request, to save
+# GitHub Actions minutes; findings appear under Security > Code scanning.
 on:
-  pull_request:
   push:
     branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
   schedule:
     - cron: "17 4 * * 1"
 
@@ -14,6 +18,7 @@ jobs:
   analyze:
     name: Analyze ${{ matrix.language }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       security-events: write

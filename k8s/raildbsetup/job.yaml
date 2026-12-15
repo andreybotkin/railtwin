@@ -36,6 +36,7 @@ spec:
       containers:
         - name: raildbsetup
           image: railtwin/raildbsetup
+          imagePullPolicy: Always # "latest" is re-pulled on every rollout
           command: ["python", "-m", "app"]
           args: ["all"]
           envFrom:

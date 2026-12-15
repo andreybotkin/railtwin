@@ -1,25 +1,32 @@
 #!/usr/bin/env bash
 # Deploy RailTwin to the Kubernetes cluster of the current kubectl context.
 #
-#   ./deploy.sh                      # deploy the images tagged "latest"
-#   ./deploy.sh --tag 1a2b3c4        # deploy one immutable build (CI does this)
-#   ./deploy.sh --tag 1a2b3c4 --force-reload   # also reload all reference data
+#   ./deploy.sh                      # deploy the newest images from GHCR (CI does this)
+#   ./deploy.sh --force-reload       # also reload all reference data
+#   ./deploy.sh --tag 1a2b3c4        # pin one immutable build, e.g. to roll back
 #
-# Rolling back is deploying an older tag. Steps:
+# release.yml pushes every image as ghcr.io/<owner>/railtwin/<component> with
+# two tags: the commit SHA and "latest". Steps:
 #   1. check prerequisites (namespace, pre-provisioned secrets);
 #   2. remove objects that earlier versions created and this one replaces;
-#   3. render k8s/ with kustomize and pin every image to --tag;
+#   3. render k8s/ with kustomize (tag "latest", or every image pinned to --tag);
 #   4. replace the raildbsetup Job (Jobs are immutable) and apply everything;
-#   5. wait for the Job (migrations + reference data) and every rollout.
+#   5. wait for the Job (migrations + reference data);
+#   6. with "latest", restart the application Deployments so they pull the new
+#      images (imagePullPolicy: Always); a pinned tag rolls out by itself;
+#   7. wait for every rollout.
 # On failure the script prints pod state, events and recent logs.
 
 set -Eeuo pipefail
 
 readonly NAMESPACE="railway"
 readonly REGISTRY="${REGISTRY:-ghcr.io/andreybotkin/railtwin}"
-readonly ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly ROOT
 readonly REQUIRED_SECRETS=(ghcr-registry-secret postgres-secrets raildbsetup-secrets simulation-secrets)
 readonly DEPLOYMENTS=(postgres redis simulation-worker simulation-api gateway raildatacollector frontend)
+# Deployments that run RailTwin images (restarted to pull a new "latest").
+readonly APP_DEPLOYMENTS=(simulation-worker simulation-api gateway raildatacollector frontend)
 # Objects of the 1.x layout that 2.x replaced (safe to delete repeatedly).
 readonly LEGACY_OBJECTS=(
   deployment/simulation hpa/simulation-hpa
@@ -30,7 +37,7 @@ readonly LEGACY_OBJECTS=(
 tag="latest"
 force_reload=false
 
-usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; }
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
@@ -105,6 +112,13 @@ kubectl apply -f "$rendered"
 
 log "Waiting for migrations and reference data (job/raildbsetup)"
 wait_for_job raildbsetup 3600
+
+if [[ "$tag" == "latest" ]]; then
+  log "Restarting the application on the new images (after migrations)"
+  for deployment in "${APP_DEPLOYMENTS[@]}"; do
+    kube rollout restart "deployment/$deployment"
+  done
+fi
 
 log "Waiting for rollouts"
 for deployment in "${DEPLOYMENTS[@]}"; do

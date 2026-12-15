@@ -1,6 +1,7 @@
 # 0007. Deploy immutable SHA-tagged images; setup runs as a Job
 
-- Status: Accepted
+- Status: Superseded by [0010](0010-ci-built-latest-images.md) for the
+  deploy tag; setup still runs as a Job
 - Date: 2026-11
 
 ## Context

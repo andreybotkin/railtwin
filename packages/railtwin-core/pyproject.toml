@@ -42,7 +42,7 @@ source = ["railtwin_core"]
 branch = true
 
 [tool.coverage.report]
-fail_under = 50  # ratchet: raise as coverage grows
+fail_under = 55  # ratchet: raise as coverage grows
 show_missing = true
 skip_covered = true
 exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "\\.\\.\\."]

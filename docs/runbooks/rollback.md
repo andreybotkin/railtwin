@@ -1,7 +1,9 @@
 # Rollback
 
-Every release is an immutable image set tagged with its commit SHA, so a
-rollback is a deploy of the previous SHA.
+The cluster runs the `latest` images, and GHCR also keeps every release
+under its commit SHA. A rollback pins every image to the previous SHA. The
+next release returns the cluster to `latest`, so fix forward on `main`
+before you merge again.
 
 1. Find the previous release:
 
@@ -39,9 +41,7 @@ kubectl -n railway run raildbsetup-downgrade --rm -it --restart=Never \
 
 Take a backup first ([restore runbook](restore-backup.md#take-a-backup-now)).
 
-## Kubernetes-native alternative
+## Why not `kubectl rollout undo`
 
-For a single misbehaving Deployment, `kubectl -n railway rollout undo
-deployment/<name>` returns to its previous ReplicaSet immediately. Follow it
-with a proper `deploy.sh` of the previous SHA so the manifests and the
-cluster agree again.
+After a `latest` deploy the previous ReplicaSet names the same `:latest` tag,
+so `rollout undo` would pull the same image again. Use `deploy.sh --tag`.

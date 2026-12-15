@@ -43,6 +43,6 @@ dependencies are extras, so the gateway image carries no database driver:
 
 ```bash
 cd packages/railtwin-core
-uv run pytest --cov     # coverage gate 50 %
+uv run pytest --cov     # coverage gate 55 %
 uv run mypy src
 ```

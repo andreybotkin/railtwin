@@ -70,6 +70,6 @@ curl -X POST localhost:8001/api/v1/collect/delays
 ## Tests
 
 ```bash
-uv run pytest --cov     # coverage gate 80 %; TTS is replaced by a fake source
+uv run pytest --cov     # coverage gate 82 %; TTS is replaced by a fake source
 uv run mypy app
 ```

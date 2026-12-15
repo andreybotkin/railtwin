@@ -40,6 +40,7 @@ spec:
       containers:
         - name: api
           image: railtwin/simulation
+          imagePullPolicy: Always # "latest" is re-pulled on every rollout
           command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-server-header"]
           ports:
             - containerPort: 8000

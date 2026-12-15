@@ -1,20 +1,29 @@
-# Developer entry points. Every target mirrors a CI step, so `make check`
-# passing locally means the CI quality gate will pass too.
+# Developer entry points. CI calls these same targets, so `make check`
+# passing locally means the CI quality gate will pass too. `make integration`
+# and `make frontend-build` run locally only, to save GitHub Actions minutes.
 
 PYTHON_PACKAGES := packages/railtwin-core simulation gateway raildbsetup raildatacollector
 UV := UV_FROZEN=1 uv
+# Tools for `make manifests`, run as pinned containers so no local install is needed.
+KUSTOMIZE := registry.k8s.io/kustomize/kustomize:v5.8.1
+KUBECONFORM := ghcr.io/yannh/kubeconform:v0.7.0
+SHELLCHECK := koalaman/shellcheck:v0.11.0
+ACTIONLINT := rhysd/actionlint:1.7.12
 
 .DEFAULT_GOAL := help
-.PHONY: help install lint format typecheck architecture test test-integration \
-        openapi frontend-check check up down logs seed clean
+.PHONY: help install sync lint format typecheck architecture test integration \
+        manifests openapi frontend-types-check frontend-check frontend-build \
+        check check-all up down logs seed clean
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
-install: ## Create .venv with every workspace package, install frontend deps and git hooks
-	$(UV) sync --all-packages
+install: sync ## Create .venv with every workspace package, install frontend deps and git hooks
 	cd frontend && npm ci
 	$(UV) run pre-commit install
+
+sync: ## Install every workspace package into .venv from uv.lock
+	$(UV) sync --all-packages
 
 lint: ## Ruff lint and format check (whole repository), OpenAPI drift check
 	$(UV) run ruff check .
@@ -39,19 +48,33 @@ test: ## Unit tests with coverage gates for every Python package
 	@for pkg in $(PYTHON_PACKAGES); do \
 		echo "pytest $$pkg"; (cd $$pkg && $(UV) run pytest -q --cov) || exit 1; done
 
-test-integration: ## Migrate, seed and query a real PostGIS (needs DATABASE_URL, REDIS_URL)
-	cd raildbsetup && $(UV) run python -m app migrate && $(UV) run python -m app check
-	cd raildbsetup && $(UV) run python -m app all
-	cd simulation && $(UV) run pytest -m integration
+integration: ## Full load into a throwaway PostGIS, then the suites with integration coverage gates
+	./scripts/integration.sh
+
+manifests: ## Validate k8s/ (kustomize + kubeconform), shell scripts and workflows (Docker)
+	docker run --rm -v "$(CURDIR)/k8s:/k8s:ro" $(KUSTOMIZE) build /k8s \
+		| docker run --rm -i $(KUBECONFORM) -strict -summary -ignore-missing-schemas \
+			-kubernetes-version 1.31.0 -
+	docker run --rm -v "$(CURDIR):/mnt:ro" -w /mnt $(SHELLCHECK) deploy.sh scripts/*.sh
+	docker run --rm -v "$(CURDIR):/repo:ro" -w /repo $(ACTIONLINT)
 
 openapi: ## Regenerate docs/api/*.openapi.json and the frontend's generated types
 	$(UV) run python scripts/export_openapi.py
 	cd frontend && npm run generate:types
 
-frontend-check: ## Frontend lint, format, types, tests and production build
-	cd frontend && npm run lint && npm run format:check && npm run type-check && npm test && npm run build
+frontend-types-check: ## Generated API types match docs/api
+	cd frontend && npm run generate:types
+	git diff --exit-code -- frontend/src/types/generated
 
-check: lint typecheck architecture test frontend-check ## Everything CI runs except integration
+frontend-check: ## Frontend lint, format, types, and tests with coverage gates
+	cd frontend && npm run lint && npm run format:check && npm run type-check && npm run test:coverage
+
+frontend-build: ## Production build of the frontend (release.yml builds it inside the image)
+	cd frontend && NEXT_TELEMETRY_DISABLED=1 npm run build
+
+check: lint typecheck architecture test manifests frontend-types-check frontend-check ## The CI gate
+
+check-all: check integration frontend-build ## Everything, before a pull request
 
 up: ## Build and start the whole stack (http://localhost:3000)
 	docker compose up --build --detach

@@ -161,11 +161,20 @@ npm run dev                  # http://localhost:3000
 | `npm run lint` / `lint:fix`       | ESLint, zero warnings allowed             |
 | `npm run format` / `format:check` | Prettier (with the Tailwind plugin)       |
 | `npm run type-check`              | type check with TypeScript 7 (native)     |
-| `npm test` / `test:coverage`      | Jest (jsdom)                              |
+| `npm test` / `test:coverage`      | Jest (jsdom); coverage thresholds gate CI |
 | `npm run build` / `start`         | production build (`output: 'standalone'`) |
 | `npm run generate:types`          | regenerate API types from `docs/api/`     |
 
-`make frontend-check` at the repository root runs the whole gate as CI does.
+`make frontend-check` at the repository root runs the whole gate as CI does;
+`make frontend-build` runs the production build, which CI leaves to the
+image build in `release.yml`.
+
+**Tests.** Pure logic lives in `src/lib/` with tests in `src/lib/__tests__/`.
+Components are tested with Testing Library next to them
+(`__tests__/*.test.tsx`), rendered through `src/test/render.tsx` with the
+English messages. `src/test/setup.ts` stubs the browser APIs jsdom lacks.
+`jest.config.js` lets the ESM-only `next-intl` dependencies through the
+transform and holds the coverage thresholds.
 
 **Two TypeScripts.** `type-check` runs the native TypeScript 7 compiler
 (`typescript-7`, an npm alias): it is about ten times faster and keeps the

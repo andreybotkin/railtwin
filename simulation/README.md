@@ -135,7 +135,7 @@ uv run uvicorn app.main:app --reload         # terminal 2, http://localhost:8000
 ## Tests
 
 ```bash
-uv run pytest --cov                          # unit tests, coverage gate 60 %
+uv run pytest --cov                          # unit tests, coverage gate 74 %
 DATABASE_URL=… uv run pytest -m integration  # against a loaded PostGIS
 uv run mypy app && uv run lint-imports
 ```

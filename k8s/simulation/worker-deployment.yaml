@@ -43,6 +43,7 @@ spec:
       containers:
         - name: worker
           image: railtwin/simulation
+          imagePullPolicy: Always # "latest" is re-pulled on every rollout
           command: ["python", "-m", "app.worker"]
           ports:
             - containerPort: 9100

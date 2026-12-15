@@ -1,20 +1,24 @@
+# Monthly, grouped updates: one pull request per ecosystem keeps CI runs
+# (and GitHub Actions minutes) low.
 version: 2
 updates:
   - package-ecosystem: uv
     directory: /
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
     groups:
       python: { patterns: ["*"] }
   - package-ecosystem: npm
     directory: /frontend
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
     groups:
       frontend: { patterns: ["*"], update-types: [minor, patch] }
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
     groups:
       actions: { patterns: ["*"] }
   - package-ecosystem: docker
     directories: [/simulation, /gateway, /raildbsetup, /raildatacollector, /frontend]
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
+    groups:
+      images: { patterns: ["*"] }

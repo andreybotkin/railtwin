@@ -39,6 +39,7 @@ spec:
           # NEXT_PUBLIC_* values are compiled into the bundle at build time
           # (see the CI build args); runtime env would have no effect.
           image: railtwin/frontend
+          imagePullPolicy: Always # "latest" is re-pulled on every rollout
           ports:
             - containerPort: 3000
               name: http

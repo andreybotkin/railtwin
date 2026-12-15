@@ -42,6 +42,7 @@ spec:
       containers:
         - name: gateway
           image: railtwin/gateway
+          imagePullPolicy: Always # "latest" is re-pulled on every rollout
           ports:
             - containerPort: 8002
               name: http

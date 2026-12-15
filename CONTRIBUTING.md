@@ -1,10 +1,15 @@
 # Contributing
 
+Thank you for helping. By taking part you agree to the
+[code of conduct](CODE_OF_CONDUCT.md). Report security issues privately
+([SECURITY.md](SECURITY.md)), never in a public issue.
+
 ## Setup
 
 ```bash
 make install    # uv workspace, frontend dependencies, pre-commit hooks
-make check      # the CI gate, minus integration tests
+make check      # the CI gate
+make check-all  # the CI gate, the PostGIS integration suites and the frontend build
 ```
 
 Requirements: [uv](https://docs.astral.sh/uv/) ≥ 0.13 (it installs Python
@@ -17,7 +22,22 @@ Requirements: [uv](https://docs.astral.sh/uv/) ≥ 0.13 (it installs Python
    from behaviour changes.
 3. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/):
    `feat(gateway): send deltas per viewport`.
-4. Open a pull request. CI must be green; `main` deploys on merge.
+4. Run `make check-all` locally, then open a pull request. CI must be
+   green; `main` deploys on merge.
+
+### Local first, CI second
+
+GitHub Actions minutes are a budget, so CI runs only the gate that protects
+`main` (`make check`, in two jobs). The slower checks are your
+responsibility before you open a pull request:
+
+| Check | Command | Why it is local |
+|---|---|---|
+| PostGIS integration suites, with their own coverage gates | `make integration` | a database service and the full data load cost several minutes per run |
+| Frontend production build | `make frontend-build` | `release.yml` builds it anyway, inside the image |
+| Image builds | `docker compose build` | images are built once, on `main`, and pushed to GHCR |
+
+Pull requests that change only documentation do not run CI.
 
 ## Standards
 
@@ -26,7 +46,8 @@ Requirements: [uv](https://docs.astral.sh/uv/) ≥ 0.13 (it installs Python
 | Python style | ruff lint and format (`ruff.toml`) | pre-commit, CI |
 | Python types | `mypy --strict` for every package | CI |
 | Architecture | layer contracts in `pyproject.toml` | import-linter, CI |
-| Tests | coverage may not drop below each package's `fail_under` | pytest-cov, CI |
+| Tests | coverage may not drop below each package's `fail_under`, nor the frontend's `coverageThreshold` | pytest-cov, Jest, CI |
+| Integration | raildbsetup and simulation keep their higher gates when run against PostGIS | `make integration` (local) |
 | TypeScript | ESLint (zero warnings), Prettier, `tsc --noEmit` | pre-commit, CI |
 | Secrets | none in the repository, ever | gitleaks (pre-commit, CI) |
 | Language | code, comments, docs and commit messages in English | review |
@@ -59,12 +80,16 @@ Contracts between processes live in `packages/railtwin-core`
 
 - Unit tests sit next to each package (`<package>/tests`) and must not need
   a network, a database or Redis; use the fakes in each `conftest.py`.
-- Tests that need PostGIS are marked `@pytest.mark.integration` and run in
-  the CI integration job (`make test-integration` locally, with
-  `DATABASE_URL` and `REDIS_URL` set).
+- Tests that need PostGIS are marked `@pytest.mark.integration` and skip
+  without `DATABASE_URL`. `make integration` starts a throwaway PostGIS,
+  migrates it, runs the full reference-data load and then both suites; set
+  `DATABASE_URL` to use an existing database instead. The tests write only
+  inside transactions that are rolled back.
 - Frontend logic worth testing lives in pure modules under `src/lib/`
   (protocol, interpolation, timelines) with Jest tests in
-  `src/lib/__tests__/`.
+  `src/lib/__tests__/`. Components are tested with Testing Library next to
+  them (`__tests__/*.test.tsx`), rendered through `src/test/render.tsx`,
+  which supplies the English messages.
 
 ## Review checklist
 

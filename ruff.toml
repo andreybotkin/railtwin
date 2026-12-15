@@ -36,6 +36,9 @@ ignore = [
 "**/tests/**/*.py" = ["S101", "PLR2004", "S105", "S106", "PLC0415", "TC"]
 # Offline data tools: progress goes to stdout, long literals are data.
 "**/scripts/*.py" = ["T201", "E501", "ASYNC240"]
+# Operator scripts run by hand against the cluster: they report on stdout
+# and call kubectl from PATH with fixed arguments.
+"k8s/**/*.py" = ["T201", "S603", "S607"]
 # FastAPI resolves parameter annotations at runtime (dependency injection), so
 # imports used only in route signatures must stay real imports.
 "**/app/api/**/*.py" = ["TC001", "TC002", "TC003"]

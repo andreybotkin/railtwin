@@ -1,9 +1,23 @@
-# Quality gate for every pull request; also called by release.yml before any
-# image is built. Python jobs share one uv workspace and one lock file.
+# Quality gate for every pull request; release.yml also calls it before any
+# image is built.
+#
+# GitHub Actions minutes are a budget, so this workflow runs only the checks
+# that guard `main`. It uses two jobs (billing rounds each job up to a whole
+# minute), and every step calls the same `make` target a contributor runs
+# locally. Slower suites run locally before a pull request (see
+# CONTRIBUTING.md):
+#   make integration     PostGIS integration tests with their coverage gates
+#   make frontend-build  production build of the frontend
+# Images are built and scanned once, on `main`, by release.yml.
 name: CI
 
 on:
   pull_request:
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "LICENSE"
+      - ".github/ISSUE_TEMPLATE/**"
   workflow_call:
 
 permissions:
@@ -15,109 +29,41 @@ concurrency:
 
 env:
   UV_VERSION: "0.13.15"
-  UV_FROZEN: "1"
   PYTHON_VERSION: "3.14"
 
 jobs:
-  lint:
-    name: Lint (ruff, secrets)
+  python:
+    name: Python, manifests, secrets
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # gitleaks scans the commit range
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: ${{ env.UV_VERSION }}
-          python-version: ${{ env.PYTHON_VERSION }}
-          enable-cache: true
-      - run: uv sync --all-packages
-      - run: uv run ruff check --output-format=github .
-      - run: uv run ruff format --check .
-      - name: OpenAPI documents are up to date
-        run: uv run python scripts/export_openapi.py --check
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  python:
-    name: ${{ matrix.package }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { package: packages/railtwin-core, sources: src, contracts: false }
-          - { package: simulation, sources: app, contracts: true }
-          - { package: gateway, sources: app, contracts: false }
-          - { package: raildbsetup, sources: app, contracts: true }
-          - { package: raildatacollector, sources: app, contracts: false }
-    defaults:
-      run:
-        working-directory: ${{ matrix.package }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
           python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: true
-      - run: uv sync --all-packages
+      - run: make sync
+      - name: Lint (ruff) and OpenAPI drift
+        run: make lint
       - name: Type check (mypy --strict)
-        run: uv run mypy ${{ matrix.sources }}
+        run: make typecheck
       - name: Architecture contracts (import-linter)
-        if: matrix.contracts
-        run: uv run lint-imports
-      - name: Unit tests
-        run: uv run pytest --cov --cov-report=term-missing:skip-covered
-
-  integration:
-    name: Integration (PostGIS + Redis)
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgis/postgis:18-3.6
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: railway_db
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
-      redis:
-        image: redis:8-alpine
-        ports: ["6379:6379"]
-        options: >-
-          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
-    env:
-      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/railway_db
-      REDIS_URL: redis://localhost:6379/0
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: ${{ env.UV_VERSION }}
-          python-version: ${{ env.PYTHON_VERSION }}
-          enable-cache: true
-      - run: uv sync --all-packages
-      - name: Migrations apply cleanly and match the ORM models
-        working-directory: raildbsetup
-        run: |
-          uv run python -m app migrate
-          uv run python -m app check
-      - name: Full reference-data load
-        working-directory: raildbsetup
-        run: uv run python -m app all
-      - name: Simulation reads the loaded database
-        working-directory: simulation
-        run: uv run pytest -m integration
+        run: make architecture
+      - name: Unit tests with coverage gates
+        run: make test
+      - name: Kubernetes manifests, shell scripts, workflows
+        run: make manifests
 
   frontend:
     name: Frontend
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -126,47 +72,8 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+        working-directory: frontend
       - name: Generated API types match docs/api
-        run: |
-          npm run generate:types
-          git diff --exit-code -- src/types/generated
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm run type-check
-      - run: npm test -- --coverage
-      - run: npm run build
-        env:
-          NEXT_TELEMETRY_DISABLED: "1"
-
-  manifests:
-    name: Kubernetes manifests and scripts
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Render with kustomize and validate against the API schemas
-        run: |
-          kubectl kustomize k8s > rendered.yaml
-          docker run --rm -v "$PWD:/work:ro" ghcr.io/yannh/kubeconform:v0.7.0 \
-            -strict -summary -ignore-missing-schemas \
-            -kubernetes-version 1.31.0 /work/rendered.yaml
-      - name: Lint shell scripts
-        run: shellcheck deploy.sh
-
-  images:
-    name: Image ${{ matrix.component }}
-    # Pull requests only prove the images build; release.yml pushes them.
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        component: [simulation, gateway, raildbsetup, raildatacollector, frontend]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ${{ matrix.component == 'frontend' && 'frontend' || '.' }}
-          file: ${{ matrix.component }}/Dockerfile
-          push: false
-          cache-from: type=gha,scope=${{ matrix.component }}
+        run: make frontend-types-check
+      - name: Lint, format, types and tests with coverage gates
+        run: make frontend-check

@@ -2,19 +2,21 @@
 
 ## Routine release
 
-Merging to `main` deploys automatically (`release.yml`). To deploy by hand,
-for example a commit that is already built:
+Merging to `main` deploys automatically (`release.yml`). Images are built
+only in GitHub Actions and pushed to GHCR as
+`ghcr.io/<owner>/railtwin/<component>`, tagged with the commit SHA and
+`latest`. The cluster runs `latest` with `imagePullPolicy: Always`. To deploy
+by hand:
 
 ```bash
-./deploy.sh --tag <git-sha>
+./deploy.sh                 # the newest images in GHCR
+./deploy.sh --tag <git-sha> # one specific build (see rollback.md)
 ```
 
-The script pins every image to the tag, recreates the `raildbsetup` job,
-applies the manifests, waits for the job and every rollout, and prints pod
-state, events and logs if anything fails.
-
-Images must exist in GHCR for that SHA; they are pushed by the `images` job of
-`release.yml`.
+The script recreates the `raildbsetup` job, applies the manifests, waits for
+the job (migrations come first), restarts the application Deployments so they
+pull the new `latest` images, waits for every rollout, and prints pod state,
+events and logs if anything fails.
 
 ## Reloading reference data
 
@@ -22,7 +24,7 @@ The setup job is idempotent and, by default, leaves loaded data alone. When a
 release ships corrected KML, station aliases or timetables, replace the data:
 
 ```bash
-./deploy.sh --tag <git-sha> --force-reload
+./deploy.sh --force-reload
 ```
 
 or, from GitHub, run the *Release* workflow manually with `force_reload`

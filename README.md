@@ -26,10 +26,12 @@ limits, and live delays scraped from SRT's tracking service.
 - **Contract-first.** OpenAPI and AsyncAPI documents are generated or written
   alongside the code, and the frontend's TypeScript types are generated from
   them; CI fails on drift.
-- **Enforced architecture.** Layer contracts (import-linter), `mypy --strict`,
-  coverage gates and an integration suite against PostGIS run on every PR.
-- **Production hardening.** Immutable SHA-tagged images, non-root read-only
-  containers, default-deny NetworkPolicies, Trivy scanning, nightly backups.
+- **Enforced architecture.** Layer contracts (import-linter), `mypy --strict`
+  and coverage gates run on every PR; an integration suite runs against a
+  real PostGIS.
+- **Production hardening.** Images built only in CI and kept in GHCR under
+  the commit SHA, non-root read-only containers, default-deny
+  NetworkPolicies, Trivy scanning, nightly backups.
 
 ## Architecture at a glance
 
@@ -86,7 +88,8 @@ Requirements: [uv](https://docs.astral.sh/uv/) ≥ 0.13, Node.js 26 LTS (see
 
 ```bash
 make install          # uv workspace (.venv), frontend deps, pre-commit hooks
-make check            # everything CI runs except the integration suite
+make check            # the CI gate
+make check-all        # plus the PostGIS integration suites and the frontend build
 make help             # all targets
 ```
 
@@ -97,16 +100,21 @@ make help             # all targets
 | Type check (strict) | `make typecheck` |
 | Layer contracts | `make architecture` |
 | Unit tests with coverage gates | `make test` |
-| Integration tests (needs PostGIS + Redis) | `make test-integration` |
+| Integration tests on a throwaway PostGIS (Docker) | `make integration` |
+| Kubernetes manifests, shell scripts, workflows | `make manifests` |
 | Regenerate OpenAPI documents and frontend types | `make openapi` |
 | Frontend gate | `make frontend-check` |
+| The CI gate | `make check` |
+| Everything, before a pull request | `make check-all` |
 
 To run a single service from source against the Compose databases, start
 `postgres` and `redis` with `docker compose up -d postgres redis` and follow
 that service's README.
 
 Contribution rules (branching, commits, review checklist) are in
-[CONTRIBUTING.md](CONTRIBUTING.md).
+[CONTRIBUTING.md](CONTRIBUTING.md); participation follows the
+[code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately as
+described in [SECURITY.md](SECURITY.md).
 
 ## API
 
@@ -121,13 +129,16 @@ the collector's manual trigger) are reachable only inside the cluster.
 
 ## Deployment
 
-Pushes to `main` run [`release.yml`](.github/workflows/release.yml): the full
-CI gate, image builds with a Trivy scan, a push to GHCR tagged with the commit
-SHA, then `./deploy.sh --tag <sha>` against the K3s cluster.
+Pushes to `main` run [`release.yml`](.github/workflows/release.yml): the CI
+gate, image builds with a Trivy scan, and a push to GHCR
+(`ghcr.io/<owner>/railtwin/<component>`) tagged with the commit SHA and
+`latest`. Then `./deploy.sh` rolls the K3s cluster onto the `latest` images.
+Images are never built on a workstation or in the cluster.
 
 ```bash
-./deploy.sh --tag <git-sha>                # deploy a specific build
-./deploy.sh --tag <git-sha> --force-reload # also rebuild reference data
+./deploy.sh                   # deploy the latest images from GHCR
+./deploy.sh --force-reload    # also rebuild reference data
+./deploy.sh --tag <git-sha>   # pin one build, e.g. to roll back
 ```
 
 First-time cluster setup, rollback, data reload and backup restore are
@@ -145,7 +156,7 @@ covered in the [runbooks](docs/runbooks/).
 ├── frontend/                 Next.js application
 ├── k8s/                      kustomize manifests (namespace railway)
 ├── docs/                     architecture decisions, API specs, runbooks, design notes
-├── scripts/                  repository tooling (OpenAPI export)
+├── scripts/                  repository tooling (OpenAPI export, integration run)
 ├── docker-compose.yaml       local stack
 ├── deploy.sh                 cluster deployment
 └── Makefile                  developer entry points

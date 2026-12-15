@@ -251,10 +251,11 @@ railway
 └── NetworkPolicies     default deny, one allow-list per workload
 ```
 
-- **Immutable images.** CI pushes `ghcr.io/…/railtwin/<component>:<git-sha>`;
-  `deploy.sh --tag <sha>` renders kustomize with that tag, so a rollout is
-  reproducible and a rollback is redeploying an older SHA
-  ([ADR-0007](docs/adr/0007-immutable-image-deploys.md)).
+- **Images from CI only.** `release.yml` pushes
+  `ghcr.io/…/railtwin/<component>` tagged with the commit SHA and `latest`;
+  the cluster runs `latest` (`imagePullPolicy: Always`), and a rollback pins
+  an older SHA with `deploy.sh --tag <sha>`
+  ([ADR-0010](docs/adr/0010-ci-built-latest-images.md)).
 - **Setup as a Job.** `raildbsetup` is idempotent and runs on every deploy;
   `deploy.sh` fails the release if it fails. Application pods roll out in
   parallel and keep serving the previous data until the job publishes a new
@@ -271,23 +272,26 @@ Operational procedures are in [docs/runbooks/](docs/runbooks/).
 
 ```mermaid
 flowchart LR
+    local["Local, before a PR:<br/>make check-all<br/>(integration on PostGIS,<br/>next build)"] -.-> pr
     pr[Pull request] --> ci
     main[Push to main] --> ci
-    subgraph ci["ci.yml (reusable)"]
-        lint["ruff, OpenAPI drift,<br/>gitleaks"]
-        py["mypy --strict, import-linter,<br/>pytest + coverage gates (×5)"]
-        it["integration:<br/>PostGIS + Redis"]
-        fe["eslint, prettier, tsc,<br/>jest, next build"]
-        k8s["kustomize + kubeconform,<br/>shellcheck"]
+    subgraph ci["ci.yml (reusable, 2 jobs)"]
+        py["ruff, OpenAPI drift, gitleaks,<br/>mypy --strict, import-linter,<br/>pytest + coverage gates,<br/>kubeconform, shellcheck, actionlint"]
+        fe["generated types, eslint,<br/>prettier, tsc, jest + coverage gates"]
     end
-    ci --> images["build images<br/>Trivy (CRITICAL)<br/>push :sha, :latest"]
-    images --> deploy["deploy.sh --tag sha<br/>(environment: production)"]
+    ci --> images["build images in Actions<br/>Trivy (CRITICAL)<br/>push to GHCR :sha, :latest"]
+    images --> deploy["deploy.sh: pull :latest<br/>(environment: production)"]
     deploy --> notify[Telegram]
 ```
 
-Actions are pinned by commit SHA and kept current by Dependabot, which also
-tracks the uv, npm and Docker ecosystems. CodeQL scans Python, TypeScript
-and the workflows.
+GitHub Actions minutes are treated as a budget. CI runs only the gate that
+protects `main`, in two jobs, and every step is a `make` target. The
+PostGIS integration suites and the frontend production build run locally
+(`make check-all`); images are built once, on `main`. Documentation-only
+changes run neither CI nor a release. Actions are pinned by commit SHA and
+kept current by monthly, grouped Dependabot updates, which also cover the uv,
+npm and Docker ecosystems. CodeQL scans Python, TypeScript and the workflows
+on `main` and weekly.
 
 ## 9. Cross-cutting concerns
 

@@ -40,7 +40,7 @@ while `ghcr-registry-secret`, `postgres-secrets`, `raildbsetup-secrets` or
 ## 2. First deploy
 
 ```bash
-./deploy.sh --tag <git-sha-of-a-built-release>
+./deploy.sh   # the latest images that release.yml pushed to GHCR
 ```
 
 The first run creates the volumes, starts PostgreSQL, and runs the

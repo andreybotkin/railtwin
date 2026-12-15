@@ -4,7 +4,7 @@ The `postgres-backup` CronJob writes a `pg_dump` (custom format) to the
 `postgres-backups` volume every night at 02:30 UTC and keeps the last seven.
 
 > Reference data can always be regenerated from the images:
-> `./deploy.sh --tag <sha> --force-reload`. Restoring a dump is faster and
+> `./deploy.sh --force-reload`. Restoring a dump is faster and
 > also recovers anything loaded by hand.
 
 ## List backups

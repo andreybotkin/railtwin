@@ -85,8 +85,8 @@ Grafana alert rules for both queries live in folder `RAILTWIN`, group
 
 | Rule | Fires when | Severity |
 |---|---|---|
-| RailTwin: сбой обновления расписания | any `level=error` line in the last hour; label `event` says which | critical |
-| RailTwin: расписание не обновлялось 8 дней | no `succeeded` / `no_changes` event for 8 days (Loki keeps 14) | warning |
+| RailTwin: timetable update failed | any `level=error` line in the last hour; label `event` says which | critical |
+| RailTwin: timetable not updated for 8 days | no `succeeded` / `no_changes` event for 8 days (Loki keeps 14) | warning |
 
 They are created by [`grafana_alert_rules.py`](grafana_alert_rules.py), which
 is idempotent. Pass `--receiver "<contact point>"` to route the rules to a

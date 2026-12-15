@@ -105,7 +105,7 @@ models it migrates are the shared ORM models in
 cd raildbsetup
 uv run alembic revision --autogenerate -m "add something"
 uv run python -m app migrate
-uv run python -m app check      # what CI runs against a fresh PostGIS
+uv run python -m app check      # what `make integration` runs against a fresh PostGIS
 ```
 
 ## Configuration
@@ -132,9 +132,14 @@ uv run python -m app all
 ## Tests
 
 ```bash
-uv run pytest --cov     # unit tests, coverage gate 40 %
+uv run pytest --cov     # unit tests, coverage gate 48 %
 uv run mypy app && uv run lint-imports
 ```
 
-The integration job in CI runs `migrate`, `check` and `all` against a real
-PostGIS before the simulation integration tests.
+`make integration` (from the repository root) starts a throwaway PostGIS,
+runs `migrate`, `check` and `all` against it, then the test suites of this
+package and of simulation, integration tests included. The integration tests
+in `tests/integration/` reload the timetable inside a rolled-back transaction.
+They check that a reload is idempotent, that a rejected load leaves the
+previous timetable in place, and that every station alias resolves. It runs
+locally, not in CI.

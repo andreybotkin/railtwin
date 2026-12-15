@@ -1,0 +1,44 @@
+name: Bug report
+description: Something on the map, in the API or in a service does not work as documented.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open https://rthfi.com
+        2. Select train 7
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Frontend (map, panels)
+        - Public API / WebSocket (gateway)
+        - Simulation (positions, delays, timetables)
+        - Reference data (stations, tracks)
+        - Deployment / Kubernetes
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser and device
+      placeholder: Firefox 150 on Android
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, logs or request ids
+      description: The `X-Request-ID` response header helps find the server logs.

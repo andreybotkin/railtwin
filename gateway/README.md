@@ -123,6 +123,6 @@ still works, because those are the only requests the gateway forwards.
 ## Tests
 
 ```bash
-uv run pytest --cov     # coverage gate 85 %
+uv run pytest --cov     # coverage gate 90 %
 uv run mypy app
 ```
