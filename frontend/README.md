@@ -145,7 +145,7 @@ The production image receives them as Docker build arguments.
 
 ## Development
 
-Node.js 22 (`.nvmrc`). The gateway must be reachable at
+Node.js 26 LTS (`.nvmrc`). The gateway must be reachable at
 `NEXT_PUBLIC_API_URL` and allow `http://localhost:3000` in its
 `CORS_ORIGINS`; `docker compose up gateway` from the repository root starts
 it with everything it needs.
@@ -160,16 +160,23 @@ npm run dev                  # http://localhost:3000
 | --------------------------------- | ----------------------------------------- |
 | `npm run lint` / `lint:fix`       | ESLint, zero warnings allowed             |
 | `npm run format` / `format:check` | Prettier (with the Tailwind plugin)       |
-| `npm run type-check`              | `tsc --noEmit`                            |
+| `npm run type-check`              | type check with TypeScript 7 (native)     |
 | `npm test` / `test:coverage`      | Jest (jsdom)                              |
 | `npm run build` / `start`         | production build (`output: 'standalone'`) |
 | `npm run generate:types`          | regenerate API types from `docs/api/`     |
 
 `make frontend-check` at the repository root runs the whole gate as CI does.
 
+**Two TypeScripts.** `type-check` runs the native TypeScript 7 compiler
+(`typescript-7`, an npm alias): it is about ten times faster and keeps the
+code ready for it. Next.js, typescript-eslint and openapi-typescript still
+need the JavaScript API of TypeScript 6 (`typescript`), which TypeScript 7
+does not ship yet; `npm run build` type-checks with it too. Drop the alias
+once those tools support TypeScript 7.
+
 ## Production image
 
-Multi-stage build on `node:22-alpine`: `npm ci --ignore-scripts`, `next
+Multi-stage build on `node:26-alpine`: `npm ci --ignore-scripts`, `next
 build`, then only the standalone server and static assets are copied into a
 non-root runtime image. The app sends security headers (`nosniff`,
 `SAMEORIGIN` framing, referrer and permissions policies, HSTS) from

@@ -81,7 +81,7 @@ The basemap (OpenFreeMap vector tiles, Esri imagery) needs no API key.
 
 ## Development
 
-Requirements: [uv](https://docs.astral.sh/uv/) ≥ 0.11, Node.js 22 (see
+Requirements: [uv](https://docs.astral.sh/uv/) ≥ 0.13, Node.js 26 LTS (see
 `frontend/.nvmrc`), Docker.
 
 ```bash

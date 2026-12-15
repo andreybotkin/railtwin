@@ -8,7 +8,7 @@
 
 ARG PYTHON_VERSION=3.14
 
-FROM ghcr.io/astral-sh/uv:0.11.0 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.15 AS uv
 
 # --------------------------------------------------------------------------- #
 # Builder: resolve the locked dependency set into /app/.venv                  #

@@ -22,11 +22,7 @@ const RECENT_MIN = 180;
 const SAME_DIRECTION_DEG = 50;
 
 export type ServiceStatus =
-  | 'at_station'
-  | 'due'
-  | 'upcoming'
-  | 'departed'
-  | 'arrived';
+  'at_station' | 'due' | 'upcoming' | 'departed' | 'arrived';
 
 export interface StationRef {
   id: number;

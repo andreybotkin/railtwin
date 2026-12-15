@@ -15,8 +15,8 @@
  * Clock times are Bangkok time (`lib/time`), like the timetable, whatever
  * the browser's time zone.
  *
- * The live speed and countdown tick twice per second via an internal tick
- * counter that re-derives the interpolated frame; we deliberately *don't*
+ * The live speed and countdown tick twice per second through a clock held
+ * in state that re-derives the interpolated frame; we deliberately *don't*
  * subscribe to the rAF loop here to keep the component cheap.
  */
 
@@ -219,23 +219,18 @@ export default function TrainInfoSheet() {
   const selectTrain = useRailwayStore((s) => s.selectTrain);
   const { data: stopSequence } = useStopSequence(selectedTrainId);
 
-  const [tick, setTick] = useState(0);
+  // The clock the panel shows: ticks twice a second while a train is open.
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const open = trajectory !== null;
   useEffect(() => {
-    if (!trajectory) return;
-    const id = window.setInterval(() => setTick((t) => t + 1), 500);
+    if (!open) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 500);
     return () => window.clearInterval(id);
-  }, [trajectory]);
+  }, [open]);
 
   const liveFrame = useMemo(
-    () => (trajectory ? getTrajectoryFrameAt(Date.now(), trajectory) : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [trajectory, tick]
-  );
-
-  const nowMs = useMemo(
-    () => Date.now(),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tick]
+    () => (trajectory ? getTrajectoryFrameAt(nowMs, trajectory) : null),
+    [trajectory, nowMs]
   );
 
   const { stops: timelineStops, activeIndex } = useMemo(

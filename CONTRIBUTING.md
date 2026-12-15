@@ -7,8 +7,8 @@ make install    # uv workspace, frontend dependencies, pre-commit hooks
 make check      # the CI gate, minus integration tests
 ```
 
-Requirements: [uv](https://docs.astral.sh/uv/) ≥ 0.11 (it installs Python
-3.14), Node.js 22, Docker for the local stack and integration tests.
+Requirements: [uv](https://docs.astral.sh/uv/) ≥ 0.13 (it installs Python
+3.14), Node.js 26 LTS, Docker for the local stack and integration tests.
 
 ## Workflow
 
