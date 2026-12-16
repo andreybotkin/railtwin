@@ -81,6 +81,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   skips its major updates; type checking stays on TypeScript 7.
 - `deploy.sh` no longer pipes into `grep -q` under `pipefail` (SC2337), which
   could miss an image-pull failure.
+- A gateway test gave the trajectory broadcaster only 2 s to warm up, which
+  failed on a slow CI runner; it now allows 10 s and says why it failed.
 - The map attribution named CARTO tiles; the basemap is OpenFreeMap.
 - Removed the unused `NEXT_PUBLIC_CARTO_API_KEY` from `.env.example`.
 
