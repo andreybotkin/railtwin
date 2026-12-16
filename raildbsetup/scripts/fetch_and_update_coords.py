@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.15"
 # dependencies = ["requests>=2.32"]
 # ///
 """Refresh station coordinates from the OpenStreetMap Overpass API.

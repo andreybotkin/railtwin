@@ -20,7 +20,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Annotated
 
-import httpx
+import httpx2
 from fastapi import (
     APIRouter,
     FastAPI,
@@ -115,7 +115,7 @@ class GatewayState:
     settings: Settings
     read_model: ReadModel
     broadcaster: TrajectoryBroadcaster
-    upstream: httpx.AsyncClient
+    upstream: httpx2.AsyncClient
     viewport: ViewportFilter
     map_cache: MapCache
     open_sessions: int = 0
@@ -301,10 +301,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             read_model,
             refresh_interval=settings.trajectory_refresh_interval_seconds,
         )
-        upstream = httpx.AsyncClient(
+        upstream = httpx2.AsyncClient(
             base_url=settings.simulation_url,
             timeout=settings.upstream_timeout_seconds,
-            limits=httpx.Limits(max_connections=100, max_keepalive_connections=20),
+            limits=httpx2.Limits(max_connections=100, max_keepalive_connections=20),
         )
         app.state.gateway = GatewayState(
             settings=settings,

@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-import httpx
+import httpx2
 from fastapi import HTTPException, Request, Response, status
 
 from railtwin_core.observability import get_logger
@@ -56,7 +56,9 @@ def _forward_headers(
     return forwarded
 
 
-async def proxy_get(client: httpx.AsyncClient, path: str, request: Request) -> Response:
+async def proxy_get(
+    client: httpx2.AsyncClient, path: str, request: Request
+) -> Response:
     validate_public_path(path)
     try:
         upstream = await client.get(
@@ -66,12 +68,12 @@ async def proxy_get(client: httpx.AsyncClient, path: str, request: Request) -> R
                 request.headers, request.headers.get(REQUEST_ID_HEADER)
             ),
         )
-    except httpx.TimeoutException:
+    except httpx2.TimeoutException:
         logger.warning("upstream_timeout", path=path)
         raise HTTPException(
             status.HTTP_504_GATEWAY_TIMEOUT, "Upstream timeout"
         ) from None
-    except httpx.TransportError as exc:
+    except httpx2.TransportError as exc:
         logger.warning("upstream_unavailable", path=path, error=repr(exc))
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY, "Upstream unavailable"

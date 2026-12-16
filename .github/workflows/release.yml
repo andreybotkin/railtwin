@@ -182,7 +182,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e # v5.2.0
         with:
-          version: v1.34.1
+          version: v1.37.4
       - name: Configure cluster access
         env:
           KUBECONFIG_B64: ${{ secrets.KUBECONFIG }}

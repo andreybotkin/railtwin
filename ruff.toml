@@ -1,6 +1,6 @@
 # Shared Ruff configuration for every Python package in the repository.
 line-length = 88
-target-version = "py314"
+target-version = "py315"
 extend-exclude = ["**/alembic/versions/*.py"]
 
 [lint]

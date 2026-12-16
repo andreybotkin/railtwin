@@ -1,4 +1,4 @@
-import httpx
+import httpx2
 from fastapi import APIRouter, FastAPI
 
 from railtwin_core.observability.health import health_router
@@ -21,9 +21,9 @@ def _app(*, ready: bool = True) -> FastAPI:
     return app
 
 
-def _client(app: FastAPI) -> httpx.AsyncClient:
-    return httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://t"
+def _client(app: FastAPI) -> httpx2.AsyncClient:
+    return httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app), base_url="http://t"
     )
 
 

@@ -5,9 +5,9 @@
 PYTHON_PACKAGES := packages/railtwin-core simulation gateway raildbsetup raildatacollector
 UV := UV_FROZEN=1 uv
 # Tools for `make manifests`, run as pinned containers so no local install is needed.
-KUSTOMIZE := registry.k8s.io/kustomize/kustomize:v5.8.1
-KUBECONFORM := ghcr.io/yannh/kubeconform:v0.7.0
-SHELLCHECK := koalaman/shellcheck:v0.11.0
+KUSTOMIZE := registry.k8s.io/kustomize/kustomize:v5.8.3
+KUBECONFORM := ghcr.io/yannh/kubeconform:v0.8.0
+SHELLCHECK := koalaman/shellcheck:v0.12.0
 ACTIONLINT := rhysd/actionlint:1.7.12
 
 .DEFAULT_GOAL := help
@@ -54,10 +54,10 @@ integration: ## Full load into a throwaway PostGIS, then the suites with integra
 manifests: ## Validate k8s/ (kustomize + kubeconform), shell scripts and workflows (Docker)
 	docker run --rm -v "$(CURDIR)/k8s:/k8s:ro" $(KUSTOMIZE) build /k8s \
 		| docker run --rm -i $(KUBECONFORM) -strict -summary -ignore-missing-schemas \
-			-kubernetes-version 1.31.0 -
+			-kubernetes-version 1.37.0 -
 	@# The timetable updater is applied on its own (k8s/timetable-updater/apply.sh).
 	docker run --rm -v "$(CURDIR)/k8s/timetable-updater:/m:ro" $(KUBECONFORM) -strict -summary \
-		-ignore-missing-schemas -kubernetes-version 1.31.0 /m/cronjob.yaml /m/rbac.yaml /m/networkpolicy.yaml
+		-ignore-missing-schemas -kubernetes-version 1.37.0 /m/cronjob.yaml /m/rbac.yaml /m/networkpolicy.yaml
 	docker run --rm -v "$(CURDIR):/mnt:ro" -w /mnt $(SHELLCHECK) deploy.sh scripts/*.sh k8s/*/*.sh
 	docker run --rm -v "$(CURDIR):/repo:ro" -w /repo $(ACTIONLINT)
 
