@@ -1,0 +1,23 @@
+# The namespace policy allows egress to 443 (thaitrainguide.com, in-cluster
+# services). k3s serves the Kubernetes API on the nodes' port 6443, which the
+# updater also needs.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: timetable-updater-egress-apiserver
+  namespace: railway
+  labels:
+    app.kubernetes.io/name: timetable-updater
+    app.kubernetes.io/part-of: railtwin
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: timetable-updater
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.168.1.0/24
+      ports:
+        - port: 6443
+          protocol: TCP

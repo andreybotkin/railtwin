@@ -1,14 +1,19 @@
 /**
  * Zustand store for the live railway scene.
  *
- * Holds the map topology snapshot, the current trajectory dictionary (keyed
+ * Holds the map topology snapshot with its station index, the current trajectory dictionary (keyed
  * by train id), the selected train, and the viewport bbox. Everything the
- * MapLibre layers and info sheet need, so they can subscribe to narrow
+ * map layers and info sheet need, so they can subscribe to narrow
  * slices of state rather than ping-ponging props.
  */
 
 import { create } from 'zustand';
 
+import {
+  buildStationIndex,
+  EMPTY_STATION_INDEX,
+  type StationIndex,
+} from '@/lib/station-index';
 import type { MapSnapshot, Trajectory } from '@/types';
 
 /**
@@ -24,16 +29,52 @@ export interface FlyToTarget {
   nonce: number;
 }
 
+export type MapMode = '3d' | '2d';
+
+export interface MapViewSettings {
+  mode: MapMode;
+  /** Extruded OpenStreetMap buildings at street zoom. */
+  buildings: boolean;
+}
+
+const VIEW_SETTINGS_KEY = 'rt-map-settings';
+const DEFAULT_VIEW_SETTINGS: MapViewSettings = { mode: '3d', buildings: true };
+
+function loadViewSettings(): MapViewSettings {
+  if (typeof window === 'undefined') return DEFAULT_VIEW_SETTINGS;
+  try {
+    const raw = JSON.parse(localStorage.getItem(VIEW_SETTINGS_KEY) ?? '{}');
+    return {
+      mode: raw.mode === '2d' ? '2d' : '3d',
+      buildings: raw.buildings !== false,
+    };
+  } catch {
+    return DEFAULT_VIEW_SETTINGS;
+  }
+}
+
+function saveViewSettings(settings: MapViewSettings): void {
+  try {
+    localStorage.setItem(VIEW_SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    /* private mode: the choice lasts for this visit only */
+  }
+}
+
 interface RailwayState {
   topology: MapSnapshot | null;
+  /** The topology's stations by id and code; follows `topology`. */
+  stations: StationIndex;
   trajectories: Map<number, Trajectory>;
   selectedTrainId: number | null;
   selectedStationId: number | null;
   viewportBbox: string | null;
   wsConnected: boolean;
   flyTo: FlyToTarget | null;
+  viewSettings: MapViewSettings;
 
   setTopology: (snapshot: MapSnapshot | null) => void;
+  /** Takes ownership of `next`: the caller must not mutate it afterwards. */
   setTrajectories: (next: Map<number, Trajectory>) => void;
   upsertTrajectory: (trajectory: Trajectory) => void;
   removeTrajectory: (trainId: number) => void;
@@ -42,19 +83,32 @@ interface RailwayState {
   setViewportBbox: (bbox: string | null) => void;
   setWsConnected: (connected: boolean) => void;
   requestFlyTo: (target: Omit<FlyToTarget, 'nonce'> | null) => void;
+  updateViewSettings: (patch: Partial<MapViewSettings>) => void;
 }
 
 export const useRailwayStore = create<RailwayState>((set) => ({
   topology: null,
+  stations: EMPTY_STATION_INDEX,
   trajectories: new Map(),
   selectedTrainId: null,
   selectedStationId: null,
   viewportBbox: null,
   wsConnected: false,
   flyTo: null,
+  viewSettings: loadViewSettings(),
 
-  setTopology: (snapshot) => set({ topology: snapshot }),
-  setTrajectories: (next) => set({ trajectories: new Map(next) }),
+  setTopology: (snapshot) =>
+    set((state) =>
+      snapshot === state.topology
+        ? state
+        : {
+            topology: snapshot,
+            stations: snapshot
+              ? buildStationIndex(snapshot.stations)
+              : EMPTY_STATION_INDEX,
+          }
+    ),
+  setTrajectories: (next) => set({ trajectories: next }),
   upsertTrajectory: (trajectory) =>
     set((state) => {
       const next = new Map(state.trajectories);
@@ -87,4 +141,10 @@ export const useRailwayStore = create<RailwayState>((set) => ({
             },
           }
     ),
+  updateViewSettings: (patch) =>
+    set((state) => {
+      const viewSettings = { ...state.viewSettings, ...patch };
+      saveViewSettings(viewSettings);
+      return { viewSettings };
+    }),
 }));

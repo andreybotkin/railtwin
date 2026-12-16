@@ -2,6 +2,8 @@
   "name": "Rapid No. 168",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=168&lang=eng",
   "station_list": "https://www.railway.co.th/SRTTimetable/stationList?Startstation=8001&lang=eng",
+  "badge": "sleeper",
+  "type": "Locomotive",
   "notes": [
     "Rapid service connecting Kantang to Bangkok (Krung Thep Aphiwat).",
     "Includes both air-conditioned and non-air-conditioned seating and sleeping cars.",

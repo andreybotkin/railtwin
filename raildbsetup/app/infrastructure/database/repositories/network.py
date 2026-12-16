@@ -1,18 +1,16 @@
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from geoalchemy2 import WKTElement
 from geoalchemy2.functions import ST_AsText, ST_Length, ST_LineSubstring, ST_Reverse
 from geoalchemy2.types import Geography
 from sqlalchemy import Float, cast, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
-from app.core.logging import get_logger
+from app.config import get_settings
 from app.domain.railroad.network_entities import NetworkTopologyResult
 from app.domain.railroad.network_repository import NetworkRepository
-from app.infrastructure.database.tables import (
+from railtwin_core.db.tables import (
     t_network_edges,
     t_network_links,
     t_network_nodes,
@@ -22,6 +20,10 @@ from app.infrastructure.database.tables import (
     t_stations,
     t_topology_metadata,
 )
+from railtwin_core.observability.logging import get_logger
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = get_logger(__name__)
 
@@ -152,7 +154,7 @@ class SqlNetworkRepository(NetworkRepository):
                 if distance_m > snap_distance_m:
                     unsnapped.append(station_name)
                     logger.warning(
-                        "Station is too far from any route geometry; keeping original station location",
+                        "station_not_snapped_keeping_original_location",
                         station=station_name,
                         distance_m=round(distance_m, 2),
                         warning_threshold_m=snap_distance_m,
@@ -416,7 +418,7 @@ class SqlNetworkRepository(NetworkRepository):
 
         start_fraction = float(from_row["fraction"])
         end_fraction = float(to_row["fraction"])
-        if end_fraction <= start_fraction + settings.topology_fraction_epsilon:
+        if end_fraction <= start_fraction + get_settings().topology_fraction_epsilon:
             return None
 
         segment_wkt = await self._extract_route_segment(

@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from app.domain.schedule.entities import ScheduleStopData, TrainData
@@ -7,9 +8,25 @@ from app.infrastructure.parsers.raw_schedule_reader import (
 )
 
 
-def test_train_430_halts_keep_published_point_times() -> None:
-    source = (
-        Path(__file__).parents[1] / "schedule" / "raw" / "northeastern_train430.json"
+def test_halts_keep_published_point_times(tmp_path: Path) -> None:
+    # A halt published with arrival == departure must not be widened into a dwell.
+    source = tmp_path / "northeastern_train430.json"
+    source.write_text(
+        json.dumps(
+            {
+                "name": "Local No. 430",
+                "timetable": [
+                    {"station": station, "arrival": arr, "departure": dep}
+                    for station, arr, dep in [
+                        ("Ban Kradon", "-", "07:00"),
+                        ("Nong Khai Nam", "07:05", "07:05"),
+                        ("Ban Ko", "07:09", "07:09"),
+                        ("Nakhon Ratchasima", "07:20", "-"),
+                    ]
+                ],
+            }
+        ),
+        encoding="utf-8",
     )
 
     parsed = _parse_raw_file(source)

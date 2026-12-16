@@ -1,0 +1,3309 @@
+{
+  "components": {
+    "schemas": {
+      "GeoJSONLineString": {
+        "description": "GeoJSON LineString geometry schema.\n\nAttributes:\n    type: Geometry type (always \"LineString\").\n    coordinates: List of [longitude, latitude] coordinates.",
+        "properties": {
+          "coordinates": {
+            "description": "List of [longitude, latitude] coordinate pairs",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "minItems": 2,
+            "title": "Coordinates",
+            "type": "array"
+          },
+          "type": {
+            "default": "LineString",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "title": "GeoJSONLineString",
+        "type": "object"
+      },
+      "GeoJSONPoint": {
+        "description": "GeoJSON Point geometry schema.\n\nAttributes:\n    type: Geometry type (always \"Point\").\n    coordinates: [longitude, latitude] coordinates.",
+        "properties": {
+          "coordinates": {
+            "description": "[longitude, latitude] coordinates",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Coordinates",
+            "type": "array"
+          },
+          "type": {
+            "default": "Point",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "title": "GeoJSONPoint",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthStatus": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "ready",
+              "not_ready"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "HealthStatus",
+        "type": "object"
+      },
+      "MovementPlanSummary": {
+        "properties": {
+          "average_quality_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Quality Score"
+          },
+          "degraded_runs": {
+            "title": "Degraded Runs",
+            "type": "integer"
+          },
+          "dwell_segments": {
+            "title": "Dwell Segments",
+            "type": "integer"
+          },
+          "invalid_runs": {
+            "title": "Invalid Runs",
+            "type": "integer"
+          },
+          "latest_plan_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Plan Version"
+          },
+          "latest_topology_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Topology Version"
+          },
+          "move_segments": {
+            "title": "Move Segments",
+            "type": "integer"
+          },
+          "ready_runs": {
+            "title": "Ready Runs",
+            "type": "integer"
+          },
+          "top_warning_codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Top Warning Codes",
+            "type": "array"
+          },
+          "total_runs": {
+            "title": "Total Runs",
+            "type": "integer"
+          },
+          "total_segments": {
+            "title": "Total Segments",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_runs",
+          "ready_runs",
+          "degraded_runs",
+          "invalid_runs",
+          "total_segments",
+          "move_segments",
+          "dwell_segments",
+          "average_quality_score",
+          "top_warning_codes",
+          "latest_plan_version",
+          "latest_topology_version"
+        ],
+        "title": "MovementPlanSummary",
+        "type": "object"
+      },
+      "NearbyStation": {
+        "description": "A station and its great-circle distance from the query point.",
+        "properties": {
+          "distance_m": {
+            "title": "Distance M",
+            "type": "number"
+          },
+          "station": {
+            "$ref": "#/components/schemas/StationResponse"
+          }
+        },
+        "required": [
+          "station",
+          "distance_m"
+        ],
+        "title": "NearbyStation",
+        "type": "object"
+      },
+      "PlannedRunDetail": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "plan_version": {
+            "title": "Plan Version",
+            "type": "string"
+          },
+          "quality_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Score"
+          },
+          "route_id": {
+            "title": "Route Id",
+            "type": "integer"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedSegmentOut"
+            },
+            "title": "Segments",
+            "type": "array"
+          },
+          "service_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Date"
+          },
+          "service_pattern": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Pattern"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "topology_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topology Version"
+          },
+          "train_id": {
+            "title": "Train Id",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "train_id",
+          "route_id",
+          "service_date",
+          "service_pattern",
+          "plan_version",
+          "topology_version",
+          "status",
+          "quality_score",
+          "warnings",
+          "created_at",
+          "updated_at",
+          "segments"
+        ],
+        "title": "PlannedRunDetail",
+        "type": "object"
+      },
+      "PlannedRunListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedRunSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "PlannedRunListResponse",
+        "type": "object"
+      },
+      "PlannedRunSummary": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "plan_version": {
+            "title": "Plan Version",
+            "type": "string"
+          },
+          "quality_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Score"
+          },
+          "route_id": {
+            "title": "Route Id",
+            "type": "integer"
+          },
+          "service_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Date"
+          },
+          "service_pattern": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Pattern"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "topology_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topology Version"
+          },
+          "train_id": {
+            "title": "Train Id",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "train_id",
+          "route_id",
+          "service_date",
+          "service_pattern",
+          "plan_version",
+          "topology_version",
+          "status",
+          "quality_score",
+          "warnings",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PlannedRunSummary",
+        "type": "object"
+      },
+      "PlannedSegmentOut": {
+        "properties": {
+          "absolute_end_minutes": {
+            "title": "Absolute End Minutes",
+            "type": "integer"
+          },
+          "absolute_start_minutes": {
+            "title": "Absolute Start Minutes",
+            "type": "integer"
+          },
+          "end_day_offset": {
+            "title": "End Day Offset",
+            "type": "integer"
+          },
+          "end_distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Distance M"
+          },
+          "end_edge_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Edge Id"
+          },
+          "end_geom_fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Geom Fraction"
+          },
+          "end_time_minutes": {
+            "title": "End Time Minutes",
+            "type": "integer"
+          },
+          "from_schedule_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Schedule Id"
+          },
+          "from_station_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Station Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "planned_speed_kmh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Speed Kmh"
+          },
+          "quality_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Score"
+          },
+          "segment_type": {
+            "title": "Segment Type",
+            "type": "string"
+          },
+          "sequence": {
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "start_day_offset": {
+            "title": "Start Day Offset",
+            "type": "integer"
+          },
+          "start_distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Distance M"
+          },
+          "start_edge_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Edge Id"
+          },
+          "start_geom_fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Geom Fraction"
+          },
+          "start_time_minutes": {
+            "title": "Start Time Minutes",
+            "type": "integer"
+          },
+          "to_schedule_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Schedule Id"
+          },
+          "to_station_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Station Id"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "sequence",
+          "segment_type",
+          "from_station_id",
+          "to_station_id",
+          "from_schedule_id",
+          "to_schedule_id",
+          "start_time_minutes",
+          "end_time_minutes",
+          "start_day_offset",
+          "end_day_offset",
+          "absolute_start_minutes",
+          "absolute_end_minutes",
+          "start_distance_m",
+          "end_distance_m",
+          "start_geom_fraction",
+          "end_geom_fraction",
+          "start_edge_id",
+          "end_edge_id",
+          "planned_speed_kmh",
+          "quality_score",
+          "warnings"
+        ],
+        "title": "PlannedSegmentOut",
+        "type": "object"
+      },
+      "RouteListResponse": {
+        "description": "Schema for paginated route list response.\n\nAttributes:\n    items: List of routes.\n    total: Total number of routes.\n    page: Current page number.\n    size: Page size.\n    pages: Total number of pages.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RouteResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "size",
+          "pages"
+        ],
+        "title": "RouteListResponse",
+        "type": "object"
+      },
+      "RouteResponse": {
+        "description": "Schema for route response.\n\nIncludes all route fields plus computed fields.\n\nAttributes:\n    id: Route ID.\n    line_geometry: Geographic line geometry.\n    stations: List of stations on this route.\n    created_at: Creation timestamp.",
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9A-Fa-f]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "line_geometry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeoJSONLineString"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "name_th": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Th"
+          },
+          "route_type": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Route Type",
+            "type": "string"
+          },
+          "stations": {
+            "items": {
+              "$ref": "#/components/schemas/RouteStationInfo"
+            },
+            "title": "Stations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "name_th",
+          "route_type",
+          "distance_km",
+          "color",
+          "id",
+          "line_geometry",
+          "stations",
+          "created_at"
+        ],
+        "title": "RouteResponse",
+        "type": "object"
+      },
+      "RouteStationInfo": {
+        "description": "Station info within a route context.\n\nAttributes:\n    id: Station ID.\n    name: Station name.\n    code: Station code.\n    sequence: Order in the route.\n    distance_from_start: Distance from route start in km.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "distance_from_start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance From Start"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sequence": {
+            "title": "Sequence",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "code",
+          "sequence",
+          "distance_from_start"
+        ],
+        "title": "RouteStationInfo",
+        "type": "object"
+      },
+      "RouteSummary": {
+        "description": "Minimal route info for use in other responses.\n\nAttributes:\n    id: Route ID.\n    name: Route name.\n    route_type: Route type.\n    color: Route color.",
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "route_type": {
+            "title": "Route Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "route_type",
+          "color"
+        ],
+        "title": "RouteSummary",
+        "type": "object"
+      },
+      "ScheduleListResponse": {
+        "description": "Schema for paginated schedule list response.\n\nAttributes:\n    items: List of schedules.\n    total: Total number of schedules.\n    page: Current page number.\n    size: Page size.\n    pages: Total number of pages.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "size",
+          "pages"
+        ],
+        "title": "ScheduleListResponse",
+        "type": "object"
+      },
+      "ScheduleResponse": {
+        "description": "Schema for schedule response.\n\nIncludes all schedule fields plus related data.\n\nAttributes:\n    id: Schedule ID.\n    train_id: Train ID.\n    station_id: Station ID.\n    train: Train information.\n    station: Station information.",
+        "properties": {
+          "arrival_day_offset": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Arrival Day Offset",
+            "type": "integer"
+          },
+          "arrival_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrival Time"
+          },
+          "day_of_week": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "description": "Days when active: 0=Monday, 6=Sunday",
+            "title": "Day Of Week"
+          },
+          "departure_day_offset": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Departure Day Offset",
+            "type": "integer"
+          },
+          "departure_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departure Time"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last stop of the train's run; set on station schedules."
+          },
+          "distance_from_origin_km": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance From Origin Km"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "next_station": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stop the train goes on to; set on station schedules, None at its destination. Its side of the line is the service's direction."
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First stop of the train's run; set on station schedules, where it tells the direction of each service."
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "maxLength": 10,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
+          "previous_station": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stop the train comes from; set on station schedules, None at its origin."
+          },
+          "route_progress": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Progress"
+          },
+          "route_station_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Station Id"
+          },
+          "sequence": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "station": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "station_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Id"
+          },
+          "station_name": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Name"
+          },
+          "train": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrainSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "train_id": {
+            "title": "Train Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "station_name",
+          "arrival_time",
+          "departure_time",
+          "arrival_day_offset",
+          "departure_day_offset",
+          "day_of_week",
+          "platform",
+          "sequence",
+          "route_station_id",
+          "distance_from_origin_km",
+          "route_progress",
+          "id",
+          "train_id",
+          "station_id",
+          "train",
+          "station",
+          "origin",
+          "destination",
+          "previous_station",
+          "next_station"
+        ],
+        "title": "ScheduleResponse",
+        "type": "object"
+      },
+      "StationFacilities": {
+        "description": "Station facilities schema.\n\nAttributes:\n    parking: Parking availability.\n    restaurant: Restaurant availability.\n    atm: ATM availability.\n    toilet: Toilet availability.\n    wifi: WiFi availability.",
+        "properties": {
+          "atm": {
+            "default": false,
+            "title": "Atm",
+            "type": "boolean"
+          },
+          "parking": {
+            "default": false,
+            "title": "Parking",
+            "type": "boolean"
+          },
+          "restaurant": {
+            "default": false,
+            "title": "Restaurant",
+            "type": "boolean"
+          },
+          "toilet": {
+            "default": true,
+            "title": "Toilet",
+            "type": "boolean"
+          },
+          "wifi": {
+            "default": false,
+            "title": "Wifi",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "parking",
+          "restaurant",
+          "atm",
+          "toilet",
+          "wifi"
+        ],
+        "title": "StationFacilities",
+        "type": "object"
+      },
+      "StationListResponse": {
+        "description": "Schema for paginated station list response.\n\nAttributes:\n    items: List of stations.\n    total: Total number of stations.\n    page: Current page number.\n    size: Page size.\n    pages: Total number of pages.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StationResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "size",
+          "pages"
+        ],
+        "title": "StationListResponse",
+        "type": "object"
+      },
+      "StationResponse": {
+        "description": "Schema for station response.\n\nIncludes all station fields plus computed fields.\n\nAttributes:\n    id: Station ID.\n    location: Geographic coordinates.\n    created_at: Creation timestamp.\n    updated_at: Last update timestamp.",
+        "properties": {
+          "city": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "code": {
+            "maxLength": 10,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "facilities": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StationFacilities"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "location": {
+            "$ref": "#/components/schemas/GeoJSONPoint"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "name_th": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Th"
+          },
+          "province": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Province"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "name_th",
+          "code",
+          "city",
+          "province",
+          "facilities",
+          "id",
+          "location",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "StationResponse",
+        "type": "object"
+      },
+      "StationScheduleResponse": {
+        "description": "Schema for a station's departures/arrivals.\n\nAttributes:\n    station: Station information.\n    schedules: List of schedules at this station.",
+        "properties": {
+          "schedules": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleResponse"
+            },
+            "title": "Schedules",
+            "type": "array"
+          },
+          "station": {
+            "$ref": "#/components/schemas/StationSummary"
+          }
+        },
+        "required": [
+          "station",
+          "schedules"
+        ],
+        "title": "StationScheduleResponse",
+        "type": "object"
+      },
+      "StationSummary": {
+        "description": "Minimal station info for use in other responses.\n\nAttributes:\n    id: Station ID.\n    name: Station name.\n    code: Station code.\n    name_th: Thai station name, when known.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "name_th": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Th"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "code",
+          "name_th"
+        ],
+        "title": "StationSummary",
+        "type": "object"
+      },
+      "TrainListResponse": {
+        "description": "Schema for paginated train list response.\n\nAttributes:\n    items: List of trains.\n    total: Total number of trains.\n    page: Current page number.\n    size: Page size.\n    pages: Total number of pages.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrainResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "size",
+          "pages"
+        ],
+        "title": "TrainListResponse",
+        "type": "object"
+      },
+      "TrainResponse": {
+        "description": "Schema for train response.\n\nIncludes all train fields plus computed fields.\n\nAttributes:\n    id: Train ID.\n    current_route: Current route information.\n    created_at: Creation timestamp.",
+        "properties": {
+          "capacity": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_route": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RouteSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current_route_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Route Id"
+          },
+          "horsepower": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horsepower"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "locomotive_mass_t": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locomotive Mass T"
+          },
+          "max_brake_deceleration_mps2": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 2.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Brake Deceleration Mps2"
+          },
+          "max_speed_kmh": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 400.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Speed Kmh"
+          },
+          "max_tractive_effort_kn": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tractive Effort Kn"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "operator": {
+            "default": "State Railway of Thailand",
+            "maxLength": 100,
+            "title": "Operator",
+            "type": "string"
+          },
+          "passenger_load": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passenger Load"
+          },
+          "passenger_mass_kg": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passenger Mass Kg"
+          },
+          "rolling_stock_mass_t": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rolling Stock Mass T"
+          },
+          "service_notes": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Notes"
+          },
+          "source": {
+            "default": "manual",
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "train_number": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Train Number",
+            "type": "string"
+          },
+          "train_type": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Train Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "train_number",
+          "train_type",
+          "name",
+          "capacity",
+          "locomotive_mass_t",
+          "rolling_stock_mass_t",
+          "horsepower",
+          "max_tractive_effort_kn",
+          "max_brake_deceleration_mps2",
+          "max_speed_kmh",
+          "passenger_load",
+          "passenger_mass_kg",
+          "operator",
+          "source",
+          "source_url",
+          "service_notes",
+          "id",
+          "current_route_id",
+          "current_route",
+          "created_at"
+        ],
+        "title": "TrainResponse",
+        "type": "object"
+      },
+      "TrainScheduleResponse": {
+        "description": "Schema for a train's complete schedule.\n\nAttributes:\n    train: Train information.\n    stops: List of scheduled stops in order.",
+        "properties": {
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleResponse"
+            },
+            "title": "Stops",
+            "type": "array"
+          },
+          "train": {
+            "$ref": "#/components/schemas/TrainSummary"
+          }
+        },
+        "required": [
+          "train",
+          "stops"
+        ],
+        "title": "TrainScheduleResponse",
+        "type": "object"
+      },
+      "TrainSummary": {
+        "description": "Minimal train info for use in other responses.\n\nAttributes:\n    id: Train ID.\n    train_number: Train number.\n    train_type: Train type.\n    name: Train name.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "train_number": {
+            "title": "Train Number",
+            "type": "string"
+          },
+          "train_type": {
+            "title": "Train Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "train_number",
+          "train_type",
+          "name"
+        ],
+        "title": "TrainSummary",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "WarningCodeInfo": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "info",
+              "warning",
+              "error"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "count",
+          "severity",
+          "description"
+        ],
+        "title": "WarningCodeInfo",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "\nReference data of the Thailand railway digital twin.\n\n* **Stations**, **routes**, **trains** and **schedules** \u2014 timetable data\n  loaded by `raildbsetup` and served from the Redis read model.\n* **Network** \u2014 the railway topology graph as GeoJSON.\n* **Movement plans** \u2014 diagnostics of the precomputed train movements.\n",
+    "title": "RailTwin simulation API",
+    "version": "2.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/movement-plans/problems": {
+      "get": {
+        "description": "Return all degraded or invalid runs, optionally filtered by warning code.",
+        "operationId": "get_problems_api_v1_movement_plans_problems_get",
+        "parameters": [
+          {
+            "description": "Filter to runs containing this warning code",
+            "in": "query",
+            "name": "warning_code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter to runs containing this warning code",
+              "title": "Warning Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlannedRunListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Degraded and invalid runs",
+        "tags": [
+          "Movement Plans"
+        ]
+      }
+    },
+    "/api/v1/movement-plans/routes/{route_id}": {
+      "get": {
+        "description": "Return planned runs for *route_id*, paginated.",
+        "operationId": "get_runs_for_route_api_v1_movement_plans_routes__route_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "route_id",
+            "required": true,
+            "schema": {
+              "title": "Route Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Filter by status",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by status",
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlannedRunListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Planned runs for a specific route",
+        "tags": [
+          "Movement Plans"
+        ]
+      }
+    },
+    "/api/v1/movement-plans/runs/{planned_run_id}": {
+      "get": {
+        "description": "Return the full planned run including all segments ordered by sequence.",
+        "operationId": "get_run_detail_api_v1_movement_plans_runs__planned_run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "planned_run_id",
+            "required": true,
+            "schema": {
+              "title": "Planned Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlannedRunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Full planned run with ordered segments",
+        "tags": [
+          "Movement Plans"
+        ]
+      }
+    },
+    "/api/v1/movement-plans/summary": {
+      "get": {
+        "description": "Return aggregate counts, quality statistics, and top warning codes.",
+        "operationId": "get_summary_api_v1_movement_plans_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementPlanSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Aggregate movement plan statistics",
+        "tags": [
+          "Movement Plans"
+        ]
+      }
+    },
+    "/api/v1/movement-plans/trains/{train_id}": {
+      "get": {
+        "description": "Return all planned runs for *train_id*, newest first.",
+        "operationId": "get_runs_for_train_api_v1_movement_plans_trains__train_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "train_id",
+            "required": true,
+            "schema": {
+              "title": "Train Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlannedRunSummary"
+                  },
+                  "title": "Response Get Runs For Train Api V1 Movement Plans Trains  Train Id  Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Planned runs for a specific train",
+        "tags": [
+          "Movement Plans"
+        ]
+      }
+    },
+    "/api/v1/movement-plans/warnings": {
+      "get": {
+        "description": "Return warning code counts with severity and description metadata.",
+        "operationId": "get_warning_counts_api_v1_movement_plans_warnings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WarningCodeInfo"
+                  },
+                  "title": "Response Get Warning Counts Api V1 Movement Plans Warnings Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Warning code frequencies across all runs",
+        "tags": [
+          "Movement Plans"
+        ]
+      }
+    },
+    "/api/v1/network/edges": {
+      "get": {
+        "description": "Returns directed station-to-station railway edges as a GeoJSON FeatureCollection. Each feature includes both node IDs and station IDs, while the geometry stores the detailed track segment between them.",
+        "operationId": "get_edges_api_v1_network_edges_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "min_lon",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Lon"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_lat",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Lat"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_lon",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Lon"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_lat",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Lat"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_synthetic",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Synthetic",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Edges Api V1 Network Edges Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get network edges",
+        "tags": [
+          "Network"
+        ]
+      }
+    },
+    "/api/v1/network/graph": {
+      "get": {
+        "description": "Returns the full directed adjacency list together with node/edge counts. Use this to build client-side graph structures for pathfinding.",
+        "operationId": "get_graph_api_v1_network_graph_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Graph Api V1 Network Graph Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get network graph summary",
+        "tags": [
+          "Network"
+        ]
+      }
+    },
+    "/api/v1/network/metadata": {
+      "get": {
+        "description": "Returns the latest topology build metadata, including graph version, component counts and station snapping diagnostics.",
+        "operationId": "get_topology_metadata_api_v1_network_metadata_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Topology Metadata Api V1 Network Metadata Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get topology metadata",
+        "tags": [
+          "Network"
+        ]
+      }
+    },
+    "/api/v1/network/nodes": {
+      "get": {
+        "description": "Returns railway graph nodes (station vertices) as a GeoJSON FeatureCollection.  Supply a bounding-box to limit results.",
+        "operationId": "get_nodes_api_v1_network_nodes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "min_lon",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Lon"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_lat",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Lat"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_lon",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Lon"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_lat",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Lat"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Nodes Api V1 Network Nodes Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get network nodes",
+        "tags": [
+          "Network"
+        ]
+      }
+    },
+    "/api/v1/network/routes/{route_id}/edges": {
+      "get": {
+        "description": "Returns the ordered list of network edge IDs that make up the given route, together with their direction (forward/reverse).",
+        "operationId": "get_route_edges_api_v1_network_routes__route_id__edges_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "route_id",
+            "required": true,
+            "schema": {
+              "title": "Route Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Route Edges Api V1 Network Routes  Route Id  Edges Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get edge sequence for a route",
+        "tags": [
+          "Network"
+        ]
+      }
+    },
+    "/api/v1/routes": {
+      "get": {
+        "description": "Get a paginated list of all railway routes.",
+        "operationId": "list_routes_api_v1_routes_get",
+        "parameters": [
+          {
+            "description": "Page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "Page number",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Filter by route type",
+            "in": "query",
+            "name": "route_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by route type",
+              "title": "Route Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List all routes",
+        "tags": [
+          "Routes"
+        ]
+      }
+    },
+    "/api/v1/routes/{route_id}": {
+      "get": {
+        "description": "Get detailed information about a specific route including geometry.",
+        "operationId": "get_route_api_v1_routes__route_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "route_id",
+            "required": true,
+            "schema": {
+              "title": "Route Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get route details",
+        "tags": [
+          "Routes"
+        ]
+      }
+    },
+    "/api/v1/schedules": {
+      "get": {
+        "description": "Get a paginated list of all schedules with optional filtering.",
+        "operationId": "list_schedules_api_v1_schedules_get",
+        "parameters": [
+          {
+            "description": "Page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "Page number",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Filter by train ID",
+            "in": "query",
+            "name": "train_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by train ID",
+              "title": "Train Id"
+            }
+          },
+          {
+            "description": "Filter by station ID",
+            "in": "query",
+            "name": "station_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by station ID",
+              "title": "Station Id"
+            }
+          },
+          {
+            "description": "Filter by day (0=Mon, 6=Sun)",
+            "in": "query",
+            "name": "day_of_week",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 6,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by day (0=Mon, 6=Sun)",
+              "title": "Day Of Week"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List all schedules",
+        "tags": [
+          "Schedules"
+        ]
+      }
+    },
+    "/api/v1/schedules/station/{station_id}": {
+      "get": {
+        "description": "Get all arrivals and departures for a specific station.",
+        "operationId": "get_station_schedule_api_v1_schedules_station__station_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "station_id",
+            "required": true,
+            "schema": {
+              "title": "Station Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Filter by day",
+            "in": "query",
+            "name": "day_of_week",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 6,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by day",
+              "title": "Day Of Week"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationScheduleResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get station schedule",
+        "tags": [
+          "Schedules"
+        ]
+      }
+    },
+    "/api/v1/schedules/station/{station_id}/upcoming": {
+      "get": {
+        "description": "Get upcoming departures from a station.",
+        "operationId": "get_upcoming_departures_api_v1_schedules_station__station_id__upcoming_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "station_id",
+            "required": true,
+            "schema": {
+              "title": "Station Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Max results",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Max results",
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScheduleResponse"
+                  },
+                  "title": "Response Get Upcoming Departures Api V1 Schedules Station  Station Id  Upcoming Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get upcoming departures",
+        "tags": [
+          "Schedules"
+        ]
+      }
+    },
+    "/api/v1/schedules/train/{train_id}": {
+      "get": {
+        "description": "Get complete schedule for a specific train.",
+        "operationId": "get_train_schedule_api_v1_schedules_train__train_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "train_id",
+            "required": true,
+            "schema": {
+              "title": "Train Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Filter by day",
+            "in": "query",
+            "name": "day_of_week",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 6,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by day",
+              "title": "Day Of Week"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainScheduleResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get train schedule",
+        "tags": [
+          "Schedules"
+        ]
+      }
+    },
+    "/api/v1/schedules/{schedule_id}": {
+      "get": {
+        "description": "Get detailed information about a specific schedule entry.",
+        "operationId": "get_schedule_api_v1_schedules__schedule_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "schedule_id",
+            "required": true,
+            "schema": {
+              "title": "Schedule Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get schedule details",
+        "tags": [
+          "Schedules"
+        ]
+      }
+    },
+    "/api/v1/stations": {
+      "get": {
+        "description": "Get a paginated list of all railway stations.",
+        "operationId": "list_stations_api_v1_stations_get",
+        "parameters": [
+          {
+            "description": "Page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "Page number",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List all stations",
+        "tags": [
+          "Stations"
+        ]
+      }
+    },
+    "/api/v1/stations/nearby": {
+      "get": {
+        "description": "Find stations within a radius of a location.",
+        "operationId": "find_nearby_stations_api_v1_stations_nearby_get",
+        "parameters": [
+          {
+            "description": "Longitude",
+            "in": "query",
+            "name": "longitude",
+            "required": true,
+            "schema": {
+              "description": "Longitude",
+              "maximum": 180,
+              "minimum": -180,
+              "title": "Longitude",
+              "type": "number"
+            }
+          },
+          {
+            "description": "Latitude",
+            "in": "query",
+            "name": "latitude",
+            "required": true,
+            "schema": {
+              "description": "Latitude",
+              "maximum": 90,
+              "minimum": -90,
+              "title": "Latitude",
+              "type": "number"
+            }
+          },
+          {
+            "description": "Radius in km",
+            "in": "query",
+            "name": "radius_km",
+            "required": false,
+            "schema": {
+              "default": 10.0,
+              "description": "Radius in km",
+              "maximum": 100,
+              "minimum": 0.1,
+              "title": "Radius Km",
+              "type": "number"
+            }
+          },
+          {
+            "description": "Max results",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Max results",
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NearbyStation"
+                  },
+                  "title": "Response Find Nearby Stations Api V1 Stations Nearby Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Find nearby stations",
+        "tags": [
+          "Stations"
+        ]
+      }
+    },
+    "/api/v1/stations/search": {
+      "get": {
+        "description": "Search stations by name or code.",
+        "operationId": "search_stations_api_v1_stations_search_get",
+        "parameters": [
+          {
+            "description": "Search query",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "description": "Search query",
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Max results",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Max results",
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StationResponse"
+                  },
+                  "title": "Response Search Stations Api V1 Stations Search Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search stations",
+        "tags": [
+          "Stations"
+        ]
+      }
+    },
+    "/api/v1/stations/{station_id}": {
+      "get": {
+        "description": "Get detailed information about a specific station.",
+        "operationId": "get_station_api_v1_stations__station_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "station_id",
+            "required": true,
+            "schema": {
+              "title": "Station Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get station details",
+        "tags": [
+          "Stations"
+        ]
+      }
+    },
+    "/api/v1/trains": {
+      "get": {
+        "description": "Get a paginated list of all trains.",
+        "operationId": "list_trains_api_v1_trains_get",
+        "parameters": [
+          {
+            "description": "Page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "Page number",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items per page",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Items per page",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Filter by train type",
+            "in": "query",
+            "name": "train_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by train type",
+              "title": "Train Type"
+            }
+          },
+          {
+            "description": "Filter by route",
+            "in": "query",
+            "name": "route_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by route",
+              "title": "Route Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List all trains",
+        "tags": [
+          "Trains"
+        ]
+      }
+    },
+    "/api/v1/trains/{train_id}": {
+      "get": {
+        "description": "Get detailed information about a specific train.",
+        "operationId": "get_train_api_v1_trains__train_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "train_id",
+            "required": true,
+            "schema": {
+              "title": "Train Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get train details",
+        "tags": [
+          "Trains"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/ready": {
+      "get": {
+        "operationId": "ready_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatus"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Ready",
+        "tags": [
+          "Health"
+        ]
+      }
+    }
+  }
+}

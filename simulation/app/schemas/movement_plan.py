@@ -5,7 +5,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
+
+from railtwin_core.contracts import WireModel
 
 # ---------------------------------------------------------------------------
 # Static warning metadata (code → severity, description)
@@ -69,7 +71,7 @@ def warning_description(code: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-class PlannedSegmentOut(BaseModel):
+class PlannedSegmentOut(WireModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -97,11 +99,11 @@ class PlannedSegmentOut(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Run (summary and detail)
+# Planned runs: summary and detail view
 # ---------------------------------------------------------------------------
 
 
-class PlannedRunSummary(BaseModel):
+class PlannedRunSummary(WireModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -127,7 +129,7 @@ class PlannedRunDetail(PlannedRunSummary):
 # ---------------------------------------------------------------------------
 
 
-class MovementPlanSummary(BaseModel):
+class MovementPlanSummary(WireModel):
     total_runs: int
     ready_runs: int
     degraded_runs: int
@@ -148,7 +150,7 @@ class MovementPlanSummary(BaseModel):
 WarningSeverity = Literal["info", "warning", "error"]
 
 
-class WarningCodeInfo(BaseModel):
+class WarningCodeInfo(WireModel):
     code: str
     count: int
     severity: WarningSeverity
@@ -160,7 +162,7 @@ class WarningCodeInfo(BaseModel):
 # ---------------------------------------------------------------------------
 
 
-class PlannedRunListResponse(BaseModel):
+class PlannedRunListResponse(WireModel):
     items: list[PlannedRunSummary]
     total: int
     limit: int

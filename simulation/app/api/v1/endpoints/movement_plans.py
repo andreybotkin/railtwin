@@ -1,20 +1,15 @@
-"""Read-only diagnostics endpoints for precomputed movement plans.
+"""Read-only diagnostics for precomputed movement plans.
 
-These endpoints are enabled by ``settings.movement_plan_diagnostics_enabled``
-(default: ``True``).  They are read-only and safe to serve in production.
-
-Gateway catch-all proxies all ``/api/v1/*`` requests to the simulation
-service, so no gateway changes are required.
+Served straight from PostgreSQL (plans are large and rarely read) and switched
+off with ``MOVEMENT_PLAN_DIAGNOSTICS_ENABLED=false``. The gateway does not
+expose these routes publicly.
 """
 
-from __future__ import annotations
+from typing import Annotated
 
-from typing import Annotated, Literal
+from fastapi import APIRouter, HTTPException, Query
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-
-from app.api.dependencies import DBSession
-from app.core.config import settings
+from app.api.dependencies import MovementPlanServiceDep
 from app.schemas.movement_plan import (
     MovementPlanSummary,
     PlannedRunDetail,
@@ -22,22 +17,8 @@ from app.schemas.movement_plan import (
     PlannedRunSummary,
     WarningCodeInfo,
 )
-from app.services.movement_plan import MovementPlanService
 
 router = APIRouter()
-
-_STATUS_VALUES = Literal["ready", "degraded", "invalid", "all"]
-
-
-def _require_diagnostics() -> None:
-    if not settings.movement_plan_diagnostics_enabled:
-        raise HTTPException(
-            status_code=404, detail="Movement plan diagnostics disabled"
-        )
-
-
-def _service(session: DBSession) -> MovementPlanService:
-    return MovementPlanService(session)
 
 
 # ---------------------------------------------------------------------------
@@ -51,11 +32,10 @@ def _service(session: DBSession) -> MovementPlanService:
     summary="Aggregate movement plan statistics",
 )
 async def get_summary(
-    session: DBSession,
-    _: None = Depends(_require_diagnostics),
+    service: MovementPlanServiceDep,
 ) -> MovementPlanSummary:
     """Return aggregate counts, quality statistics, and top warning codes."""
-    return await _service(session).get_summary()
+    return await service.get_summary()
 
 
 # ---------------------------------------------------------------------------
@@ -70,11 +50,10 @@ async def get_summary(
 )
 async def get_runs_for_train(
     train_id: int,
-    session: DBSession,
-    _: None = Depends(_require_diagnostics),
+    service: MovementPlanServiceDep,
 ) -> list[PlannedRunSummary]:
     """Return all planned runs for *train_id*, newest first."""
-    return await _service(session).get_runs_for_train(train_id)
+    return await service.get_runs_for_train(train_id)
 
 
 # ---------------------------------------------------------------------------
@@ -89,14 +68,13 @@ async def get_runs_for_train(
 )
 async def get_runs_for_route(
     route_id: int,
-    session: DBSession,
+    service: MovementPlanServiceDep,
     status: Annotated[str | None, Query(description="Filter by status")] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
-    _: None = Depends(_require_diagnostics),
 ) -> PlannedRunListResponse:
     """Return planned runs for *route_id*, paginated."""
-    return await _service(session).get_runs_for_route(
+    return await service.get_runs_for_route(
         route_id, status=status, limit=limit, offset=offset
     )
 
@@ -113,11 +91,10 @@ async def get_runs_for_route(
 )
 async def get_run_detail(
     planned_run_id: int,
-    session: DBSession,
-    _: None = Depends(_require_diagnostics),
+    service: MovementPlanServiceDep,
 ) -> PlannedRunDetail:
     """Return the full planned run including all segments ordered by sequence."""
-    detail = await _service(session).get_run_detail(planned_run_id)
+    detail = await service.get_run_detail(planned_run_id)
     if detail is None:
         raise HTTPException(status_code=404, detail="Planned run not found")
     return detail
@@ -134,11 +111,10 @@ async def get_run_detail(
     summary="Warning code frequencies across all runs",
 )
 async def get_warning_counts(
-    session: DBSession,
-    _: None = Depends(_require_diagnostics),
+    service: MovementPlanServiceDep,
 ) -> list[WarningCodeInfo]:
     """Return warning code counts with severity and description metadata."""
-    return await _service(session).get_warning_counts()
+    return await service.get_warning_counts()
 
 
 # ---------------------------------------------------------------------------
@@ -152,15 +128,14 @@ async def get_warning_counts(
     summary="Degraded and invalid runs",
 )
 async def get_problems(
-    session: DBSession,
+    service: MovementPlanServiceDep,
     warning_code: Annotated[
         str | None, Query(description="Filter to runs containing this warning code")
     ] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
-    _: None = Depends(_require_diagnostics),
 ) -> PlannedRunListResponse:
     """Return all degraded or invalid runs, optionally filtered by warning code."""
-    return await _service(session).get_problems(
+    return await service.get_problems(
         warning_code=warning_code, limit=limit, offset=offset
     )

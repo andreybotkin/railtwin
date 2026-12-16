@@ -1,51 +1,33 @@
-"""Station service for business logic.
+"""Station query service.
 
-This module provides the service layer for station-related operations,
-handling business logic between API endpoints and repository layer.
+Serves stations from the Redis reference-data read model. The data is owned by
+the ``raildbsetup`` service; this service never writes to PostgreSQL.
 """
 
-import json
 from math import ceil
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from geoalchemy2.functions import ST_GeomFromText
-from redis.asyncio import Redis
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.logging import get_logger
-from app.models.database.models import Station
-from app.repositories.station import StationRepository
+from app.domain.geometry.geodesy import haversine_km
 from app.schemas.station import (
     GeoJSONPoint,
-    StationCreate,
+    NearbyStation,
     StationFacilities,
     StationListResponse,
     StationResponse,
-    StationUpdate,
 )
-from app.services.geo_utils import haversine_km
-from app.services.reference_data import RedisReferenceReader, refresh_reference_data
+from railtwin_core.observability.logging import get_logger
+
+if TYPE_CHECKING:
+    from app.repositories.reference_snapshot import RedisReferenceReader
 
 logger = get_logger(__name__)
 
 
 class StationService:
-    """Service class for station operations.
+    """Read-only queries over the stations read model stored in Redis."""
 
-    Handles business logic for creating, reading, updating, and
-    deleting stations with proper data transformation.
-    """
-
-    def __init__(self, session: AsyncSession, redis_client: Redis) -> None:
-        """Initialize station service.
-
-        Args:
-            session: Async database session.
-        """
-        self.repository = StationRepository(session)
-        self.session = session
-        self.redis = redis_client
-        self.reader = RedisReferenceReader(redis_client)
+    def __init__(self, reader: RedisReferenceReader) -> None:
+        self.reader = reader
 
     def _payload_to_response(self, station: dict[str, Any]) -> StationResponse:
         facilities = station.get("facilities")
@@ -62,43 +44,6 @@ class StationService:
             location=GeoJSONPoint.model_validate(station["location"]),
             created_at=station["created_at"],
             updated_at=station["updated_at"],
-        )
-
-    def _station_to_response(self, station: Station) -> StationResponse:
-        """Convert station model to response schema.
-
-        Args:
-            station: Station database model.
-
-        Returns:
-            StationResponse schema.
-        """
-        # Parse GeoJSON from the attached _geojson attribute
-        geojson_str = getattr(station, "_geojson", None)
-        if geojson_str:
-            geojson_data = json.loads(geojson_str)
-            location = GeoJSONPoint(
-                type="Point",
-                coordinates=geojson_data["coordinates"],
-            )
-        else:
-            location = GeoJSONPoint(type="Point", coordinates=[0, 0])
-
-        return StationResponse(
-            id=station.id,
-            name=station.name,
-            name_th=station.name_th,
-            code=station.code,
-            city=station.city,
-            province=station.province,
-            facilities=(
-                StationFacilities.model_validate(station.facilities)
-                if station.facilities
-                else None
-            ),
-            location=location,
-            created_at=station.created_at,
-            updated_at=station.updated_at,
         )
 
     async def get_station(self, station_id: int) -> StationResponse | None:
@@ -153,89 +98,6 @@ class StationService:
             pages=ceil(total / size) if size > 0 else 0,
         )
 
-    async def create_station(self, data: StationCreate) -> StationResponse:
-        """Create a new station.
-
-        Args:
-            data: Station creation data.
-
-        Returns:
-            Created StationResponse.
-        """
-        # Convert GeoJSON to WKT for PostGIS
-        lon, lat = data.location.coordinates
-        wkt = f"POINT({lon} {lat})"
-
-        station_data = data.model_dump(exclude={"location"})
-        station_data["location"] = ST_GeomFromText(wkt, 4326)
-
-        station = await self.repository.create(station_data)
-        await self.session.commit()
-
-        # Fetch with location for response
-        station_with_loc = await self.repository.get_by_id_with_location(station.id)
-        assert station_with_loc is not None
-        await refresh_reference_data(self.session, self.redis)
-        logger.info(
-            "Station created",
-            station_id=station_with_loc.id,
-            code=station_with_loc.code,
-        )
-        return self._station_to_response(station_with_loc)
-
-    async def update_station(
-        self,
-        station_id: int,
-        data: StationUpdate,
-    ) -> StationResponse | None:
-        """Update an existing station.
-
-        Args:
-            station_id: Station ID.
-            data: Update data.
-
-        Returns:
-            Updated StationResponse or None if not found.
-        """
-        station = await self.repository.get_by_id(station_id)
-        if not station:
-            return None
-
-        update_data = data.model_dump(exclude_unset=True, exclude={"location"})
-
-        # Handle location update
-        if data.location:
-            lon, lat = data.location.coordinates
-            wkt = f"POINT({lon} {lat})"
-            update_data["location"] = ST_GeomFromText(wkt, 4326)
-
-        await self.repository.update(station, update_data)
-        await self.session.commit()
-
-        station_with_loc = await self.repository.get_by_id_with_location(station_id)
-        await refresh_reference_data(self.session, self.redis)
-        logger.info("Station updated", station_id=station_id)
-        return self._station_to_response(station_with_loc) if station_with_loc else None
-
-    async def delete_station(self, station_id: int) -> bool:
-        """Delete a station.
-
-        Args:
-            station_id: Station ID.
-
-        Returns:
-            True if deleted, False if not found.
-        """
-        station = await self.repository.get_by_id(station_id)
-        if not station:
-            return False
-
-        await self.repository.delete(station)
-        await self.session.commit()
-        await refresh_reference_data(self.session, self.redis)
-        logger.info("Station deleted", station_id=station_id)
-        return True
-
     async def search_stations(
         self,
         query: str,
@@ -259,8 +121,8 @@ class StationService:
         latitude: float,
         radius_km: float = 10.0,
         limit: int = 10,
-    ) -> list[dict]:
-        """Find stations near a location.
+    ) -> list[NearbyStation]:
+        """Find stations near a location, nearest first.
 
         Args:
             longitude: Center longitude.
@@ -271,8 +133,9 @@ class StationService:
         Returns:
             List of stations with distance.
         """
-        stations, _total = await self.reader.list_stations(page=1, size=10000)
-        matches: list[dict[str, Any]] = []
+        _, total = await self.reader.list_stations(page=1, size=1)
+        stations, _ = await self.reader.list_stations(page=1, size=max(total, 1))
+        matches: list[NearbyStation] = []
         for station in stations:
             station_lon, station_lat = station["location"]["coordinates"]
             distance_km = haversine_km(
@@ -283,10 +146,10 @@ class StationService:
             )
             if distance_km <= radius_km:
                 matches.append(
-                    {
-                        "station": self._payload_to_response(station),
-                        "distance_m": round(distance_km * 1000, 2),
-                    }
+                    NearbyStation(
+                        station=self._payload_to_response(station),
+                        distance_m=round(distance_km * 1000, 2),
+                    )
                 )
-        matches.sort(key=lambda item: float(item["distance_m"]))
+        matches.sort(key=lambda item: item.distance_m)
         return matches[:limit]

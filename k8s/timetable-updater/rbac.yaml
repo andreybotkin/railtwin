@@ -1,0 +1,56 @@
+# The updater may rewrite only the two timetable ConfigMaps and restart only
+# raildbsetup (reloads the data) and simulation (re-reads it into Redis).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: timetable-updater
+  namespace: railway
+  labels:
+    app.kubernetes.io/name: timetable-updater
+    app.kubernetes.io/part-of: railtwin
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: timetable-updater
+  namespace: railway
+  labels:
+    app.kubernetes.io/name: timetable-updater
+    app.kubernetes.io/part-of: railtwin
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["railtwin-schedule-raw", "railtwin-schedule-raw-previous"]
+    verbs: ["get", "update"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["raildbsetup", "simulation"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: timetable-updater
+  namespace: railway
+  labels:
+    app.kubernetes.io/name: timetable-updater
+    app.kubernetes.io/part-of: railtwin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: timetable-updater
+subjects:
+  - kind: ServiceAccount
+    name: timetable-updater
+    namespace: railway
+---
+# Rollback copy of the live timetables, written by the updater before every
+# change. Created empty; `data` is owned by the updater.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: railtwin-schedule-raw-previous
+  namespace: railway
+  labels:
+    app.kubernetes.io/name: timetable-updater
+    app.kubernetes.io/part-of: railtwin

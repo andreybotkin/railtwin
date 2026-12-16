@@ -2,6 +2,48 @@
   "name": "Express No. 85",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=85&lang=eng",
   "station_list": "https://www.railway.co.th/SRTTimetable/stationList?Startstation=1001&lang=eng",
+  "badge": "sleeper",
+  "type": "Locomotive",
+  "distance": "825",
+  "prices": [
+    {
+      "class": "1st",
+      "min": 1246,
+      "max": 1946
+    },
+    {
+      "class": "2nd",
+      "min": 768,
+      "max": 838
+    },
+    {
+      "class": "2nd",
+      "subtype": "fan",
+      "min": 468,
+      "max": 468
+    },
+    {
+      "class": "3rd",
+      "subtype": "fan",
+      "min": 310,
+      "max": 310
+    }
+  ],
+  "prices_note": "Prices are for the full route and vary by seat type.",
+  "prices_url": "../farecalculator.html",
+  "facilities": {
+    "classes": [
+      "1st",
+      "2nd",
+      "3rd"
+    ],
+    "climate": "mixed",
+    "seating": [
+      "seats, sleeper-beds"
+    ],
+    "dining": true,
+    "luggage": true
+  },
   "notes": [
     "Express service with air-conditioned seating and sleeping cars.",
     "Advance booking is recommended.",

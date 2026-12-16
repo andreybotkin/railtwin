@@ -1,0 +1,28 @@
+# RailTwin runs no database or cache of its own: it uses the shared services
+# of the `platform` namespace, which owns their storage, backups and upgrades
+# (ADR-0011). These ExternalName services give the workloads stable in-namespace
+# names (postgres-service, redis-service) for them.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-service
+  namespace: railway
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/component: database
+spec:
+  type: ExternalName
+  # CloudNativePG read-write service: always the current primary.
+  externalName: platform-postgres-rw.platform.svc.cluster.local
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-service
+  namespace: railway
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/component: cache
+spec:
+  type: ExternalName
+  externalName: redis-service.platform.svc.cluster.local

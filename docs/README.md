@@ -1,92 +1,44 @@
-# Thailand Railway Digital Twin - Documentation
+# Documentation
 
-This directory contains additional project documentation and quick references.
+| Start here | |
+|---|---|
+| [README](../README.md) | what RailTwin is, quick start |
+| [ARCHITECTURE](../ARCHITECTURE.md) | containers, data flow, read model, deployment |
+| [CONTRIBUTING](../CONTRIBUTING.md) | workflow, standards, changing contracts |
 
-## Contents
+## Decisions
 
-- `api/` - API documentation and examples (if present)
-- `architecture/` - Architecture diagrams and decisions (if present)
-- `deployment/` - Deployment guides (if present)
-- `frontend/` - Frontend-specific documentation lives in `frontend/README.md`
-- `simulation/` - Simulation-specific documentation lives in `simulation/README.md`
-- `gateway/` - Gateway service documentation lives in `gateway/README.md`
-- `raildbsetup/` - Database setup service documentation lives in `raildbsetup/README.md`
-- `raildatacollector/` - Data collector service documentation lives in `raildatacollector/README.md`
+[Architecture Decision Records](adr/): why the system looks the way it does.
 
-## Quick Links
+## Interfaces
 
-- [Main README](../README.md) - Project overview and quick start
-- [Architecture](../ARCHITECTURE.md) - System architecture documentation
-- [Simulation README](../simulation/README.md) - Simulation setup and development
-- [Frontend README](../frontend/README.md) - Frontend setup and development
-- [Gateway README](../gateway/README.md) - Gateway service setup and development
-- [Rail DB Setup README](../raildbsetup/README.md) - Database initialization service
-- [Rail Data Collector README](../raildatacollector/README.md) - Data ingestion service
-- [Precomputed Movement Plan](precomputed-movement-plan.md) - Precomputed trajectory resolution design
-- [Physics-based Movement](physics-simulation.md) - DEM profiles, train parameters, and speed-limit zones
-- [Data Collection & Frontend](data-collection.md) - Real-time tracking data sources and frontend details
+| Interface | Specification |
+|---|---|
+| Public REST (gateway) | [api/gateway.openapi.json](api/gateway.openapi.json) |
+| Internal REST (simulation-api) | [api/simulation.openapi.json](api/simulation.openapi.json) |
+| Live stream `WS /ws/trajectory` | [api/asyncapi.yaml](api/asyncapi.yaml) |
 
-## API Documentation
+The OpenAPI documents are generated (`make openapi`) and checked for drift in
+CI; do not edit them by hand.
 
-When the simulation service is running, access the interactive API documentation:
+## Design notes
 
-- **Swagger UI**: http://localhost:8000/docs
-- **ReDoc**: http://localhost:8000/redoc
-- **OpenAPI JSON**: http://localhost:8000/openapi.json
+| Note | Topic |
+|---|---|
+| [physics-simulation.md](physics-simulation.md) | train dynamics, track profiles, speed limits, leg caching |
+| [precomputed-movement-plan.md](precomputed-movement-plan.md) | movement plans precomputed by `raildbsetup` and their runtime replay |
+| [data-collection.md](data-collection.md) | live delay collection and how the frontend consumes the stream |
 
-## Development Guides
+## Operations
 
-### Setting Up Local Environment
+[Runbooks](runbooks/): first-time setup, deploy, rollback, backup restore,
+troubleshooting.
 
-1. Install Docker and Docker Compose
-2. Copy environment template: `cp .env.example .env`
-3. Run `docker compose up -d`
-4. Access the frontend at http://localhost:3000
+## Services
 
-## Running Tests
-
-```bash
-# Simulation tests
-cd simulation
-pytest
-
-# Gateway tests
-cd gateway
-pytest
-
-# Frontend tests
-cd frontend
-npm run test
-```
-
-## Code Style
-
-This project follows strict code style guidelines and validates them automatically on every push in GitHub Actions.
-
-**Python (All services: simulation, raildbsetup, raildatacollector, gateway)**:
-- Formatter: Black (`uv run black app tests` to format; `uv run black --check app tests` to check)
-- Linter: Ruff (`uv run ruff check .` or `uv run ruff check --fix .`)
-- Type Checker: mypy (`uv run mypy app`)
-
-**TypeScript (Frontend)**:
-- Formatter: Prettier
-- Linter: ESLint
-- Type Checker: TypeScript
-
-## Database Migrations
-
-```bash
-# Create new migration
-cd simulation
-alembic revision --autogenerate -m "Description"
-
-# Apply migrations
-alembic upgrade head
-
-# Rollback
-alembic downgrade -1
-```
-
-## Contact
-
-For questions or issues, please open a GitHub issue.
+[simulation](../simulation/README.md) ·
+[gateway](../gateway/README.md) ·
+[raildbsetup](../raildbsetup/README.md) ·
+[raildatacollector](../raildatacollector/README.md) ·
+[frontend](../frontend/README.md) ·
+[railtwin-core](../packages/railtwin-core/README.md)

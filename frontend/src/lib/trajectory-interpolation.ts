@@ -125,15 +125,3 @@ export function getTrajectoryFrameAt(
     travelForward,
   };
 }
-
-/**
- * Check whether the trajectory window still contains `nowMs` (with a small
- * grace period to avoid flicker at the refresh boundary).
- */
-export function isTrajectoryValid(
-  trajectory: Trajectory,
-  nowMs: number,
-  graceMs = 5_000
-): boolean {
-  return nowMs < trajectory.valid_until_ms + graceMs;
-}

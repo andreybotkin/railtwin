@@ -1,9 +1,75 @@
-# Root-level pyproject.toml
-# Prevents accidental pytest discovery across all microservices when run from
-# the project root.  Each service has its own pyproject.toml with testpaths.
+# RailTwin Python monorepo (uv workspace).
+#
+# Every Python service and the shared ``railtwin-core`` library are members of a
+# single workspace with one lock file, so all services resolve exactly the same
+# dependency versions. Run ``uv sync --all-packages`` once to create a single
+# development virtualenv at ``.venv``.
 
+[project]
+name = "railtwin"
+version = "2.0.0"
+description = "Thailand Railway Digital Twin (workspace root, not a distributable package)"
+requires-python = ">=3.14"
+readme = "README.md"
+license = "MIT"
+
+[dependency-groups]
+dev = [
+    "mypy>=1.18.0",
+    "pytest>=9.0.0",
+    "pytest-asyncio>=1.3.0",
+    "pytest-cov>=7.0.0",
+    "ruff>=0.15.0",
+    "pre-commit>=4.3.0",
+    "fakeredis[lua]>=2.32.0",
+    "import-linter>=2.5",
+    "httpx>=0.28.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = [
+    "packages/railtwin-core",
+    "simulation",
+    "gateway",
+    "raildbsetup",
+    "raildatacollector",
+]
+
+[tool.uv.sources]
+railtwin-core = { workspace = true }
+
+# --------------------------------------------------------------------------- #
+# mypy — one strict configuration for every Python package                    #
+# --------------------------------------------------------------------------- #
+[tool.mypy]
+python_version = "3.14"
+strict = true
+warn_unreachable = true
+pretty = true
+plugins = ["pydantic.mypy"]
+# Third-party libraries without type information.
+[[tool.mypy.overrides]]
+module = [
+    "geoalchemy2.*",
+    "shapely.*",
+    "socketio.*",
+    "apscheduler.*",
+    "lxml.*",
+    "pyproj.*",
+    "geojson.*",
+]
+ignore_missing_imports = true
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
+# --------------------------------------------------------------------------- #
+# pytest — root invocation is intentionally disabled; run tests per package    #
+# --------------------------------------------------------------------------- #
 [tool.pytest.ini_options]
-# No tests should be collected from the root; run per-service instead.
-# Point to a non-existent path so nothing is collected.
 testpaths = []
-norecursedirs = ["simulation", "raildatacollector", "raildbsetup", "gateway", "frontend", "k8s", "docs"]

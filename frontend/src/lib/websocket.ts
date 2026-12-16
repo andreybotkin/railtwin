@@ -1,30 +1,22 @@
 /**
- * Trajectory WebSocket client.
+ * Trajectory WebSocket client: keeps a live `Map<train_id, Trajectory>` in
+ * sync with the gateway stream and notifies subscribers at most once per
+ * animation frame. Protocol: `./trajectory-protocol.ts`.
  *
- * Delta-protocol spoken with `gateway /ws/trajectory`:
- *   Server → Client:
- *     {"source":"snapshot","content":[<Trajectory>, ...],"timestamp":<ms>}
- *     {"source":"trajectory","content":<Trajectory>,"timestamp":<ms>}
- *     {"source":"deleted_vehicles","content":<train_id>,"timestamp":<ms>}
- *     {"source":"keepalive","timestamp":<ms>}
- *   Client → Server:
- *     "BBOX minLon,minLat,maxLon,maxLat"   — narrow the stream to the viewport.
- *     "PING"                                — liveness probe.
- *     "RESET"                               — request a full retransmit.
+ * The connection survives network blips (capped exponential backoff with
+ * jitter, never giving up) and pauses its heartbeat while the tab is hidden.
  */
 
+import { WS_BASE_URL } from '@/lib/endpoints';
 import type { Trajectory } from '@/types';
 
-type TrajectoryWSMessage =
-  | { source: 'snapshot'; content: Trajectory[]; timestamp: number }
-  | { source: 'trajectory'; content: Trajectory; timestamp: number }
-  | { source: 'deleted_vehicles'; content: number; timestamp: number }
-  | { source: 'keepalive'; timestamp: number };
+import {
+  applyTrajectoryMessage,
+  parseTrajectoryMessage,
+  reconnectDelayMs,
+} from './trajectory-protocol';
 
-const WS_BASE_URL = process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:8002';
 const HEARTBEAT_INTERVAL_MS = 10_000;
-const MAX_RECONNECT_ATTEMPTS = 5;
-const INITIAL_RECONNECT_DELAY_MS = 1_000;
 
 type UpdateHandler = (trajectories: Map<number, Trajectory>) => void;
 
@@ -38,6 +30,7 @@ export class TrajectoryWebSocketClient {
   private visibilityHandler: (() => void) | null = null;
   private notifyFrameId: number | null = null;
   private notifyTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private reconnectTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
   readonly trajectories = new Map<number, Trajectory>();
   private updateHandlers = new Set<UpdateHandler>();
@@ -72,27 +65,10 @@ export class TrajectoryWebSocketClient {
       }
     };
 
-    this.ws.onmessage = (event) => {
-      let msg: TrajectoryWSMessage;
-      try {
-        msg = JSON.parse(event.data);
-      } catch {
-        return;
-      }
-
-      if (msg.source === 'snapshot') {
-        this.trajectories.clear();
-        for (const trajectory of msg.content) {
-          this.trajectories.set(trajectory.train_id, trajectory);
-        }
+    this.ws.onmessage = (event: MessageEvent<string>) => {
+      const message = parseTrajectoryMessage(event.data);
+      if (message && applyTrajectoryMessage(this.trajectories, message)) {
         this.scheduleNotify();
-      } else if (msg.source === 'trajectory') {
-        this.trajectories.set(msg.content.train_id, msg.content);
-        this.scheduleNotify();
-      } else if (msg.source === 'deleted_vehicles') {
-        if (this.trajectories.delete(msg.content)) {
-          this.scheduleNotify();
-        }
       }
     };
 
@@ -109,6 +85,10 @@ export class TrajectoryWebSocketClient {
 
   disconnect(): void {
     this.shouldReconnect = false;
+    if (this.reconnectTimeoutId !== null) {
+      clearTimeout(this.reconnectTimeoutId);
+      this.reconnectTimeoutId = null;
+    }
     this.stopHeartbeat();
     this.teardownVisibilityHandler();
     this.cancelScheduledNotify();
@@ -122,10 +102,7 @@ export class TrajectoryWebSocketClient {
 
   sendBBox(bbox: string): void {
     this.currentBBox = bbox;
-    if (
-      this.ws?.readyState === WebSocket.OPEN &&
-      bbox !== this.lastSentBBox
-    ) {
+    if (this.ws?.readyState === WebSocket.OPEN && bbox !== this.lastSentBBox) {
       this.ws.send(`BBOX ${bbox}`);
       this.lastSentBBox = bbox;
     }
@@ -176,10 +153,13 @@ export class TrajectoryWebSocketClient {
   }
 
   private scheduleReconnect(): void {
-    if (this.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) return;
-    const delay = INITIAL_RECONNECT_DELAY_MS * 2 ** this.reconnectAttempts;
+    if (this.reconnectTimeoutId !== null) return;
+    const delay = reconnectDelayMs(this.reconnectAttempts);
     this.reconnectAttempts += 1;
-    setTimeout(() => this.connect(), delay);
+    this.reconnectTimeoutId = setTimeout(() => {
+      this.reconnectTimeoutId = null;
+      this.connect();
+    }, delay);
   }
 
   private startHeartbeat(): void {

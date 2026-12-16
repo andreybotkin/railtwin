@@ -1,0 +1,63 @@
+# Run-to-completion setup: migrate the schema, load the reference data, build
+# the network topology and movement plans, then signal the simulation worker.
+# Every step is idempotent, so the Job runs on every deploy. Jobs are
+# immutable: deploy.sh deletes the previous run before applying this one, and
+# `./deploy.sh --tag <sha> --force-reload` reruns it with `all --force`.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: raildbsetup
+  namespace: railway
+  labels:
+    app.kubernetes.io/name: raildbsetup
+    app.kubernetes.io/component: setup
+    app.kubernetes.io/part-of: railtwin
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 3600
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: raildbsetup
+        app.kubernetes.io/component: setup
+        app.kubernetes.io/part-of: railtwin
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: ghcr-registry-secret
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: raildbsetup
+          image: railtwin/raildbsetup
+          imagePullPolicy: Always # "latest" is re-pulled on every rollout
+          command: ["python", "-m", "app"]
+          args: ["all"]
+          envFrom:
+            - configMapRef:
+                name: raildbsetup-config
+            - secretRef:
+                name: raildbsetup-secrets
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

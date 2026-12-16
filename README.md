@@ -1,205 +1,178 @@
-# Thailand Railway Digital Twin
+# RailTwin: Thailand Railway Digital Twin
 
-[![CI/CD](https://github.com/andreybotkin/railtwin/actions/workflows/ci-cd.yaml/badge.svg)](https://github.com/andreybotkin/railtwin/actions/workflows/ci-cd.yaml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![CI](https://github.com/andreybotkin/railtwin/actions/workflows/ci.yml/badge.svg)](https://github.com/andreybotkin/railtwin/actions/workflows/ci.yml)
+[![Release](https://github.com/andreybotkin/railtwin/actions/workflows/release.yml/badge.svg)](https://github.com/andreybotkin/railtwin/actions/workflows/release.yml)
+[![CodeQL](https://github.com/andreybotkin/railtwin/actions/workflows/codeql.yml/badge.svg)](https://github.com/andreybotkin/railtwin/actions/workflows/codeql.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A real-time digital twin visualization of Thailand's railway network, featuring live train tracking, route information, schedule data, and support services for database setup and data ingestion.
+A live map of every scheduled passenger train of the State Railway of
+Thailand. Trains move along the real track geometry according to the
+timetable, a physics model of acceleration, braking, gradients and speed
+limits, and live delays scraped from SRT's tracking service.
+
+**Live:** [rthfi.com](https://rthfi.com) · **API:** [api.rthfi.com/docs](https://api.rthfi.com/docs)
 
 ![Thailand Railway Map](docs/screenshot/rthfi_screenshot_v1.png)
 
-## Features
+## Highlights
 
-- 🗺️ **Interactive Map**: View the complete Thai railway network with all routes and stations
-- 🚂 **Real-time Train Tracking**: Watch trains move along routes according to actual schedules
-- 📊 **Schedule Information**: Access departure and arrival times for all stations
-- 🌓 **Dark/Light Mode**: Comfortable viewing in any lighting condition
-- ⚡ **WebSocket Updates**: Live position updates without page refresh
-- 📱 **Responsive Design**: Works on desktop, tablet, and mobile devices
+- **CQRS read model.** A single leader-elected worker computes trajectories
+  and publishes them to Redis; stateless gateways fan them out. No request
+  ever runs the simulation.
+- **Trajectories, not positions.** Each update carries ten minutes of future
+  motion, so browsers animate at 60 fps from one message every 20 s.
+- **Viewport-aware WebSocket deltas.** Clients receive only the trains on
+  screen, and after the first snapshot only what changed.
+- **Contract-first.** OpenAPI and AsyncAPI documents are generated or written
+  alongside the code, and the frontend's TypeScript types are generated from
+  them; CI fails on drift.
+- **Enforced architecture.** Layer contracts (import-linter), `mypy --strict`
+  and coverage gates run on every PR; an integration suite runs against a
+  real PostGIS.
+- **Production hardening.** Images built only in CI, scanned with Trivy and
+  kept in GHCR under the commit SHA with an SBOM and build provenance;
+  non-root, read-only containers; default-deny NetworkPolicies. PostgreSQL
+  and Redis are the cluster platform's shared, backed-up services.
 
-## Tech Stack
+## Architecture at a glance
 
-### Simulation
-- **Framework**: FastAPI (Python 3.14+)
-- **Database**: PostgreSQL with PostGIS
-- **ORM**: SQLAlchemy 2.0 (async)
-- **Migrations**: Alembic
-- **Validation**: Pydantic V2
-- **Real-time**: WebSocket
-
-### Frontend
-- **Framework**: Next.js 16+ (App Router)
-- **Language**: TypeScript
-- **Styling**: Tailwind CSS
-- **Components**: shadcn/ui
-- **Maps**: Leaflet / React-Leaflet
-- **State**: TanStack Query + Zustand
-
-### Infrastructure
-- **Orchestration**: K3s (Kubernetes)
-- **CI/CD**: GitHub Actions
-- **Containers**: Docker
-
-## Quick Start
-
-### Prerequisites
-
-- Docker and Docker Compose
-- Node.js 20+ (for local frontend development)
-- Python 3.14+ (for local simulation development)
-
-### Local Development with Docker
-
-1. Clone the repository:
-```bash
-git clone https://github.com/andreybotkin/railtwin.git
-cd railtwin
+```mermaid
+flowchart LR
+    browser([Browser]) --> frontend[frontend<br/>Next.js]
+    browser -- "REST, WebSocket" --> gateway[gateway<br/>FastAPI]
+    gateway --> redis[(Redis<br/>read model)]
+    gateway --> simapi[simulation-api]
+    worker[simulation-worker] -- "publish" --> redis
+    worker --> pg[(PostgreSQL<br/>PostGIS)]
+    simapi --> redis
+    collector[raildatacollector] -- "delays" --> redis
+    setup[raildbsetup job] --> pg
 ```
 
-2. Start all services:
+Details: [ARCHITECTURE.md](ARCHITECTURE.md) and the
+[decision records](docs/adr/).
+
+| Component | Stack | Docs |
+|---|---|---|
+| [`frontend/`](frontend/) | Next.js 16, React 19, TypeScript, MapLibre GL, three.js, TanStack Query, Tailwind | [README](frontend/README.md) |
+| [`gateway/`](gateway/) | FastAPI, Redis pub/sub, WebSocket | [README](gateway/README.md) |
+| [`simulation/`](simulation/) | FastAPI, SQLAlchemy 2 (async), PostGIS, physics model | [README](simulation/README.md) |
+| [`raildbsetup/`](raildbsetup/) | Alembic, GeoAlchemy2, KML and timetable importers | [README](raildbsetup/README.md) |
+| [`raildatacollector/`](raildatacollector/) | APScheduler, Socket.IO client (aiohttp) | [README](raildatacollector/README.md) |
+| [`packages/railtwin-core/`](packages/railtwin-core/) | Shared kernel: settings, ORM, contracts, observability | [README](packages/railtwin-core/README.md) |
+
+## Quick start
+
+Requirements: Docker with Compose v2. That is all for running the stack.
+
 ```bash
 cp .env.example .env
-docker compose up -d
+docker compose up --build        # or: make up
 ```
 
-3. Run database migrations:
+The one-shot `raildbsetup` service migrates the database and loads the
+reference data (about a minute on first start); the simulation starts once it
+has finished.
+
+| URL | What |
+|---|---|
+| http://localhost:3000 | Map |
+| http://localhost:8002/docs | Public API (Swagger UI) |
+| ws://localhost:8002/ws/trajectory | Live trajectory stream |
+
+The basemap (OpenFreeMap vector tiles, Esri imagery) needs no API key.
+
+## Development
+
+Requirements: [uv](https://docs.astral.sh/uv/) ≥ 0.13, Node.js 26 LTS (see
+`frontend/.nvmrc`), Docker.
+
 ```bash
-docker compose exec simulation alembic upgrade head
+make install          # uv workspace (.venv), frontend deps, pre-commit hooks
+make check            # the CI gate
+make check-all        # plus the PostGIS integration suites and the frontend build
+make help             # all targets
 ```
 
-4. Access the application:
-   - Frontend: http://localhost:3000
-   - Gateway API: http://localhost:8002
-   - Simulation API: http://localhost:8000
-   - Simulation API Docs: http://localhost:8000/docs
+| Task | Command |
+|---|---|
+| Lint and format check | `make lint` |
+| Apply formatting | `make format` |
+| Type check (strict) | `make typecheck` |
+| Layer contracts | `make architecture` |
+| Unit tests with coverage gates | `make test` |
+| Integration tests on a throwaway PostGIS (Docker) | `make integration` |
+| Kubernetes manifests, shell scripts, workflows | `make manifests` |
+| Regenerate OpenAPI documents and frontend types | `make openapi` |
+| Frontend gate | `make frontend-check` |
+| The CI gate | `make check` |
+| Everything, before a pull request | `make check-all` |
 
-### Manual Setup
+To run a single service from source against the Compose databases, start
+`postgres` and `redis` with `docker compose up -d postgres redis` and follow
+that service's README.
 
-See individual README files:
-- [Simulation Setup](simulation/README.md)
-- [Frontend Setup](frontend/README.md)
-- [Gateway Setup](gateway/README.md)
-- [Rail DB Setup](raildbsetup/README.md)
-- [Rail Data Collector](raildatacollector/README.md)
+Contribution rules (branching, commits, review checklist) are in
+[CONTRIBUTING.md](CONTRIBUTING.md); participation follows the
+[code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately as
+described in [SECURITY.md](SECURITY.md).
 
-## Project Structure
+## API
 
-```
-railtwin/
-├── frontend/               # Next.js frontend
-├── gateway/                # API gateway and Redis proxy for frontend
-├── simulation/             # FastAPI simulation service
-├── raildbsetup/            # Database initialization and data loading service
-├── raildatacollector/      # Schedule and tracking data ingestion service
-├── k8s/                    # Kubernetes manifests
-├── docs/                   # Project documentation
-├── docker-compose.yaml     # Local development orchestration
-└── .github/                # CI/CD workflows
-```
+| Interface | Specification |
+|---|---|
+| Public REST (gateway) | [`docs/api/gateway.openapi.json`](docs/api/gateway.openapi.json) |
+| Internal REST (simulation-api) | [`docs/api/simulation.openapi.json`](docs/api/simulation.openapi.json) |
+| Live stream `WS /ws/trajectory` | [`docs/api/asyncapi.yaml`](docs/api/asyncapi.yaml) |
 
-## API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/v1/stations` | List all stations |
-| GET | `/api/v1/stations/{id}` | Get station details |
-| GET | `/api/v1/routes` | List all routes |
-| GET | `/api/v1/routes/{id}` | Get route with geometry |
-| GET | `/api/v1/trains` | List all trains |
-| GET | `/api/v1/trains/positions` | Get all train positions (via gateway from Redis) |
-| GET | `/api/v1/schedules` | List schedules |
-| WS | `/ws/trains` | Real-time train positions |
-
-See full API documentation at `/docs` when running the simulation service. Frontend traffic should use the gateway service. The public gateway is read-only; administrative writes must not be exposed through the internet-facing ingress.
-
-## Precomputed Movement Plan
-
-For high-performance trajectory generation, the simulation service supports a precomputed movement plan resolver (geops mobility-toolbox-js pattern). Rather than projecting station coordinates onto route polylines on every simulation tick, movement plans are calculated once by the `raildbsetup` service and persisted in the database. The simulation service then resolves active positions via binary search and linear interpolation.
-
-This feature can be configured in the simulation service via the following environment variables:
-- `MOVEMENT_PLAN_RUNTIME_ENABLED` (default: `false`): Set to `true` to use the precomputed plan resolver at runtime.
-- `MOVEMENT_PLAN_FALLBACK_ENABLED` (default: `true`): Set to `true` to fall back to the on-the-fly trajectory generator if a precomputed plan is missing or invalid.
-- `MOVEMENT_PLAN_DIAGNOSTICS_ENABLED` (default: `true`): Set to `true` to enable read-only admin endpoints for inspecting plans.
-
-## Data Sources
-
-- **Railway Network**: State Railway of Thailand (SRT)
-- **Geographic Data**: OpenStreetMap
-- **Schedules**: SRT official timetables
+The public API is read-only. Operator endpoints (movement-plan diagnostics,
+the collector's manual trigger) are reachable only inside the cluster.
 
 ## Deployment
 
-### K3s Cluster
-
-1. Apply the namespace and network policy:
-```bash
-kubectl apply -f k8s/namespace.yaml
-kubectl apply -f k8s/network-policy.yaml
-```
-
-2. Create local secret manifests from the tracked templates. Replace every placeholder with real values before applying them. The resulting `secrets.yaml` files are ignored by Git and must never be committed:
-```bash
-cp k8s/postgres/secrets.yaml.example k8s/postgres/secrets.yaml
-cp k8s/raildbsetup/secrets.yaml.example k8s/raildbsetup/secrets.yaml
-cp k8s/simulation/secrets.yaml.example k8s/simulation/secrets.yaml
-cp k8s/raildatacollector/secrets.yaml.example k8s/raildatacollector/secrets.yaml
-
-kubectl apply -f k8s/postgres/secrets.yaml -n railway
-kubectl apply -f k8s/raildbsetup/secrets.yaml -n railway
-kubectl apply -f k8s/simulation/secrets.yaml -n railway
-kubectl apply -f k8s/raildatacollector/secrets.yaml -n railway
-```
-
-Use the same database username and password in `postgres-secrets` and in every service `DATABASE_URL`. Rotate credentials immediately if a real password has ever been committed to Git history.
-
-Create `ghcr-registry-secret` as described in `k8s/ghcr-secret.yaml.example` so
-K3s can pull the immutable application images from GHCR.
-
-3. Apply the infrastructure and application manifests:
-```bash
-kubectl apply -k k8s
-kubectl -n railway rollout status deployment/raildbsetup --timeout=20m
-```
-
-When a new image contains corrected KML, station aliases, or schedules and the
-PostgreSQL PVC already exists, rebuild the persisted reference data and then
-reload the simulation cache:
+Pushes to `main` run [`release.yml`](.github/workflows/release.yml). It runs
+the CI gate, builds each image once, pushes it to GHCR
+(`ghcr.io/andreybotkin/railtwin/<component>`) under the full commit SHA, and
+scans it with Trivy. Once all five pass, it moves `latest` to that SHA. Then
+`./deploy.sh` rolls the K3s cluster onto the `latest` images. Images are never
+built on a workstation or in the cluster. A rollback runs the same workflow
+by hand with `rollback_to=<sha>`.
 
 ```bash
-k8s/rebuild-reference-data.sh
-kubectl -n railway rollout restart deployment/simulation
-kubectl -n railway rollout status deployment/simulation --timeout=15m
+./deploy.sh                   # deploy the latest images from GHCR
+./deploy.sh --force-reload    # also rebuild reference data
+./deploy.sh --tag <commit>    # emergency pin to an earlier release
 ```
 
-Pushes to `main` perform this sequence automatically. The GitHub repository
-must contain a base64-encoded `KUBECONFIG` Actions secret with access to the
-cluster; application secrets remain pre-provisioned in the `railway` namespace.
+First-time cluster setup, rollback, data reload and backup restore are
+covered in the [runbooks](docs/runbooks/).
 
-4. Open the production ingress:
-   - Frontend: https://rthfi.com
-   - Gateway API: https://api.rthfi.com
+## Repository layout
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for deployment architecture details.
+```
+.
+├── packages/railtwin-core/   shared kernel (Python)
+├── simulation/               simulation API and worker
+├── gateway/                  public edge
+├── raildbsetup/              database setup job and bundled source data
+├── raildatacollector/        live delay collector
+├── frontend/                 Next.js application
+├── k8s/                      kustomize manifests (namespace railway)
+├── docs/                     architecture decisions, API specs, runbooks, design notes
+├── scripts/                  repository tooling (OpenAPI export, integration run)
+├── docker-compose.yaml       local stack
+├── deploy.sh                 cluster deployment
+└── Makefile                  developer entry points
+```
 
-## Contributing
+## Data sources
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-### Code Style
-
-- **Python**: Black, Ruff, mypy
-- **TypeScript**: ESLint, Prettier
-- **Commits**: Conventional Commits
+- Railway network and stations: OpenStreetMap contributors (ODbL) and SRT
+  public data, curated into the KML extracts in `raildbsetup/railroad/`.
+- Timetables: published SRT timetables (`raildbsetup/schedule/raw/`).
+- Live delays: SRT train tracking system (`ttsview.railway.co.th`).
+- Basemap: © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap; imagery © Esri.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Acknowledgments
-
-- State Railway of Thailand for schedule data
-- OpenStreetMap contributors for geographic data
-- All contributors to this project
+[MIT](LICENSE)

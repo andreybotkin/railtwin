@@ -6,11 +6,14 @@ don't match any station name directly.
 """
 
 from dataclasses import dataclass
-from pathlib import Path
+from typing import TYPE_CHECKING
 from xml.etree import ElementTree as ET
 
-from app.core.logging import get_logger
 from app.domain.railroad.entities import StationData
+from railtwin_core.observability.logging import get_logger
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

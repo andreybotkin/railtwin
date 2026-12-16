@@ -387,7 +387,7 @@ class TestIdempotency:
         assert run1.status == run2.status
         assert run1.quality_score == run2.quality_score
         assert len(run1.segments) == len(run2.segments)
-        for s1, s2 in zip(run1.segments, run2.segments):
+        for s1, s2 in zip(run1.segments, run2.segments, strict=False):
             assert s1.segment_type == s2.segment_type
             assert s1.absolute_start_minutes == s2.absolute_start_minutes
             assert s1.absolute_end_minutes == s2.absolute_end_minutes

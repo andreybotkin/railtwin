@@ -1,0 +1,16 @@
+# Applied to every Job (see kustomization.yaml); the name is ignored.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: any
+spec:
+  template:
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: tip.io/region
+                    operator: In
+                    values: ["ger"]

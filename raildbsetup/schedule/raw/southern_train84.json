@@ -1,10 +1,50 @@
 {
   "name": "Express No. 84",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=84&lang=eng",
+  "badge": "sleeper",
+  "distance": "838",
+  "type": "Locomotive",
+  "prices": [
+    {
+      "class": "1st",
+      "min": 1276,
+      "max": 1976
+    },
+    {
+      "class": "2nd",
+      "min": 780,
+      "max": 870
+    },
+    {
+      "class": "2nd",
+      "subtype": "fan",
+      "min": 460,
+      "max": 460
+    },
+    {
+      "class": "3rd",
+      "subtype": "fan",
+      "min": 284,
+      "max": 284
+    }
+  ],
+  "prices_note": "Prices are for the full route and vary by seat type.",
+  "prices_url": "../farecalculator.html",
+  "facilities": {
+    "classes": [
+      "1st",
+      "2nd",
+      "3rd"
+    ],
+    "climate": "mixed",
+    "seating": [
+      "seats, sleeper-beds"
+    ],
+    "dining": true,
+    "luggage": true
+  },
   "notes": [
-    "Express service with air-conditioned sleeping and seating cars.",
-    "Advance booking is recommended.",
-    "Runs Trang to Bangkok (Krung Thep Aphiwat)."
+    "An Express overnight service using older air-conditioned sleeper and seating carriages, running from Trang to Bangkok (Krung Thep Aphiwat Central Terminal). This mixed train includes 1st Class private cabins for one or two passengers and open-plan 2nd Class sleeper carriages with individual berths and privacy curtains, as well as 2nd and 3rd Class seated cars with fans and open windows for budget travellers. Bedding is provided in the sleeper cars, but power outlets are limited and not guaranteed for each berth, so bringing a power bank is recommended. Toilets are a mix of Western and squat styles, and luggage is typically stored on racks or in the aisle in sleeper cars, with overhead racks available in seated cars. A dining car serves hot meals and drinks during the journey. Although older and less modern than newer sleeper services, this train remains a popular and economical option for the return journey from southern Thailand, so advance booking is recommended, especially during busy travel periods. The reverse journey operates as <a href=\"https://www.thaitracks.com/timetable/trains.html?id=83\">Express No. 83</a>."
   ],
   "timetable": [
     {

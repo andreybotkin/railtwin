@@ -1,10 +1,10 @@
-#!/usr/bin/env python3
-"""
-Fetch exact coordinates for Thai railway stations from OpenStreetMap Overpass API.
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["requests>=2.32"]
+# ///
+"""Refresh station coordinates from the OpenStreetMap Overpass API.
 
-Usage:
-    pip install requests
-    python fetch_and_update_coords.py
+Offline data tool; run it with ``uv run scripts/fetch_and_update_coords.py``.
 
 Pipeline:
 1. Overpass API -> all railway nodes in Thailand
@@ -16,11 +16,11 @@ Pipeline:
 import json
 import time
 from difflib import SequenceMatcher
+from pathlib import Path
 
 import requests
 
-INPUT_FILE = "thai_railway_stations_full.json"
-OUTPUT_FILE = "thai_railway_stations_full.json"
+STATIONS_FILE = Path("thai_railway_stations_full.json")
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 
@@ -149,7 +149,7 @@ def nominatim(station):
 
 
 def main():
-    with open(INPUT_FILE, encoding="utf-8") as f:
+    with STATIONS_FILE.open(encoding="utf-8") as f:
         data = json.load(f)
     stations = data["stations"]
     print(f"Loaded {len(stations)} stations")
@@ -186,10 +186,10 @@ def main():
         for s in stations
         if s.get("coord_source") in ("unverified", "estimated", "needs_geocoding")
     )
-    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
+    with STATIONS_FILE.open("w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
     print(
-        f"\nSaved {OUTPUT_FILE}: {len(stations)} stations, OSM={osm_c}, Google={data['coords_google']}, Nominatim={data['coords_nominatim']}, Unverified={data['coords_unverified']}"
+        f"\nSaved {STATIONS_FILE}: {len(stations)} stations, OSM={osm_c}, Google={data['coords_google']}, Nominatim={data['coords_nominatim']}, Unverified={data['coords_unverified']}"
     )
 
 

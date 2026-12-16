@@ -1,5 +1,39 @@
 {
   "name": "Rapid No. 112",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=112&lang=eng",
+  "distance": "527",
+  "type": "QSY Locomotive",
+  "prices": [
+    {
+      "class": "2nd",
+      "subtype": "fan",
+      "min": 316,
+      "max": 316
+    },
+    {
+      "class": "3rd",
+      "subtype": "fan",
+      "min": 199,
+      "max": 199
+    }
+  ],
+  "prices_note": "Prices are for the full route and vary by seat type.",
+  "prices_url": "../farecalculator.html",
+  "facilities": {
+    "classes": [
+      "2nd",
+      "3rd"
+    ],
+    "climate": "fans",
+    "seating": [
+      "seats"
+    ],
+    "dining": false,
+    "luggage": true
+  },
+  "notes": [
+    "A Rapid daytime service operating between Den Chai and Bangkok (Krung Thep Aphiwat Central Terminal), using only 2nd and 3rd Class seated carriages with open windows and fans. There is no air-conditioning or dining car, but food vendors frequently board at stations along the route, selling a variety of meals, snacks, and drinks. Toilets are available onboard and are typically a mix of Western-style and squat types. This train makes numerous stops and is a convenient option for reaching major destinations on the Northern Line such as Phitsanulok, Nakhon Sawan, Lop Buri, and Ayutthaya, offering an economical way to travel while experiencing everyday rail travel in Thailand. The reverse journey from Bangkok to Den Chai operates as  <a href=\"https://www.thaitracks.com/timetable/trains.html?id=111\">Special Express No. 111</a>."
+  ],
   "timetable": [
     {
       "station": "Den Chai",

@@ -1,10 +1,38 @@
 {
   "name": "Rapid No. 141",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=141&lang=eng",
+  "distance": "568",
+  "type": "Locomotive",
+  "prices": [
+    {
+      "class": "2nd",
+      "subtype": "fan",
+      "min": 329,
+      "max": 329
+    },
+    {
+      "class": "3rd",
+      "subtype": "fan",
+      "min": 205,
+      "max": 205
+    }
+  ],
+  "prices_note": "Prices are for the full route and vary by seat type.",
+  "prices_url": "../farecalculator.html",
+  "facilities": {
+    "classes": [
+      "2nd",
+      "3rd"
+    ],
+    "climate": "fans",
+    "seating": [
+      "seats"
+    ],
+    "dining": false,
+    "luggage": true
+  },
   "notes": [
-    "Overnight Rapid service with mixed seating and sleeping cars.",
-    "Advance booking is recommended.",
-    "Runs Bangkok (Krung Thep Aphiwat) to Ubon Ratchathani."
+    "An overnight Rapid service operating between Bangkok (Krung Thep Aphiwat Central Terminal) and Ubon Ratchathani using only 2nd and 3rd Class seated carriages with open windows and fans, with no sleeping berths available. While basic, it provides an economical overnight option for destinations such as Buri Ram, Surin, and Si Sa Ket. Passengers who prefer beds can choose <a href=\"https://www.thaitracks.com/timetable/trains.html?id=139\">Rapid No. 139</a> or the flagship CNR sleeper <a href=\"https://www.thaitracks.com/timetable/trains.html?id=23\">Special Express No. 23</a> instead. There is no dining car, but food vendors regularly board at stations along the route selling meals, snacks, and drinks. Toilets are the usual mix of Western-style and squat types, and there are no power sockets onboard, so bringing a power bank is recommended. The return journey to Bangkok operates as <a href=\"https://www.thaitracks.com/timetable/trains.html?id=142\">Rapid No. 142</a>."
   ],
   "timetable": [
     {

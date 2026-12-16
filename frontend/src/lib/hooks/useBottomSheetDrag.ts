@@ -9,6 +9,9 @@
  * The current snap index is persisted to localStorage keyed by sheet type so
  * trains and stations remember their positions independently.
  *
+ * The handle is a focusable window splitter (role="separator"): the arrow
+ * keys, Home and End move between the snaps without a pointer.
+ *
  * Usage:
  *   const innerRef  = useRef<HTMLDivElement>(null);
  *   const snap1Ref  = useRef<HTMLDivElement>(null);
@@ -121,6 +124,7 @@ export function useBottomSheetDrag(type: SheetType, refs: BottomSheetRefs) {
 
   const [height, setHeight] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [snapIdx, setSnapIdx] = useState<number>(() => loadSnapIdx(type));
 
   const measureSnaps = useCallback((): [number, number, number] => {
     if (typeof window === 'undefined') return [80, 250, 500];
@@ -160,14 +164,16 @@ export function useBottomSheetDrag(type: SheetType, refs: BottomSheetRefs) {
 
   // Initialise after first paint so DOM measurements are available.
   useEffect(() => {
-    if (typeof window === 'undefined' || window.innerWidth >= SM_PX) {
-      setHeight(null);
-      return;
-    }
+    if (typeof window === 'undefined') return;
     const raf = window.requestAnimationFrame(() => {
+      if (window.innerWidth >= SM_PX) {
+        setHeight(null); // desktop: natural CSS sizing
+        return;
+      }
       const snaps = measureSnaps();
       snapsRef.current = snaps;
       snapIdxRef.current = loadSnapIdx(type);
+      setSnapIdx(snapIdxRef.current);
       setHeight(snaps[snapIdxRef.current]);
     });
     return () => window.cancelAnimationFrame(raf);
@@ -209,6 +215,39 @@ export function useBottomSheetDrag(type: SheetType, refs: BottomSheetRefs) {
     };
   }, [measureSnaps]);
 
+  const goToSnap = useCallback(
+    (idx: number) => {
+      snapIdxRef.current = idx;
+      setSnapIdx(idx);
+      setHeight(snapsRef.current[idx]);
+      saveSnapIdx(type, idx);
+    },
+    [type]
+  );
+
+  const onKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (window.innerWidth >= SM_PX) return;
+      const last = snapsRef.current.length - 1;
+      const current = snapIdxRef.current;
+      const target =
+        e.key === 'ArrowUp' || e.key === 'ArrowRight'
+          ? Math.min(last, current + 1)
+          : e.key === 'ArrowDown' || e.key === 'ArrowLeft'
+            ? Math.max(0, current - 1)
+            : e.key === 'Home'
+              ? 0
+              : e.key === 'End'
+                ? last
+                : null;
+      if (target === null) return;
+      e.preventDefault();
+      snapsRef.current = measureSnaps();
+      goToSnap(target);
+    },
+    [goToSnap, measureSnaps]
+  );
+
   const onPointerDown = useCallback(
     (e: React.PointerEvent) => {
       if (window.innerWidth >= SM_PX) return;
@@ -244,12 +283,9 @@ export function useBottomSheetDrag(type: SheetType, refs: BottomSheetRefs) {
       const snaps = snapsRef.current;
       const [min, , max] = snaps;
       const clamped = Math.max(min, Math.min(max, startHeight + delta));
-      const idx = nearestSnapIdx(clamped, snaps);
-      snapIdxRef.current = idx;
-      setHeight(snaps[idx]);
-      saveSnapIdx(type, idx);
+      goToSnap(nearestSnapIdx(clamped, snaps));
     },
-    [type]
+    [goToSnap]
   );
 
   const onPointerCancel = useCallback(() => {
@@ -274,7 +310,7 @@ export function useBottomSheetDrag(type: SheetType, refs: BottomSheetRefs) {
       : {};
 
   /**
-   * Spread onto the drag-handle bar element.
+   * Spread onto the drag-handle bar element, with an `aria-label`.
    * `touchAction: 'none'` prevents the browser from intercepting the gesture.
    */
   const handleBarProps = {
@@ -282,6 +318,13 @@ export function useBottomSheetDrag(type: SheetType, refs: BottomSheetRefs) {
     onPointerMove,
     onPointerUp,
     onPointerCancel,
+    onKeyDown,
+    role: 'separator',
+    tabIndex: 0,
+    'aria-orientation': 'horizontal' as const,
+    'aria-valuemin': 0,
+    'aria-valuemax': 2,
+    'aria-valuenow': snapIdx,
     style: { touchAction: 'none', cursor: 'ns-resize' } as React.CSSProperties,
   };
 

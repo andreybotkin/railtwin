@@ -1,8 +1,19 @@
 # Precomputed Movement Plan
 
-**Status:** Completed & Fully Integrated
-**Author:** Automated Analysis & Updates, May 2026
+**Status:** Implemented; runtime replay is behind `MOVEMENT_PLAN_RUNTIME_ENABLED`.
+**Date:** May 2026 (current-state note updated December 2026)
 **Scope:** Full-system implementation of precomputed movement plans for high-performance trajectory resolution.
+
+> **Current state (December 2026).** Plans are built by `raildbsetup plans`
+> and exposed through the internal `/api/v1/movement-plans` diagnostics.
+> At runtime, however, every train currently resolves `station_graph`
+> geometry from the topology graph, which the replay path does not cover, so
+> the worker takes the physics path even with
+> `MOVEMENT_PLAN_RUNTIME_ENABLED=true`. The physics path is fast enough
+> (see [physics-simulation.md](physics-simulation.md#performance)), so
+> extending replay to `station_graph` geometry is an optimisation, not a
+> requirement. Sections 5 and 6 below are the original implementation plan
+> and refer to file paths of the 1.x layout.
 
 ---
 
@@ -75,15 +86,23 @@ gives the full ordered, directed polyline for a route.
 `RouteRepository._get_graph_payloads()` already builds:
 ```python
 {
-  route_id: {
-    "coords": [...],          # merged [lon, lat] from edge geometries
-    "distance_km": ...,
-    "segments": [             # per edge
-      {"edge_id", "sequence", "direction",
-       "from_station_id", "to_station_id",
-       "length_km", "start_km", "end_km", "coords"}
-    ]
-  }
+    route_id: {
+        "coords": [...],  # merged [lon, lat] from edge geometries
+        "distance_km": ...,
+        "segments": [  # per edge
+            {
+                "edge_id",
+                "sequence",
+                "direction",
+                "from_station_id",
+                "to_station_id",
+                "length_km",
+                "start_km",
+                "end_km",
+                "coords",
+            }
+        ],
+    }
 }
 ```
 This payload is cached 5 min in-process and serialised to Redis by
@@ -374,7 +393,7 @@ Steps:
 2. `simulation/app/repositories/movement_plan.py`:
    - `get_segments_for_train(train_id, route_id)` — DB query.
 3. Add movement plan Redis keys to `ReferenceDataKeys` in
-   `simulation/app/services/reference_data.py`:
+   `simulation/app/repositories/reference_snapshot/`:
    ```
    sim:ref:movement_plan:by_train:{train_id}
    ```
@@ -384,7 +403,7 @@ Steps:
 Files changed:
 - `simulation/app/services/movement_plan_resolver.py` ← new
 - `simulation/app/repositories/movement_plan.py` ← new
-- `simulation/app/services/reference_data.py`
+- `simulation/app/repositories/reference_snapshot/`
 
 ---
 
@@ -448,7 +467,7 @@ Files changed:
 | 3 | `raildbsetup/app/api/` | new admin endpoint |
 | 4 | `simulation/app/services/movement_plan_resolver.py` | new |
 | 4 | `simulation/app/repositories/movement_plan.py` | new |
-| 4 | `simulation/app/services/reference_data.py` | add plan keys |
+| 4 | `simulation/app/repositories/reference_snapshot/` | add plan keys |
 | 5 | `simulation/app/api/v1/endpoints/admin_movement_plan.py` | new |
 | 5 | `simulation/app/api/v1/router.py` | register endpoint |
 | 6 | `simulation/app/services/simulation.py` | add resolver path |
@@ -458,7 +477,7 @@ Files changed:
 - `gateway/app/schemas.py`
 - `gateway/app/redis_payloads.py`
 - `simulation/app/services/position_cache.py` (Phase 6 leaves it untouched)
-- `simulation/app/services/trajectory_service.py` (kept as fallback indefinitely)
+- `simulation/app/domain/trajectory/schedule_builder.py` (kept as fallback indefinitely)
 - `frontend/src/types/index.ts`
 - All existing Alembic migrations
 
@@ -472,7 +491,7 @@ Files changed:
 |---|---|
 | I-1 | `Trajectory` schema is not modified in any phase. |
 | I-2 | All existing Redis keys keep the same names and value shapes. |
-| I-3 | `trajectory_service.build_trajectory()` is never removed; it remains the fallback path. |
+| I-3 | `schedule_builder.build_trajectory()` is never removed; it remains the fallback path. |
 | I-4 | Route geometry is never copied into movement plan tables; only `route_id`, `edge_id`, distances, and fractions are stored. |
 | I-5 | `PositionCacheUpdater` writes to the same Redis keys regardless of which internal path produced the `Trajectory`. |
 | I-6 | No PostGIS function is called per train per simulation tick. |
@@ -493,7 +512,7 @@ Files changed:
 
 ### Backward compatibility guarantee
 
-The existing `build_trajectory()` path in `trajectory_service.py` is always
+The existing `build_trajectory()` path in `schedule_builder.py` is always
 available.  During Phases 1–5 it is the **only** path used at runtime.
 Phase 6 introduces the resolver as the **primary** path with explicit fallback.
 A feature flag environment variable (`USE_MOVEMENT_PLAN_RESOLVER=false` default)

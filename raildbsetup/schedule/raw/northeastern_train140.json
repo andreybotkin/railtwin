@@ -1,10 +1,44 @@
 {
   "name": "Rapid No. 140",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=140&lang=eng",
+  "badge": "sleeper",
+  "distance": "568",
+  "type": "Locomotive",
+  "prices": [
+    {
+      "class": "2nd",
+      "min": 629,
+      "max": 699
+    },
+    {
+      "class": "2nd",
+      "subtype": "fan",
+      "min": 329,
+      "max": 329
+    },
+    {
+      "class": "3rd",
+      "subtype": "fan",
+      "min": 205,
+      "max": 205
+    }
+  ],
+  "prices_note": "Prices are for the full route and vary by seat type.",
+  "prices_url": "../farecalculator.html",
+  "facilities": {
+    "classes": [
+      "2nd",
+      "3rd"
+    ],
+    "climate": "mixed",
+    "seating": [
+      "seats, sleeper-beds"
+    ],
+    "dining": false,
+    "luggage": true
+  },
   "notes": [
-    "Overnight Rapid service with mixed seating and sleeping cars.",
-    "Advance booking is recommended.",
-    "Runs Ubon Ratchathani to Bangkok (Krung Thep Aphiwat)."
+    "An overnight Rapid service operating between Ubon Ratchathani and Bangkok (Krung Thep Aphiwat Central Terminal), offering both seating and sleeper carriages. The seated cars include 2nd and 3rd Class with open windows and fans, with 2nd Class providing individual reclining seats, while a separate 2nd Class air-conditioned sleeper carriage offers berths for overnight travel. There is no dining car, but food vendors regularly board at stations along the route selling meals, snacks, and drinks. Toilets are a mix of Western-style and squat types, and there are no power outlets onboard, so bringing a power bank is recommended. Travellers seeking a more modern and comfortable overnight journey may prefer the flagship CNR sleeper <a href=\"https://www.thaitracks.com/timetable/trains.html?id=24\">Special Express No. 24</a>, which offers both 1st and 2nd Class sleeping cars.  The reverse journey operates as <a href=\"https://www.thaitracks.com/timetable/trains.html?id=139\">Rapid No. 139</a>."
   ],
   "timetable": [
     {

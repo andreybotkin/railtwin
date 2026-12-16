@@ -1,10 +1,20 @@
 from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
 
-from app.domain.schedule.entities import TrainData
+if TYPE_CHECKING:
+    from app.domain.schedule.entities import TrainData
 
 
 class ScheduleRepository(ABC):
     """Abstract repository for train schedule persistence."""
+
+    @abstractmethod
+    async def reset_source_timetable(self) -> None:
+        """Delete the trains and aliases a previous load of the raw files made."""
+        ...
+
+    def set_current_train(self, train_number: str | None) -> None:  # noqa: B027
+        """Tag issues reported from now on with ``train_number`` (optional)."""
 
     @abstractmethod
     async def upsert_train(self, train: TrainData) -> int:

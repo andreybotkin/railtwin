@@ -1,0 +1,92 @@
+# Weekly timetable update: thaitrainguide.com -> ConfigMap railtwin-schedule-raw
+# -> raildbsetup reload -> simulation restart, with rollback on a regression.
+# See raildbsetup/scripts/update_timetables.py. Failures are JSON log lines
+# with level=error:
+#   {namespace="railway", container="timetable-updater"} | json | level="error"
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: timetable-updater
+  namespace: railway
+  labels:
+    app.kubernetes.io/name: timetable-updater
+    app.kubernetes.io/part-of: railtwin
+spec:
+  # Suspended: the updater drives the 1.x layout (deployment/raildbsetup),
+  # which the 2.x release replaces. Re-enable once it recreates the
+  # raildbsetup Job instead (see README.md, "Layout").
+  suspend: true
+  schedule: "0 3 * * 1"          # Mondays 03:00, low traffic
+  timeZone: Asia/Bangkok
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 0              # a retry would restart services again
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: timetable-updater
+            app.kubernetes.io/part-of: railtwin
+        spec:
+          restartPolicy: Never
+          serviceAccountName: timetable-updater
+          # Remote-region nodes cannot reach the namespace's services.
+          affinity:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: tip.io/region
+                        operator: In
+                        values: ["ger"]
+          imagePullSecrets:
+            - name: ghcr-registry-secret
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: timetable-updater
+              # The raildbsetup image: the updater validates with its parser.
+              image: ghcr.io/andreybotkin/railtwin/raildbsetup:latest
+              imagePullPolicy: Always
+              command: ["python", "/opt/updater/update_timetables.py"]
+              workingDir: /app
+              env:
+                - name: PYTHONPATH
+                  value: /app
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
+                - name: PYTHONUNBUFFERED
+                  value: "1"
+                - name: STEP_TIMEOUT_S
+                  value: "600"
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: script
+                  mountPath: /opt/updater
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: script
+              configMap:
+                name: timetable-updater-script
+            - name: tmp
+              emptyDir: {}

@@ -1,6 +1,11 @@
 {
   "name": "Ordinary No. 260",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=260&lang=eng",
+  "distance": "193",
+  "type": "Locomotive",
+  "notes": [
+    "This is the early morning ordinary service operating between Nam Tok in Kanchanaburi and Thon Buri in Bangkok along the historic Death Railway, built during World War II by Prisoners of War and forced Asian labourers. This train departs before sunrise, making it less suitable for sightseeing on the most scenic sections of the line. Tickets can only be bought at the station shortly before departure and are not available on DTicket. There is no reserved seating, so tickets do not sell out. The train uses 3rd Class carriages with fans and open windows, offering a simple and economical journey back to Bangkok. The outbound journey from Bangkok is operated by <a href=\"https://www.thaitracks.com/timetable/trains.html?id=259\">Ordinary No. 259</a>"
+  ],
   "timetable": [
     {
       "station": "Nam Tok",

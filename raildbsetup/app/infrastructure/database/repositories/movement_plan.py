@@ -17,13 +17,12 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import delete, func, select
 
-from app.core.logging import get_logger
 from app.domain.railroad.movement_plan_service import (
     BuiltRun,
     StopInput,
     TrainBuildInput,
 )
-from app.infrastructure.database.tables import (
+from railtwin_core.db.tables import (
     t_network_edges,
     t_planned_movement_segments,
     t_planned_train_runs,
@@ -33,6 +32,7 @@ from app.infrastructure.database.tables import (
     t_topology_metadata,
     t_trains,
 )
+from railtwin_core.observability.logging import get_logger
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession

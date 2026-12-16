@@ -1,20 +1,35 @@
+# Production manifests for the railway namespace (k3s, Traefik ingress).
+# Apply them with ./deploy.sh, which also runs the setup Job in order.
+#
+# PostgreSQL and Redis are not deployed here: the workloads use the shared
+# services of the `platform` namespace (platform/services.yaml, ADR-0011).
+# Secrets are provisioned out of band from the *.yaml.example templates.
+# Images run as `latest` from GHCR; deploy.sh --tag pins an earlier release.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+
+namespace: railway
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: railtwin
+    includeSelectors: false
 
 resources:
   - namespace.yaml
   - network-policy.yaml
-  - postgres/deployment.yaml
-  - postgres/service.yaml
-  - redis/deployment.yaml
-  - redis/service.yaml
+  # Shared PostgreSQL and Redis of the platform namespace
+  - platform/services.yaml
+  # Reference data (run-to-completion Job)
   - raildbsetup/configmap.yaml
-  - raildbsetup/deployment.yaml
-  - raildbsetup/service.yaml
+  - raildbsetup/job.yaml
+  # Simulation: worker (single writer) and query API
   - simulation/configmap.yaml
-  - simulation/deployment.yaml
+  - simulation/worker-deployment.yaml
+  - simulation/api-deployment.yaml
   - simulation/service.yaml
   - simulation/hpa.yaml
+  # Edge
   - gateway/configmap.yaml
   - gateway/deployment.yaml
   - gateway/service.yaml
@@ -26,3 +41,31 @@ resources:
   - frontend/service.yaml
   - frontend/pdb.yaml
   - frontend/ingress.yaml
+
+images:
+  - name: railtwin/simulation
+    newName: ghcr.io/andreybotkin/railtwin/simulation
+    newTag: latest
+  - name: railtwin/gateway
+    newName: ghcr.io/andreybotkin/railtwin/gateway
+    newTag: latest
+  - name: railtwin/raildbsetup
+    newName: ghcr.io/andreybotkin/railtwin/raildbsetup
+    newTag: latest
+  - name: railtwin/raildatacollector
+    newName: ghcr.io/andreybotkin/railtwin/raildatacollector
+    newTag: latest
+  - name: railtwin/frontend
+    newName: ghcr.io/andreybotkin/railtwin/frontend
+    newTag: latest
+
+# The cluster spans several regions, and only nodes in `ger` reach the
+# platform services and resolve in-cluster names reliably. Every RailTwin
+# workload is scheduled there.
+patches:
+  - target:
+      kind: Deployment
+    path: patches/region-ger-deployment.yaml
+  - target:
+      kind: Job
+    path: patches/region-ger-job.yaml

@@ -1,16 +1,15 @@
 import hashlib
 import math
 import re
+import unicodedata
+from typing import TYPE_CHECKING
 
 from geoalchemy2 import WKTElement
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.logging import get_logger
-from app.domain.railroad.entities import RouteData, StationData
 from app.domain.railroad.repository import RailroadRepository
-from app.infrastructure.database.tables import (
+from railtwin_core.db.tables import (
     t_network_edges,
     t_network_nodes,
     t_route_edges,
@@ -21,6 +20,12 @@ from app.infrastructure.database.tables import (
     t_stations,
     t_trains,
 )
+from railtwin_core.observability.logging import get_logger
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.domain.railroad.entities import RouteData, StationData
 
 logger = get_logger(__name__)
 
@@ -39,9 +44,7 @@ def _make_station_code(name: str) -> str:
     clean = re.sub(r"[^A-Za-z0-9]", "", name.upper())
     if len(clean) <= 5:
         return clean
-    suffix = (
-        hashlib.md5(clean.encode(), usedforsecurity=False).hexdigest()[:2].upper()
-    )  # noqa: S324
+    suffix = hashlib.md5(clean.encode(), usedforsecurity=False).hexdigest()[:2].upper()
     return clean[:3] + suffix
 
 
@@ -181,17 +184,14 @@ class SqlRailroadRepository(RailroadRepository):
         consulted by :class:`SqlScheduleRepository` before any fuzzy matching.
         """
 
-        import re as _re
-        import unicodedata as _ud
-
         def _normalize(value: str) -> str:
-            ascii_value = _ud.normalize("NFKD", value)
+            ascii_value = unicodedata.normalize("NFKD", value)
             ascii_value = ascii_value.encode("ascii", "ignore").decode("ascii")
             ascii_value = ascii_value.lower().replace("&", " and ")
             ascii_value = ascii_value.replace("jct", "junction")
-            ascii_value = _re.sub(r"\bsta(?:tion)?\b", " ", ascii_value)
-            ascii_value = _re.sub(r"\bhalt\b", " ", ascii_value)
-            ascii_value = _re.sub(r"[^a-z0-9]+", " ", ascii_value)
+            ascii_value = re.sub(r"\bsta(?:tion)?\b", " ", ascii_value)
+            ascii_value = re.sub(r"\bhalt\b", " ", ascii_value)
+            ascii_value = re.sub(r"[^a-z0-9]+", " ", ascii_value)
             return "".join(ascii_value.split())
 
         persisted = 0

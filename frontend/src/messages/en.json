@@ -12,7 +12,7 @@
       "items": {
         "maps": {
           "label": "Maps",
-          "detail": "OpenStreetMap basemap data, CARTO tiles and Esri imagery for contextual mapping."
+          "detail": "OpenStreetMap basemap data, OpenFreeMap vector tiles and Esri imagery for contextual mapping."
         },
         "timetable": {
           "label": "Timetable",
@@ -27,6 +27,13 @@
           "detail": "Deviation indicators are estimated by comparing live train movement with the published timetable."
         }
       }
+    },
+    "search": "Search",
+    "searchShortcut": "Search (⌘K)",
+    "theme": {
+      "light": "Switch to dark mode",
+      "dark": "Switch to satellite view",
+      "satellite": "Switch to light mode"
     }
   },
   "openDataPage": {
@@ -42,7 +49,7 @@
     "items": {
       "maps": {
         "label": "Base maps",
-        "detail": "OpenStreetMap is used for base geography. CARTO tiles power the standard and dark map views, while Esri World Imagery powers satellite mode."
+        "detail": "OpenStreetMap is used for base geography. OpenFreeMap vector tiles (OpenMapTiles) power the standard and night map views, while Esri World Imagery powers satellite mode."
       },
       "timetable": {
         "label": "Timetable data",
@@ -60,11 +67,11 @@
     "mapModes": {
       "light": {
         "label": "Standard map",
-        "detail": "OpenStreetMap contributors + CARTO Voyager tiles"
+        "detail": "OpenStreetMap contributors + OpenFreeMap Positron"
       },
       "dark": {
         "label": "Night map",
-        "detail": "OpenStreetMap contributors + CARTO Dark Matter tiles"
+        "detail": "OpenStreetMap contributors + OpenFreeMap Dark"
       },
       "satellite": {
         "label": "Satellite map",
@@ -84,7 +91,14 @@
     "northeastern": "Northeastern",
     "southern": "Southern",
     "eastern": "Eastern",
-    "locateMe": "Show my location"
+    "locateMe": "Show my location",
+    "view3d": "3D",
+    "view2d": "2D",
+    "viewModeLabel": "Map view",
+    "buildings3d": "3D buildings",
+    "minutesShort": "min",
+    "arriving": "arriving",
+    "zoomInForTrains": "Zoom in to see trains at real scale"
   },
   "trains": {
     "title": "Trains",
@@ -138,7 +152,33 @@
     "loading": "Loading timetable…",
     "now": "now",
     "inMin": "in {m}m",
-    "inHourMin": "in {h}h {m}m"
+    "inHourMin": "in {h}h {m}m",
+    "towards": "To {name}",
+    "terminatesHere": "Arriving, terminates here",
+    "departures": "Departures",
+    "departed": "departed",
+    "arrived": "arrived",
+    "atStation": "at platform",
+    "due": "due",
+    "live": "Live",
+    "estimated": "Timetable",
+    "late": "+{m} min",
+    "onTime": "on time",
+    "today": "Today",
+    "from": "from {name}",
+    "disclaimer": "Times are estimates: the timetable plus live delays from SRT where a train is running.",
+    "copyLink": "Copy link to this station",
+    "linkCopied": "Link copied",
+    "via": "via {name}",
+    "towardsMore": "To {name} +{n}",
+    "lastLeft": "Last #{train} {ago}",
+    "lastArrived": "Last arrival #{train} {ago}",
+    "minAgo": "{m} min ago",
+    "hourAgo": "{h}h {m}m ago",
+    "nearby": "On the line now",
+    "nothingNearby": "No trains within an hour of this station.",
+    "minShort": "{m}m",
+    "scheduledOnly": "dashed: timetable only"
   },
   "station": {
     "majorStation": "Major Station",
@@ -153,7 +193,8 @@
     "noData": "No data available",
     "close": "Close",
     "station": "Station",
-    "train": "Train"
+    "train": "Train",
+    "resizePanel": "Resize panel"
   },
   "topics": {
     "railway": "Railway Operations",
@@ -187,14 +228,14 @@
     "dataSource": "Data source: State Railway of Thailand (SRT)",
     "mapSummaryLabel": "Map",
     "mapSources": {
-      "light": "OpenStreetMap + CARTO Voyager",
-      "dark": "OpenStreetMap + CARTO Dark Matter",
+      "light": "OpenStreetMap + OpenFreeMap Positron",
+      "dark": "OpenStreetMap + OpenFreeMap Dark",
       "satellite": "Esri World Imagery"
     },
-    "leafletSummary": "Rendered with Leaflet",
     "about": "About the map",
     "privacyPolicy": "Privacy Policy",
-    "termsOfService": "Terms of Service"
+    "termsOfService": "Terms of Service",
+    "rendererSummary": "Rendered with MapLibre GL and three.js"
   },
   "cookiesBanner": {
     "label": "Cookies",

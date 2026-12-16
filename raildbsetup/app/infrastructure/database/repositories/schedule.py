@@ -1,19 +1,25 @@
-import re
-import unicodedata
-from collections.abc import Iterable
-from dataclasses import dataclass
+"""PostgreSQL persistence of timetables.
+
+The matching and binding *rules* live in the domain
+(:mod:`app.domain.schedule.station_matching`,
+:mod:`app.domain.schedule.route_binding`); this repository only loads their
+inputs and stores their results.
+"""
+
 from datetime import time as dt_time
-from difflib import SequenceMatcher
-from math import atan2, cos, radians, sin, sqrt
+from typing import TYPE_CHECKING
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.logging import get_logger
-from app.domain.schedule.entities import TrainData
 from app.domain.schedule.repository import ScheduleRepository
-from app.infrastructure.database.tables import (
+from app.domain.schedule.route_binding import (
+    RouteStationRef,
+    TimetableStopRef,
+    bind_stops_to_route,
+)
+from app.domain.schedule.station_matching import StationCandidate, StationCatalog
+from railtwin_core.db.tables import (
     t_route_stations,
     t_routes,
     t_schedules,
@@ -21,34 +27,22 @@ from app.infrastructure.database.tables import (
     t_stations,
     t_trains,
 )
+from railtwin_core.observability.logging import get_logger
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.domain.schedule.entities import TrainData
 
 logger = get_logger(__name__)
 
 SOURCE_NAME = "raildbsetup_raw"
 ALIAS_SOURCE = "schedule_raw"
 # Aliases sourced from the curated JSON file (schedule_aliases block +
-# per-station schedule_name). Loaded by ``_ensure_station_catalog`` with
-# higher priority than runtime-learned ``schedule_raw`` aliases.
+# per-station schedule_name). They take priority over runtime-learned
+# ``schedule_raw`` aliases.
 JSON_ALIAS_SOURCE = "json_aliases"
 LEGACY_SOURCE_NAMES = {"raw_file", "seed_file", "local_cache", SOURCE_NAME}
-_TIME_RE = re.compile(r"\([^)]*\)")
-
-MANUAL_ALIAS_KEYS = {
-    "bangkok": "bangkokhualamphong",
-    "bangkokkrungthepaphiwat": "krungthepaphiwatcentralterminal",
-}
-
-_StationCache = dict[tuple[str, str | None, int | None], int | None]
-
-
-@dataclass(slots=True)
-class StationCandidate:
-    id: int
-    name: str
-    route_type: str | None
-    match_key: str
-    lon: float
-    lat: float
 
 
 def _parse_time(t: str | dt_time | None) -> dt_time | None:
@@ -57,60 +51,8 @@ def _parse_time(t: str | dt_time | None) -> dt_time | None:
     try:
         parts = t.split(":")
         return dt_time(int(parts[0]) % 24, int(parts[1]))
-    except (AttributeError, ValueError, IndexError):
+    except AttributeError, ValueError, IndexError:
         return None
-
-
-def _strip_parenthetical(value: str) -> str:
-    return _TIME_RE.sub(" ", value)
-
-
-def _normalize_station_name(value: str) -> str:
-    ascii_value = unicodedata.normalize("NFKD", value)
-    ascii_value = ascii_value.encode("ascii", "ignore").decode("ascii")
-    ascii_value = ascii_value.lower().replace("&", " and ")
-    ascii_value = ascii_value.replace("jct", "junction")
-    ascii_value = re.sub(r"\bsta(?:tion)?\b", " ", ascii_value)
-    ascii_value = re.sub(r"\bhalt\b", " ", ascii_value)
-    ascii_value = re.sub(r"[^a-z0-9]+", " ", ascii_value)
-    return " ".join(ascii_value.split())
-
-
-def _station_match_key(value: str) -> str:
-    normalized = _normalize_station_name(_strip_parenthetical(value))
-    return normalized.replace(" ", "")
-
-
-def _station_match_variants(value: str) -> set[str]:
-    variants = {
-        _station_match_key(value),
-        _normalize_station_name(value).replace(" ", ""),
-    }
-    for parenthetical in re.findall(r"\(([^)]*)\)", value):
-        key = _station_match_key(parenthetical)
-        if key:
-            variants.add(key)
-    return {variant for variant in variants if variant}
-
-
-def _similarity_score(left: str, right: str) -> float:
-    return SequenceMatcher(None, left, right).ratio()
-
-
-def _haversine_km(
-    first: tuple[float, float],
-    second: tuple[float, float],
-) -> float:
-    earth_radius_km = 6371.0
-    lon1, lat1 = first
-    lon2, lat2 = second
-    dlat = radians(lat2 - lat1)
-    dlon = radians(lon2 - lon1)
-    a = (
-        sin(dlat / 2) ** 2
-        + cos(radians(lat1)) * cos(radians(lat2)) * sin(dlon / 2) ** 2
-    )
-    return earth_radius_km * 2 * atan2(sqrt(a), sqrt(1 - a))
 
 
 class SqlScheduleRepository(ScheduleRepository):
@@ -121,12 +63,7 @@ class SqlScheduleRepository(ScheduleRepository):
         issues: list[dict[str, str | None]] | None = None,
     ) -> None:
         self._s = session
-        self._station_cache: _StationCache = {}
-        self._station_candidates: list[StationCandidate] | None = None
-        self._stations_by_key: dict[str, list[StationCandidate]] | None = None
-        self._stations_by_exact_name: dict[str, StationCandidate] = {}
-        self._station_aliases: dict[str, int] | None = None
-        self._candidate_by_id: dict[int, StationCandidate] = {}
+        self._catalog: StationCatalog | None = None
         self._issues = issues
         self._current_train_number: str | None = None
 
@@ -145,9 +82,8 @@ class SqlScheduleRepository(ScheduleRepository):
         await self._s.execute(
             delete(t_trains).where(t_trains.c.source.in_(LEGACY_SOURCE_NAMES))
         )
-        self._station_cache.clear()
-        if self._station_aliases is not None:
-            self._station_aliases.clear()
+        if self._catalog is not None:
+            self._catalog.forget_learned_aliases()
 
     async def upsert_train(self, train: TrainData) -> int:
         stmt = (
@@ -179,7 +115,8 @@ class SqlScheduleRepository(ScheduleRepository):
             )
             .returning(t_trains.c.id)
         )
-        return (await self._s.execute(stmt)).scalar_one()
+        train_id: int = (await self._s.execute(stmt)).scalar_one()
+        return train_id
 
     async def replace_schedules(self, train_id: int, train: TrainData) -> int:
         await self._s.execute(
@@ -317,55 +254,42 @@ class SqlScheduleRepository(ScheduleRepository):
             if not schedules:
                 continue
 
-            next_route_index = 0
-            for schedule in schedules:
-                if schedule.station_id is None:
-                    continue
-
-                matched_index: int | None = None
-                for idx in range(next_route_index, len(route_stations)):
-                    if int(route_stations[idx].station_id) == int(schedule.station_id):
-                        matched_index = idx
-                        break
-
-                if matched_index is None:
-                    for idx, route_station in enumerate(route_stations):
-                        if int(route_station.station_id) == int(schedule.station_id):
-                            matched_index = idx
-                            break
-
-                if matched_index is None:
-                    continue
-
-                route_station = route_stations[matched_index]
-                next_route_index = matched_index + 1
-                distance_from_start = (
-                    float(route_station.distance_from_start)
-                    if route_station.distance_from_start is not None
-                    else None
-                )
-                route_progress = None
-                if (
-                    distance_from_start is not None
-                    and route_distance_km
-                    and route_distance_km > 0
-                ):
-                    route_progress = max(
-                        0.0, min(1.0, distance_from_start / route_distance_km)
+            bindings = bind_stops_to_route(
+                [
+                    TimetableStopRef(
+                        id=int(row.id),
+                        station_id=(
+                            int(row.station_id) if row.station_id is not None else None
+                        ),
+                        distance_from_origin_km=row.distance_from_origin_km,
                     )
-
-                values: dict[str, object] = {"route_station_id": int(route_station.id)}
-                if (
-                    schedule.distance_from_origin_km is None
-                    and distance_from_start is not None
-                ):
-                    values["distance_from_origin_km"] = distance_from_start
-                if route_progress is not None:
-                    values["route_progress"] = route_progress
-
+                    for row in schedules
+                ],
+                [
+                    RouteStationRef(
+                        id=int(row.id),
+                        station_id=int(row.station_id),
+                        distance_from_start_km=(
+                            float(row.distance_from_start)
+                            if row.distance_from_start is not None
+                            else None
+                        ),
+                    )
+                    for row in route_stations
+                ],
+                route_distance_km,
+            )
+            for binding in bindings:
+                values: dict[str, object] = {
+                    "route_station_id": binding.route_station_id
+                }
+                if binding.distance_from_origin_km is not None:
+                    values["distance_from_origin_km"] = binding.distance_from_origin_km
+                if binding.route_progress is not None:
+                    values["route_progress"] = binding.route_progress
                 await self._s.execute(
                     update(t_schedules)
-                    .where(t_schedules.c.id == int(schedule.id))
+                    .where(t_schedules.c.id == binding.schedule_id)
                     .values(**values)
                 )
                 updates += 1
@@ -373,10 +297,9 @@ class SqlScheduleRepository(ScheduleRepository):
         logger.info("Route station binding complete", schedule_rows_updated=updates)
         return updates
 
-    async def _ensure_station_catalog(self) -> None:
-        if self._station_candidates is not None:
-            return
-
+    async def _station_catalog(self) -> StationCatalog:
+        if self._catalog is not None:
+            return self._catalog
         station_rows = (
             await self._s.execute(
                 select(
@@ -388,25 +311,6 @@ class SqlScheduleRepository(ScheduleRepository):
                 )
             )
         ).fetchall()
-
-        self._station_candidates = []
-        self._stations_by_key = {}
-        for row in station_rows:
-            candidate = StationCandidate(
-                id=int(row.id),
-                name=str(row.name),
-                route_type=(
-                    str(row.source_route_type) if row.source_route_type else None
-                ),
-                match_key=_station_match_key(str(row.name)),
-                lon=float(row.lon),
-                lat=float(row.lat),
-            )
-            self._station_candidates.append(candidate)
-            self._candidate_by_id[candidate.id] = candidate
-            self._stations_by_exact_name[candidate.name.casefold().strip()] = candidate
-            self._stations_by_key.setdefault(candidate.match_key, []).append(candidate)
-
         alias_rows = (
             await self._s.execute(
                 select(
@@ -418,12 +322,29 @@ class SqlScheduleRepository(ScheduleRepository):
                 )
             )
         ).fetchall()
-        # Curated JSON aliases override any runtime-learned fuzzy mapping.
-        self._station_aliases = {}
-        for row in alias_rows:
-            key = str(row.normalized_alias)
-            if row.source == JSON_ALIAS_SOURCE or key not in self._station_aliases:
-                self._station_aliases[key] = int(row.station_id)
+        self._catalog = StationCatalog(
+            (
+                StationCandidate(
+                    id=int(row.id),
+                    name=str(row.name),
+                    route_type=(
+                        str(row.source_route_type) if row.source_route_type else None
+                    ),
+                    lon=float(row.lon),
+                    lat=float(row.lat),
+                )
+                for row in station_rows
+            ),
+            (
+                (
+                    str(row.normalized_alias),
+                    int(row.station_id),
+                    "curated" if row.source == JSON_ALIAS_SOURCE else "learned",
+                )
+                for row in alias_rows
+            ),
+        )
+        return self._catalog
 
     async def _resolve_station_id(
         self,
@@ -431,53 +352,16 @@ class SqlScheduleRepository(ScheduleRepository):
         route_type_hint: str | None,
         prev_station_id: int | None,
     ) -> int | None:
-        await self._ensure_station_catalog()
-        exact_name_key = station_name.casefold().strip()
-        cache_key = (exact_name_key, route_type_hint, prev_station_id)
-        if cache_key in self._station_cache:
-            return self._station_cache[cache_key]
-
-        # Exact canonical names must win before the parenthetical-insensitive
-        # matching used for aliases.  Otherwise distinct stops such as
-        # "Padang Besar" and "Padang Besar (Thai)" collapse to one station.
-        exact_match = self._stations_by_exact_name.get(exact_name_key)
-        if exact_match is not None:
-            self._station_cache[cache_key] = exact_match.id
-            return exact_match.id
-
-        variants = _station_match_variants(station_name)
-        manual_target = next(
-            (
-                MANUAL_ALIAS_KEYS[variant]
-                for variant in variants
-                if variant in MANUAL_ALIAS_KEYS
-            ),
-            None,
+        catalog = await self._station_catalog()
+        resolution = catalog.resolve(
+            station_name,
+            route_type_hint=route_type_hint,
+            prev_station_id=prev_station_id,
         )
-        if manual_target:
-            variants.add(manual_target)
-
-        assert self._stations_by_key is not None
-        assert self._station_aliases is not None
-        direct_matches = self._find_direct_matches(variants)
-        if direct_matches:
-            station_id = self._choose_candidate(
-                direct_matches, route_type_hint, prev_station_id
-            )
-            await self._persist_alias(station_name, station_id)
-            self._station_cache[cache_key] = station_id
-            return station_id
-
-        candidate_pool = self._filter_candidates_by_route_type(route_type_hint)
-        best_station_id = self._find_best_fuzzy_match(
-            variants,
-            candidate_pool,
-            route_type_hint,
-            prev_station_id,
-        )
-        if best_station_id is not None:
-            await self._persist_alias(station_name, best_station_id)
-        else:
+        if resolution.learned_alias is not None:
+            key, station_id = resolution.learned_alias
+            await self._persist_alias(station_name, key, station_id)
+        if resolution.station_id is None:
             logger.warning(
                 "Station not matched from raw schedule", station_name=station_name
             )
@@ -490,105 +374,11 @@ class SqlScheduleRepository(ScheduleRepository):
                         "reason": "not_matched",
                     }
                 )
-        self._station_cache[cache_key] = best_station_id
-        return best_station_id
+        return resolution.station_id
 
-    def _find_direct_matches(self, variants: set[str]) -> list[StationCandidate]:
-        assert self._stations_by_key is not None
-        assert self._station_aliases is not None
-        candidates: dict[int, StationCandidate] = {}
-        for variant in variants:
-            alias_station_id = self._station_aliases.get(variant)
-            if (
-                alias_station_id is not None
-                and alias_station_id in self._candidate_by_id
-            ):
-                candidate = self._candidate_by_id[alias_station_id]
-                candidates[candidate.id] = candidate
-            for candidate in self._stations_by_key.get(variant, []):
-                candidates[candidate.id] = candidate
-        return list(candidates.values())
-
-    def _filter_candidates_by_route_type(
-        self,
-        route_type_hint: str | None,
-    ) -> Iterable[StationCandidate]:
-        assert self._station_candidates is not None
-        normalized_hint = (route_type_hint or "").strip().lower()
-        if not normalized_hint or normalized_hint == "other":
-            return self._station_candidates
-        matching = [
-            candidate
-            for candidate in self._station_candidates
-            if candidate.route_type == normalized_hint
-        ]
-        return matching or self._station_candidates
-
-    def _find_best_fuzzy_match(
-        self,
-        variants: set[str],
-        candidate_pool: Iterable[StationCandidate],
-        route_type_hint: str | None,
-        prev_station_id: int | None,
-    ) -> int | None:
-        scored: list[tuple[float, StationCandidate]] = []
-        normalized_hint = (route_type_hint or "").strip().lower()
-        for candidate in candidate_pool:
-            score = max(
-                _similarity_score(variant, candidate.match_key) for variant in variants
-            )
-            if normalized_hint and candidate.route_type == normalized_hint:
-                score += 0.03
-            if score >= 0.74:
-                scored.append((score, candidate))
-
-        if not scored:
-            return None
-
-        scored.sort(key=lambda item: item[0], reverse=True)
-        best_score = scored[0][0]
-        contenders = [
-            candidate for score, candidate in scored if score >= best_score - 0.03
-        ]
-        chosen = self._choose_candidate(contenders, route_type_hint, prev_station_id)
-        if best_score < 0.84 and prev_station_id is None:
-            return None
-        return chosen
-
-    def _choose_candidate(
-        self,
-        candidates: list[StationCandidate],
-        route_type_hint: str | None,
-        prev_station_id: int | None,
-    ) -> int:
-        normalized_hint = (route_type_hint or "").strip().lower()
-        preferred = [
-            candidate
-            for candidate in candidates
-            if candidate.route_type == normalized_hint
-        ]
-        filtered = preferred or candidates
-        if prev_station_id is None or prev_station_id not in self._candidate_by_id:
-            return sorted(
-                filtered, key=lambda candidate: (len(candidate.match_key), candidate.id)
-            )[0].id
-
-        previous = self._candidate_by_id[prev_station_id]
-        return min(
-            filtered,
-            key=lambda candidate: (
-                _haversine_km(
-                    (previous.lon, previous.lat), (candidate.lon, candidate.lat)
-                ),
-                len(candidate.match_key),
-                candidate.id,
-            ),
-        ).id
-
-    async def _persist_alias(self, station_name: str, station_id: int) -> None:
-        normalized_alias = _station_match_key(station_name)
-        if not normalized_alias:
-            return
+    async def _persist_alias(
+        self, station_name: str, normalized_alias: str, station_id: int
+    ) -> None:
         await self._s.execute(
             pg_insert(t_station_aliases)
             .values(
@@ -601,5 +391,3 @@ class SqlScheduleRepository(ScheduleRepository):
                 constraint="uq_station_aliases_source_normalized_alias"
             )
         )
-        if self._station_aliases is not None:
-            self._station_aliases[normalized_alias] = station_id

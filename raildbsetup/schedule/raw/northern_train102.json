@@ -1,10 +1,39 @@
 {
   "name": "Rapid No. 102",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=102&lang=eng",
+  "badge": "nighttime",
+  "distance": "744",
+  "type": "QSY Locomotive",
+  "prices": [
+    {
+      "class": "2nd",
+      "subtype": "fan",
+      "min": 388,
+      "max": 388
+    },
+    {
+      "class": "3rd",
+      "subtype": "fan",
+      "min": 230,
+      "max": 230
+    }
+  ],
+  "prices_note": "Prices are for the full route and vary by seat type.",
+  "prices_url": "../farecalculator.html",
+  "facilities": {
+    "classes": [
+      "2nd",
+      "3rd"
+    ],
+    "climate": "fan",
+    "seating": [
+      "seats"
+    ],
+    "dining": false,
+    "luggage": true
+  },
   "notes": [
-    "Rapid service.",
-    "Advance booking is recommended.",
-    "Runs Chiang Mai to Bangkok (Krung Thep Aphiwat)."
+    "A Rapid daytime service running from Chiang Mai to Bangkok (Krung Thep Aphiwat Central Terminal) using only 2nd and 3rd Class seated carriages with open windows and fans. The sleeper carriages used on the northbound journey remain in Chiang Mai and are attached to Express No. 52 instead. This train has no air-conditioning and no dining car, but food vendors regularly board at stations along the route, offering a variety of meals, snacks, and drinks throughout the journey. There are no power outlets onboard, so bringing a fully charged power bank is recommended. Toilets are a mix of Western-style with seats and squat types. While basic, this service provides an economical way to travel south during daylight hours and is popular with local passengers."
   ],
   "timetable": [
     {

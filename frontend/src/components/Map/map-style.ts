@@ -1,95 +1,79 @@
 /**
- * MapLibre style resolver.
+ * Base map styles (vector tiles from OpenFreeMap, imagery from Esri) and the
+ * optional 3D building layer.
  *
- * Three themes:
- *   light     — OpenFreeMap "liberty" vector style (OSM-based, CC-BY)
- *   dark      — CARTO dark_all raster tiles
- *   satellite — ESRI World Imagery raster tiles (no API key needed)
- *
- * Override with `NEXT_PUBLIC_MAP_STYLE_URL` (e.g. MapTiler) to replace the
- * light style when you need a custom vector style.
+ * OpenFreeMap serves OpenMapTiles vector tiles without an API key; every
+ * style exposes the same `openmaptiles` source, so the 3D building layer can
+ * be added on top of any theme.
  */
 
-import type { StyleSpecification } from 'maplibre-gl';
-import { cartoTileUrls } from '@/lib/carto';
+import type {
+  FillExtrusionLayerSpecification,
+  StyleSpecification,
+} from 'maplibre-gl';
 
-export type AppTheme = 'light' | 'dark' | 'satellite';
+export type MapTheme = 'light' | 'dark' | 'satellite';
 
-const DEFAULT_LIGHT_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
-
-const DARK_STYLE: StyleSpecification = {
-  version: 8,
-  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-  sprite: 'https://tiles.openfreemap.org/sprites/liberty/sprite',
-  sources: {
-    'carto-dark': {
-      type: 'raster',
-      tiles: cartoTileUrls('dark_all/{z}/{x}/{y}@2x.png'),
-      tileSize: 256,
-      maxzoom: 19,
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>',
-    },
-  },
-  layers: [
-    {
-      id: 'carto-dark-layer',
-      type: 'raster',
-      source: 'carto-dark',
-    },
-  ],
-};
+const OPENFREEMAP = 'https://tiles.openfreemap.org';
+export const GLYPHS_URL = `${OPENFREEMAP}/fonts/{fontstack}/{range}.pbf`;
+/** A font every OpenFreeMap glyph range (Thai included) is published for. */
+export const LABEL_FONT = ['Noto Sans Regular'];
+export const LABEL_FONT_BOLD = ['Noto Sans Bold'];
 
 const SATELLITE_STYLE: StyleSpecification = {
   version: 8,
-  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-  sprite: 'https://tiles.openfreemap.org/sprites/liberty/sprite',
+  glyphs: GLYPHS_URL,
   sources: {
-    'esri-satellite': {
+    imagery: {
       type: 'raster',
       tiles: [
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       ],
       tileSize: 256,
-      maxzoom: 18,
+      maxzoom: 19,
       attribution:
-        'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+        'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community',
+    },
+    // Building footprints for the 3D layer, also over imagery.
+    openmaptiles: {
+      type: 'vector',
+      url: `${OPENFREEMAP}/planet`,
     },
   },
-  layers: [
-    {
-      id: 'satellite-base',
-      type: 'raster',
-      source: 'esri-satellite',
-    },
-  ],
+  layers: [{ id: 'imagery', type: 'raster', source: 'imagery' }],
 };
 
-export function getMapStyleForTheme(
-  theme: AppTheme
-): string | StyleSpecification {
-  if (theme === 'dark') return DARK_STYLE;
+export function baseStyle(theme: MapTheme): string | StyleSpecification {
   if (theme === 'satellite') return SATELLITE_STYLE;
-  return process.env.NEXT_PUBLIC_MAP_STYLE_URL || DEFAULT_LIGHT_STYLE;
+  return `${OPENFREEMAP}/styles/${theme === 'dark' ? 'dark' : 'positron'}`;
 }
 
-/** @deprecated Use getMapStyleForTheme */
-export function getMapStyleUrl(): string | StyleSpecification {
-  return process.env.NEXT_PUBLIC_MAP_STYLE_URL || DEFAULT_LIGHT_STYLE;
+export const BUILDINGS_LAYER_ID = 'rt-buildings-3d';
+
+export function buildingsLayer(
+  theme: MapTheme
+): FillExtrusionLayerSpecification {
+  return {
+    id: BUILDINGS_LAYER_ID,
+    type: 'fill-extrusion',
+    source: 'openmaptiles',
+    'source-layer': 'building',
+    minzoom: 14,
+    filter: ['!', ['has', 'hide_3d']],
+    paint: {
+      'fill-extrusion-color': theme === 'dark' ? '#3a4152' : '#dcdad5',
+      'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+      'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6],
+      // Fade in so the switch from flat footprints is not abrupt.
+      'fill-extrusion-opacity': [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        14,
+        0,
+        15,
+        0.85,
+      ],
+    },
+  };
 }
-
-export const THAILAND_VIEW = {
-  longitude: 100.5,
-  latitude: 13.75,
-  zoom: 5.5,
-};
-
-/** Canonical per-route-type colours used across tracks + train icons. */
-export const ROUTE_COLORS: Record<string, string> = {
-  northern: '#C62828',
-  northeastern: '#1565C0',
-  southern: '#2E7D32',
-  eastern: '#6A1B9A',
-};
-
-export const DEFAULT_ROUTE_COLOR = '#546E7A';

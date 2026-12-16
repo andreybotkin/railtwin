@@ -1,0 +1,228 @@
+{
+  "name": "Rapid No. 174",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=174&lang=eng",
+  "station_list": "https://www.railway.co.th/SRTTimetable/stationList?Startstation=1001&lang=eng",
+  "badge": "sleeper",
+  "type": "Locomotive",
+  "distance": "825",
+  "prices": [
+    {
+      "class": "2nd",
+      "min": 715,
+      "max": 785
+    },
+    {
+      "class": "2nd",
+      "subtype": "fan",
+      "min": 415,
+      "max": 415
+    },
+    {
+      "class": "3rd",
+      "subtype": "fan",
+      "min": 242,
+      "max": 242
+    }
+  ],
+  "prices_note": "Prices are for the full route and vary by seat type.",
+  "prices_url": "../farecalculator.html",
+  "facilities": {
+    "classes": [
+      "2nd",
+      "3rd"
+    ],
+    "climate": "mixed",
+    "seating": [
+      "seats, sleeper-beds"
+    ],
+    "dining": true,
+    "luggage": true
+  },
+  "notes": [
+    "Rapid service with air-conditioned seating and sleeping cars.",
+    "Advance booking is recommended.",
+    "Runs Nakhon Si Thammarat to Bangkok (Krung Thep Aphiwat)."
+  ],
+  "timetable": [
+    {
+      "station": "Nakhon Si Thammarat",
+      "arrival": "-",
+      "departure": "16:30"
+    },
+    {
+      "station": "Khok Khram",
+      "arrival": "16:50",
+      "departure": "16:51"
+    },
+    {
+      "station": "Ban Thung Lo",
+      "arrival": "16:56",
+      "departure": "16:57"
+    },
+    {
+      "station": "Khao Chum Thong Junction",
+      "arrival": "17:08",
+      "departure": "17:09"
+    },
+    {
+      "station": "Thung Song Junction",
+      "arrival": "17:37",
+      "departure": "17:47"
+    },
+    {
+      "station": "Na Bon",
+      "arrival": "18:02",
+      "departure": "18:03"
+    },
+    {
+      "station": "Khlong Chan Di",
+      "arrival": "18:17",
+      "departure": "18:18"
+    },
+    {
+      "station": "Chawang",
+      "arrival": "18:24",
+      "departure": "18:25"
+    },
+    {
+      "station": "Thanpho",
+      "arrival": "18:31",
+      "departure": "18:32"
+    },
+    {
+      "station": "Ban Song",
+      "arrival": "18:54",
+      "departure": "18:55"
+    },
+    {
+      "station": "Phruphi",
+      "arrival": "19:03",
+      "departure": "19:04"
+    },
+    {
+      "station": "Na San",
+      "arrival": "19:13",
+      "departure": "19:14"
+    },
+    {
+      "station": "Ban Na",
+      "arrival": "19:27",
+      "departure": "19:28"
+    },
+    {
+      "station": "Surat Thani",
+      "arrival": "19:52",
+      "departure": "20:02"
+    },
+    {
+      "station": "Chaiya",
+      "arrival": "20:33",
+      "departure": "20:34"
+    },
+    {
+      "station": "Tha Chana",
+      "arrival": "20:51",
+      "departure": "20:52"
+    },
+    {
+      "station": "Lamae",
+      "arrival": "21:13",
+      "departure": "21:14"
+    },
+    {
+      "station": "Lang Suan",
+      "arrival": "21:32",
+      "departure": "21:33"
+    },
+    {
+      "station": "Sawi",
+      "arrival": "22:01",
+      "departure": "22:02"
+    },
+    {
+      "station": "Chumphon",
+      "arrival": "22:40",
+      "departure": "22:50"
+    },
+    {
+      "station": "Pathiu",
+      "arrival": "23:17",
+      "departure": "23:18"
+    },
+    {
+      "station": "Map Ammarit",
+      "arrival": "23:34",
+      "departure": "23:35"
+    },
+    {
+      "station": "Bang Saphan Noi",
+      "arrival": "23:58",
+      "departure": "23:59"
+    },
+    {
+      "station": "Bang Saphan Yai",
+      "arrival": "00:15",
+      "departure": "00:16"
+    },
+    {
+      "station": "Ban Krut",
+      "arrival": "00:30",
+      "departure": "00:31"
+    },
+    {
+      "station": "Thap Sakae",
+      "arrival": "00:47",
+      "departure": "00:48"
+    },
+    {
+      "station": "Prachuap Khiri Khan",
+      "arrival": "01:21",
+      "departure": "01:22"
+    },
+    {
+      "station": "Wang Phong",
+      "arrival": "02:22",
+      "departure": "02:23"
+    },
+    {
+      "station": "Hua Hin",
+      "arrival": "02:42",
+      "departure": "02:45"
+    },
+    {
+      "station": "Phetchaburi",
+      "arrival": "03:38",
+      "departure": "03:41"
+    },
+    {
+      "station": "Ratchaburi",
+      "arrival": "04:26",
+      "departure": "04:27"
+    },
+    {
+      "station": "Ban Pong",
+      "arrival": "05:01",
+      "departure": "05:02"
+    },
+    {
+      "station": "Nakhon Pathom",
+      "arrival": "05:28",
+      "departure": "05:35"
+    },
+    {
+      "station": "Sala Ya",
+      "arrival": "06:09",
+      "departure": "06:10"
+    },
+    {
+      "station": "Bang Bamru",
+      "arrival": "06:32",
+      "departure": "06:33"
+    },
+    {
+      "station": "Bangkok (Krung Thep Aphiwat)",
+      "arrival": "06:45",
+      "departure": "-"
+    }
+  ]
+}

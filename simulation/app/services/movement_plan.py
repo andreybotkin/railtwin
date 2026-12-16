@@ -6,7 +6,7 @@ logic.  All methods are read-only.
 
 from __future__ import annotations
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import TYPE_CHECKING
 
 from app.repositories.movement_plan import MovementPlanRepository
 from app.schemas.movement_plan import (
@@ -19,6 +19,9 @@ from app.schemas.movement_plan import (
     warning_description,
     warning_severity,
 )
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class MovementPlanService:

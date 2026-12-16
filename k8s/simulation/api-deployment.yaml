@@ -1,0 +1,108 @@
+# Internal, read-only query API over the reference data. Stateless and
+# horizontally scalable (see hpa.yaml); reachable only from the gateway.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: simulation-api
+  namespace: railway
+  labels:
+    app.kubernetes.io/name: simulation
+    app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: railtwin
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: simulation
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: simulation
+        app.kubernetes.io/component: api
+        app.kubernetes.io/part-of: railtwin
+    spec:
+      imagePullSecrets:
+        - name: ghcr-registry-secret
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: railtwin/simulation
+          imagePullPolicy: Always # "latest" is re-pulled on every rollout
+          command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-server-header"]
+          ports:
+            - containerPort: 8000
+              name: http
+          envFrom:
+            - configMapRef:
+                name: simulation-config
+            - secretRef:
+                name: simulation-secrets
+          # /ready fails until the worker has loaded the reference data into
+          # Redis, so a fresh cluster simply waits here.
+          startupProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 192Mi
+            limits:
+              memory: 384Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: tip.io/region
+                    operator: In
+                    values:
+                      - ger
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: simulation
+                    app.kubernetes.io/component: api
+                topologyKey: kubernetes.io/hostname

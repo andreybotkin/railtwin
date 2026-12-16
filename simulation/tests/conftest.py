@@ -1,72 +1,48 @@
-"""Test configuration and fixtures."""
+"""Shared fixtures: an in-memory Redis and builders for domain objects."""
 
-import contextlib
-import os
-from collections.abc import AsyncGenerator
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from datetime import time
 
 import pytest
-import pytest_asyncio
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from fakeredis import FakeAsyncRedis
 
-import app.api.dependencies as _deps
-from app.main import app
-from app.models.database import Base, get_db
-
-# Use DATABASE_URL from environment (set by CI) or fall back to SQLite.
-# PostGIS-dependent tests are skipped automatically when SQLite is used.
-_DATABASE_URL = os.environ.get("DATABASE_URL")
-TEST_DATABASE_URL = _DATABASE_URL or "sqlite+aiosqlite:///:memory:"
-
-# event_loop fixture removed: pytest-asyncio 1.x manages the loop via
-# asyncio_default_fixture_loop_scope in pyproject.toml.
+from app.domain.reference import ScheduleStop, StationRef, TrainRef
 
 
-@pytest_asyncio.fixture(autouse=True)
-async def _reset_redis_singleton() -> AsyncGenerator[None]:
-    """Reset the module-level Redis singleton so each test gets a fresh connection."""
-    _deps._redis_client = None
-    yield
-    if _deps._redis_client is not None:
-        with contextlib.suppress(Exception):
-            await _deps._redis_client.aclose()
-    _deps._redis_client = None
+@pytest.fixture
+async def redis() -> AsyncIterator[FakeAsyncRedis]:
+    client = FakeAsyncRedis(decode_responses=True)
+    yield client
+    await client.aclose()
 
 
-@pytest_asyncio.fixture
-async def test_db() -> AsyncGenerator[AsyncSession]:
-    """Create test database session."""
-    engine = create_async_engine(TEST_DATABASE_URL, echo=False)
-    async_session = async_sessionmaker(engine, expire_on_commit=False)
-
-    try:
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-    except Exception as exc:  # noqa: BLE001 - optional test backends vary by driver
-        await engine.dispose()
-        pytest.skip(f"Database schema creation failed (PostGIS unavailable?): {exc}")
-        return
-
-    async with async_session() as session:
-        yield session
-
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
-
-    await engine.dispose()
+def make_train(train_id: int = 1, *, train_type: str = "express") -> TrainRef:
+    return TrainRef(
+        id=train_id, train_number=str(100 + train_id), train_type=train_type
+    )
 
 
-@pytest_asyncio.fixture
-async def client(test_db: AsyncSession) -> AsyncGenerator[AsyncClient]:
-    """Create test client with overridden database dependency."""
-
-    async def override_get_db() -> AsyncGenerator[AsyncSession]:
-        yield test_db
-
-    app.dependency_overrides[get_db] = override_get_db
-    transport = ASGITransport(app=app)
-
-    async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        yield ac
-
-    app.dependency_overrides.clear()
+def make_stop(
+    sequence: int,
+    *,
+    lon: float,
+    lat: float,
+    arrival: time | None = None,
+    departure: time | None = None,
+    train_id: int = 1,
+    station_id: int | None = None,
+) -> ScheduleStop:
+    station_id = station_id if station_id is not None else sequence
+    name = f"Station {station_id}"
+    return ScheduleStop(
+        id=sequence,
+        train_id=train_id,
+        station_id=station_id,
+        station_name=name,
+        sequence=sequence,
+        arrival_time=arrival,
+        departure_time=departure,
+        station=StationRef(id=station_id, name=name, lon=lon, lat=lat),
+    )

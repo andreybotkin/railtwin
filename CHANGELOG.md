@@ -5,6 +5,127 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- PostGIS integration tests for the timetable load (idempotent reload,
+  rejected loads leave the timetable intact, alias integrity) and for the full
+  Redis reference snapshot; unit tests for the simulation worker.
+- Frontend component tests with Testing Library (info sheet, direction card,
+  map view controls) and Jest coverage thresholds.
+- `make integration` (throwaway PostGIS via Docker), `make manifests`
+  (kustomize, kubeconform, shellcheck, actionlint) and `make check-all`.
+- `SECURITY.md`, `CODE_OF_CONDUCT.md`, issue and pull request templates,
+  `CODEOWNERS`, `.editorconfig` and `.gitattributes`; OCI labels on the
+  published images.
+- Published images carry an SBOM and build provenance.
+- Frontend `/healthz` endpoint for the container and Kubernetes probes,
+  which used to render the whole map page.
+
+### Changed
+
+- Images are built only in GitHub Actions and deployed as `:latest` from GHCR
+  with `imagePullPolicy: Always`; `deploy.sh --tag <sha>` remains the
+  rollback path ([ADR-0010](docs/adr/0010-ci-built-latest-images.md)).
+- CI is reduced to two jobs that guard `main`. Integration tests and the
+  frontend build run locally, CodeQL runs on `main` and weekly, and
+  documentation-only changes skip CI and releases. Dependabot runs monthly.
+- Python coverage ratchets raised: simulation 74, gateway 90,
+  raildatacollector 82, raildbsetup 48, railtwin-core 55.
+- Grafana alert rules for the timetable updater are worded in English.
+- `release.yml` builds each image once, scans the pushed digest, and moves
+  `latest` only after every image has passed and only while the commit is
+  still the head of `main`. A failed build or a re-run of an old run can no
+  longer leave the registry with a mix of releases or move `latest`
+  backwards.
+- Rollback is a manual run of the Release workflow with `rollback_to=<sha>`,
+  which also re-points `latest`. `deploy.sh --tag` stays as the emergency
+  path; it now accepts short SHAs (expanded with git) and stops at once when
+  the setup Job cannot pull its image.
+- Kubernetes: the frontend runs with a read-only root filesystem; PostgreSQL
+  and Redis run with the runtime's default seccomp profile, no privilege
+  escalation and only the capabilities their entrypoints need.
+- `make integration` picks a free port and waits for PostGIS over TCP with a
+  timeout.
+- `make frontend-types-check` also fails on new, uncommitted generated files.
+
+- Kubernetes uses the platform's shared PostgreSQL (CloudNativePG) and Redis
+  through `ExternalName` services instead of deploying its own; the
+  PostgreSQL and Redis Deployments, PVCs, PDBs and the backup CronJob are
+  gone, and NetworkPolicies allow egress to the platform pods only
+  ([ADR-0011](docs/adr/0011-platform-data-services.md)).
+- Every Deployment and Job requires a `tip.io/region=ger` node.
+
+### Security
+
+- Forks run CI but never publish images or deploy.
+- `make integration` refuses a `DATABASE_URL` that points away from this
+  machine, including a host given in the query string.
+
+### Fixed
+
+- The ingress named a cert-manager `ClusterIssuer` (`letsencrypt-alm`) that
+  does not exist in the production cluster; it is `letsencrypt-prod`.
+- A moderate ReDoS advisory in a dev-only `semver` (npm audit fix).
+
+- The map attribution named CARTO tiles; the basemap is OpenFreeMap.
+- Removed the unused `NEXT_PUBLIC_CARTO_API_KEY` from `.env.example`.
+
+## [2.0.0] - 2026-12
+
+Architecture overhaul: a CQRS read model, a shared kernel, contract-first
+APIs and a hardened delivery pipeline. See [ARCHITECTURE.md](ARCHITECTURE.md)
+and the [decision records](docs/adr/).
+
+### Added
+
+- `packages/railtwin-core` shared kernel: settings, Redis key-space, wire
+  contracts, ORM models and observability, used by every service.
+- `simulation-worker` process with a Redis leader lease; publishes every
+  generation in one transaction and notifies gateways over pub/sub.
+- Reference-data generation marker: data reloads go live without restarts.
+- Viewport-aware WebSocket protocol (`snapshot`, batched `delta`,
+  `keepalive`) specified in `docs/api/asyncapi.yaml`.
+- Generated OpenAPI documents (`docs/api/`) and frontend types generated from
+  them, with drift checks in CI.
+- Prometheus `/metrics`, request ids and structured JSON logs in every
+  service; `/health` and `/ready` probes with dependency checks.
+- Gateway rate limiting, connection cap, allow-listed reference proxy and gzip.
+- `raildbsetup` command-line interface (`python -m app <command>`) and an
+  Alembic drift check against the shared models.
+- Kubernetes: NetworkPolicies (default deny), PodDisruptionBudgets, nightly
+  PostgreSQL backups, pod security baseline, HPA for the simulation API.
+- CI: mypy `--strict`, import-linter layer contracts, coverage gates,
+  PostGIS integration tests, kubeconform, shellcheck, gitleaks, Trivy,
+  CodeQL, Dependabot; actions pinned by SHA.
+- ADRs, runbooks, CONTRIBUTING and per-service documentation.
+
+### Changed
+
+- The simulation is split into `simulation-api` (read-only, scalable) and
+  `simulation-worker` (single publisher).
+- Trajectory computation reuses route polylines (`geo_utils.Polyline`) and
+  solved legs (`train_physics.LegCache`): a full tick dropped from ~15 s to
+  ~2.6 s.
+- `raildbsetup` runs as a Kubernetes Job on every deploy instead of a
+  long-lived Deployment.
+- Releases deploy immutable SHA-tagged images (`deploy.sh --tag`); rollback
+  is a redeploy of an earlier SHA.
+- Docker images build from the workspace lock file with uv, run as a non-root
+  user and carry health checks; the frontend lock file targets npm 10.
+- The frontend theme is read through `useSyncExternalStore`, fixing a React
+  hydration mismatch.
+
+### Removed
+
+- Unused MapLibre map layers, schedule panel, vehicle icon and wagon
+  placement modules, and 19 unused frontend dependencies.
+- Per-service copies of configuration, logging and Redis payload code.
+- The `raildbsetup` HTTP API and the `rebuild-reference-data.sh` script
+  (replaced by the Job and `deploy.sh --force-reload`).
+- `WS_HEARTBEAT_INTERVAL` (replaced by `WS_KEEPALIVE_INTERVAL_SECONDS`).
+
 ## [1.0.0] - 2026-04-26
 
 ### Added

@@ -1,3 +1,5 @@
+# Public edge: allow-listed REST proxy, live trajectories over REST and
+# WebSocket (fanned out from Redis), per-client rate limiting.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -6,8 +8,10 @@ metadata:
   labels:
     app.kubernetes.io/name: gateway
     app.kubernetes.io/component: edge
+    app.kubernetes.io/part-of: railtwin
 spec:
   replicas: 2
+  revisionHistoryLimit: 3
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -22,46 +26,58 @@ spec:
       labels:
         app.kubernetes.io/name: gateway
         app.kubernetes.io/component: edge
+        app.kubernetes.io/part-of: railtwin
     spec:
       imagePullSecrets:
         - name: ghcr-registry-secret
+      automountServiceAccountToken: false
+      # WebSocket clients reconnect on their own; give open sockets a moment.
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: gateway
-          image: ghcr.io/andreybotkin/railtwin/gateway:latest
-          imagePullPolicy: Always
+          image: railtwin/gateway
+          imagePullPolicy: Always # "latest" is re-pulled on every rollout
           ports:
             - containerPort: 8002
               name: http
           envFrom:
             - configMapRef:
                 name: gateway-config
-          resources:
-            requests:
-              memory: "192Mi"
-              cpu: "100m"
-            limits:
-              memory: "384Mi"
-              cpu: "500m"
-          livenessProbe:
-            httpGet:
-              path: /health
-              port: 8002
-            initialDelaySeconds: 10
-            periodSeconds: 30
-            timeoutSeconds: 5
-            failureThreshold: 3
           readinessProbe:
             httpGet:
               path: /ready
-              port: 8002
-            initialDelaySeconds: 5
+              port: http
             periodSeconds: 10
             timeoutSeconds: 3
-            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 192Mi
+            limits:
+              memory: 384Mi
           securityContext:
-            runAsNonRoot: true
-            runAsUser: 1000
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:

@@ -12,7 +12,7 @@
       "items": {
         "maps": {
           "label": "แผนที่",
-          "detail": "ใช้ข้อมูลฐานแผนที่ OpenStreetMap, ไทล์ CARTO และภาพถ่าย Esri สำหรับบริบทแผนที่"
+          "detail": "ใช้ข้อมูลฐานแผนที่ OpenStreetMap, ไทล์เวกเตอร์ OpenFreeMap และภาพถ่าย Esri สำหรับบริบทแผนที่"
         },
         "timetable": {
           "label": "ตารางเดินรถ",
@@ -27,6 +27,13 @@
           "detail": "ตัวชี้วัดความล่าช้าคำนวณจากการเทียบการเดินรถจริงกับตารางที่เผยแพร่"
         }
       }
+    },
+    "search": "ค้นหา",
+    "searchShortcut": "ค้นหา (⌘K)",
+    "theme": {
+      "light": "สลับเป็นโหมดมืด",
+      "dark": "สลับเป็นภาพดาวเทียม",
+      "satellite": "สลับเป็นโหมดสว่าง"
     }
   },
   "openDataPage": {
@@ -42,7 +49,7 @@
     "items": {
       "maps": {
         "label": "แผนที่ฐาน",
-        "detail": "ใช้ OpenStreetMap สำหรับภูมิศาสตร์พื้นฐาน โดยมุมมองปกติและกลางคืนใช้ไทล์ CARTO ส่วนโหมดดาวเทียมใช้ Esri World Imagery"
+        "detail": "ใช้ OpenStreetMap สำหรับภูมิศาสตร์พื้นฐาน โดยมุมมองปกติและกลางคืนใช้ไทล์เวกเตอร์ OpenFreeMap (OpenMapTiles) ส่วนโหมดดาวเทียมใช้ Esri World Imagery"
       },
       "timetable": {
         "label": "ตารางเดินรถ",
@@ -60,11 +67,11 @@
     "mapModes": {
       "light": {
         "label": "แผนที่มาตรฐาน",
-        "detail": "ผู้มีส่วนร่วม OpenStreetMap + ไทล์ CARTO Voyager"
+        "detail": "ผู้มีส่วนร่วม OpenStreetMap + OpenFreeMap Positron"
       },
       "dark": {
         "label": "แผนที่กลางคืน",
-        "detail": "ผู้มีส่วนร่วม OpenStreetMap + ไทล์ CARTO Dark Matter"
+        "detail": "ผู้มีส่วนร่วม OpenStreetMap + OpenFreeMap Dark"
       },
       "satellite": {
         "label": "แผนที่ดาวเทียม",
@@ -84,7 +91,14 @@
     "northeastern": "สายตะวันออกเฉียงเหนือ",
     "southern": "สายใต้",
     "eastern": "สายตะวันออก",
-    "locateMe": "แสดงตำแหน่งของฉัน"
+    "locateMe": "แสดงตำแหน่งของฉัน",
+    "view3d": "3D",
+    "view2d": "2D",
+    "viewModeLabel": "มุมมองแผนที่",
+    "buildings3d": "อาคาร 3 มิติ",
+    "minutesShort": "นาที",
+    "arriving": "กำลังเข้าสถานี",
+    "zoomInForTrains": "ซูมเข้าเพื่อดูขบวนรถไฟตามขนาดจริง"
   },
   "trains": {
     "title": "รถไฟ",
@@ -138,7 +152,33 @@
     "loading": "กำลังโหลดตารางเดินรถ…",
     "now": "ถึงแล้ว",
     "inMin": "อีก {m} นาที",
-    "inHourMin": "อีก {h} ชม. {m} นาที"
+    "inHourMin": "อีก {h} ชม. {m} นาที",
+    "towards": "ไป {name}",
+    "terminatesHere": "ขาเข้า สิ้นสุดที่สถานีนี้",
+    "departures": "ขบวนที่จะออก",
+    "departed": "ออกแล้ว",
+    "arrived": "ถึงแล้ว",
+    "atStation": "จอดที่ชานชาลา",
+    "due": "กำลังมา",
+    "live": "สด",
+    "estimated": "ตามตาราง",
+    "late": "+{m} นาที",
+    "onTime": "ตรงเวลา",
+    "today": "วันนี้",
+    "from": "จาก {name}",
+    "disclaimer": "เวลาเป็นค่าประมาณ: ตามตารางเดินรถ รวมความล่าช้าจริงจาก รฟท. สำหรับขบวนที่กำลังวิ่ง",
+    "copyLink": "คัดลอกลิงก์สถานีนี้",
+    "linkCopied": "คัดลอกลิงก์แล้ว",
+    "via": "ผ่าน {name}",
+    "towardsMore": "ไป {name} +{n}",
+    "lastLeft": "ขบวนล่าสุด #{train} {ago}",
+    "lastArrived": "ขบวนที่เข้าล่าสุด #{train} {ago}",
+    "minAgo": "{m} นาทีที่แล้ว",
+    "hourAgo": "{h} ชม. {m} นาทีที่แล้ว",
+    "nearby": "ขบวนรถบนเส้นทางตอนนี้",
+    "nothingNearby": "ไม่มีขบวนรถภายใน 1 ชม. จากสถานีนี้",
+    "minShort": "{m} น.",
+    "scheduledOnly": "เส้นประ: ตามตารางเท่านั้น"
   },
   "station": {
     "majorStation": "สถานีหลัก",
@@ -153,7 +193,8 @@
     "noData": "ไม่มีข้อมูล",
     "close": "ปิด",
     "station": "สถานี",
-    "train": "รถไฟ"
+    "train": "รถไฟ",
+    "resizePanel": "ปรับขนาดแผง"
   },
   "topics": {
     "railway": "ระบบเดินรถ",
@@ -187,14 +228,14 @@
     "dataSource": "แหล่งข้อมูล: การรถไฟแห่งประเทศไทย (ร.ฟ.ท.)",
     "mapSummaryLabel": "แผนที่",
     "mapSources": {
-      "light": "OpenStreetMap + CARTO Voyager",
-      "dark": "OpenStreetMap + CARTO Dark Matter",
+      "light": "OpenStreetMap + OpenFreeMap Positron",
+      "dark": "OpenStreetMap + OpenFreeMap Dark",
       "satellite": "Esri World Imagery"
     },
-    "leafletSummary": "แสดงผลด้วย Leaflet",
     "about": "เกี่ยวกับแผนที่",
     "privacyPolicy": "นโยบายความเป็นส่วนตัว",
-    "termsOfService": "ข้อกำหนดการใช้บริการ"
+    "termsOfService": "ข้อกำหนดการใช้บริการ",
+    "rendererSummary": "แสดงผลด้วย MapLibre GL และ three.js"
   },
   "cookiesBanner": {
     "label": "คุกกี้",

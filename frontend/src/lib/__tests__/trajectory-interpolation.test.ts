@@ -1,7 +1,4 @@
-import {
-  getTrajectoryFrameAt,
-  isTrajectoryValid,
-} from '@/lib/trajectory-interpolation';
+import { getTrajectoryFrameAt } from '@/lib/trajectory-interpolation';
 import type { Trajectory, TrajectoryFrame } from '@/types';
 
 function makeFrame(
@@ -17,6 +14,9 @@ function makeFrame(
     rotation_deg: partial.rotation_deg ?? 90,
     speed_kmh: partial.speed_kmh ?? 60,
     status: partial.status ?? 'moving',
+    elevation_m: partial.elevation_m ?? 0,
+    grade_permille: partial.grade_permille ?? 0,
+    speed_limit_kmh: partial.speed_limit_kmh ?? 120,
   };
 }
 
@@ -30,6 +30,7 @@ function makeTrajectory(frames: TrajectoryFrame[]): Trajectory {
       [100, 13],
       [101, 13],
     ],
+    route_window: [0, 1],
     route_length_m: 111_320,
     frames,
     anchors: [],
@@ -143,24 +144,5 @@ describe('getTrajectoryFrameAt', () => {
     expect(result.speedKmh).toBe(0);
     expect(result.status).toBe('dwelling');
     expect(result.headDistanceM).toBeCloseTo(100, 5);
-  });
-});
-
-describe('isTrajectoryValid', () => {
-  it('accepts trajectories within their validity window', () => {
-    const trajectory = makeTrajectory([
-      makeFrame({ t_ms: 1_000, lon: 100, lat: 13 }),
-      makeFrame({ t_ms: 2_000, lon: 101, lat: 13 }),
-    ]);
-    expect(isTrajectoryValid(trajectory, 2_000)).toBe(true);
-  });
-
-  it('rejects trajectories that have fully expired past the grace window', () => {
-    const trajectory = makeTrajectory([
-      makeFrame({ t_ms: 1_000, lon: 100, lat: 13 }),
-      makeFrame({ t_ms: 2_000, lon: 101, lat: 13 }),
-    ]);
-    const expired = trajectory.valid_until_ms + 10_000;
-    expect(isTrajectoryValid(trajectory, expired)).toBe(false);
   });
 });

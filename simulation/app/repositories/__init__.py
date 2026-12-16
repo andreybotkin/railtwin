@@ -1,13 +1,5 @@
-"""Repository layer for database operations."""
+"""Read-only PostgreSQL queries used to build the Redis reference read model.
 
-from app.repositories.route import RouteRepository
-from app.repositories.schedule import ScheduleRepository
-from app.repositories.station import StationRepository
-from app.repositories.train import TrainRepository
-
-__all__ = [
-    "RouteRepository",
-    "ScheduleRepository",
-    "StationRepository",
-    "TrainRepository",
-]
+The schema is owned by ``raildbsetup`` (Alembic) and mapped once in
+:mod:`railtwin_core.db.models`; the simulation never writes to PostgreSQL.
+"""

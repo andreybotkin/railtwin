@@ -1,7 +1,9 @@
 {
   "name": "Commuter No. 371",
   "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=371&lang=eng",
-  "notes": "This train to Prachinburi is hauled by a diesel locomotive and has 3rd Class carriages with fans. Tickets can only be bought at the station up to two hours before departure. The return journey to Bangkok the next morning is done by No. 372 train.",
+  "distance": "122",
+  "type": "locomotive",
+  "notes": "This train from Bangkok (Hua Lamphong) to Prachinburi is hauled by a diesel locomotive and has 3rd Class carriages with fans. Tickets can only be bought at the station and only up to two hours before departure. You cannot buy tickets on D-Ticket. There is no reserved seating and so tickets never sell out. The return journey to Bangkok (Hua Lamphong) the next morning is done by <a href=\"https://www.thaitracks.com/timetable/trains.html?id=372\">No. 372 train</a>.",
   "timetable": [
     {
       "station": "Bangkok",

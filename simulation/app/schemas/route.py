@@ -6,10 +6,12 @@ API endpoints with proper validation and serialization.
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
+
+from railtwin_core.contracts import WireModel
 
 
-class GeoJSONLineString(BaseModel):
+class GeoJSONLineString(WireModel):
     """GeoJSON LineString geometry schema.
 
     Attributes:
@@ -25,7 +27,7 @@ class GeoJSONLineString(BaseModel):
     )
 
 
-class RouteStationInfo(BaseModel):
+class RouteStationInfo(WireModel):
     """Station info within a route context.
 
     Attributes:
@@ -45,7 +47,7 @@ class RouteStationInfo(BaseModel):
     distance_from_start: float | None = None
 
 
-class RouteBase(BaseModel):
+class RouteBase(WireModel):
     """Base schema for Route.
 
     Attributes:
@@ -61,30 +63,6 @@ class RouteBase(BaseModel):
     route_type: str = Field(..., min_length=1, max_length=50)
     distance_km: float | None = Field(None, ge=0)
     color: str | None = Field(None, pattern=r"^#[0-9A-Fa-f]{6}$")
-
-
-class RouteCreate(RouteBase):
-    """Schema for creating a new route.
-
-    Attributes:
-        line_geometry: Geographic line geometry as GeoJSON.
-    """
-
-    line_geometry: GeoJSONLineString | None = None
-
-
-class RouteUpdate(BaseModel):
-    """Schema for updating an existing route.
-
-    All fields are optional for partial updates.
-    """
-
-    name: str | None = Field(None, min_length=1, max_length=255)
-    name_th: str | None = Field(None, max_length=255)
-    route_type: str | None = Field(None, min_length=1, max_length=50)
-    distance_km: float | None = Field(None, ge=0)
-    color: str | None = Field(None, pattern=r"^#[0-9A-Fa-f]{6}$")
-    line_geometry: GeoJSONLineString | None = None
 
 
 class RouteResponse(RouteBase):
@@ -103,11 +81,11 @@ class RouteResponse(RouteBase):
 
     id: int
     line_geometry: GeoJSONLineString | None = None
-    stations: list[RouteStationInfo] = []
+    stations: list[RouteStationInfo] = Field(default_factory=list)
     created_at: datetime
 
 
-class RouteListResponse(BaseModel):
+class RouteListResponse(WireModel):
     """Schema for paginated route list response.
 
     Attributes:
@@ -125,7 +103,7 @@ class RouteListResponse(BaseModel):
     pages: int
 
 
-class RouteSummary(BaseModel):
+class RouteSummary(WireModel):
     """Minimal route info for use in other responses.
 
     Attributes:

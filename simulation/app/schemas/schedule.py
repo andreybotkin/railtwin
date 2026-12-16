@@ -8,13 +8,14 @@ from __future__ import annotations
 
 from datetime import time
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.station import StationSummary
 from app.schemas.train import TrainSummary
+from railtwin_core.contracts import WireModel
 
 
-class ScheduleBase(BaseModel):
+class ScheduleBase(WireModel):
     """Base schema for Schedule.
 
     Attributes:
@@ -55,49 +56,9 @@ class ScheduleBase(BaseModel):
     def validate_day_offsets(self) -> ScheduleBase:
         """Ensure departure offset cannot precede arrival offset."""
         if self.departure_day_offset < self.arrival_day_offset:
-            raise ValueError(
-                "departure_day_offset must be greater than or equal to arrival_day_offset"
-            )
+            msg = "departure_day_offset must not precede arrival_day_offset"
+            raise ValueError(msg)
         return self
-
-
-class ScheduleCreate(ScheduleBase):
-    """Schema for creating a new schedule.
-
-    Attributes:
-        train_id: ID of the train.
-        station_id: ID of the station.
-    """
-
-    train_id: int
-    station_id: int | None = None
-
-    @model_validator(mode="after")
-    def validate_station_reference(self) -> ScheduleCreate:
-        """Require either canonical station mapping or raw station name."""
-        if self.station_id is None and not self.station_name:
-            raise ValueError("station_id or station_name is required")
-        return self
-
-
-class ScheduleUpdate(BaseModel):
-    """Schema for updating an existing schedule.
-
-    All fields are optional for partial updates.
-    """
-
-    station_id: int | None = None
-    station_name: str | None = Field(None, max_length=255)
-    arrival_time: time | None = None
-    departure_time: time | None = None
-    arrival_day_offset: int | None = Field(None, ge=0)
-    departure_day_offset: int | None = Field(None, ge=0)
-    day_of_week: list[int] | None = None
-    platform: str | None = None
-    sequence: int | None = None
-    route_station_id: int | None = Field(None, ge=1)
-    distance_from_origin_km: float | None = Field(None, ge=0)
-    route_progress: float | None = Field(None, ge=0, le=1)
 
 
 class ScheduleResponse(ScheduleBase):
@@ -120,9 +81,34 @@ class ScheduleResponse(ScheduleBase):
     station_id: int | None
     train: TrainSummary | None = None
     station: StationSummary | None = None
+    origin: StationSummary | None = Field(
+        None,
+        description=(
+            "First stop of the train's run; set on station schedules, where it "
+            "tells the direction of each service."
+        ),
+    )
+    destination: StationSummary | None = Field(
+        None,
+        description="Last stop of the train's run; set on station schedules.",
+    )
+    previous_station: StationSummary | None = Field(
+        None,
+        description=(
+            "The stop the train comes from; set on station schedules, None at "
+            "its origin."
+        ),
+    )
+    next_station: StationSummary | None = Field(
+        None,
+        description=(
+            "The stop the train goes on to; set on station schedules, None at "
+            "its destination. Its side of the line is the service's direction."
+        ),
+    )
 
 
-class ScheduleListResponse(BaseModel):
+class ScheduleListResponse(WireModel):
     """Schema for paginated schedule list response.
 
     Attributes:
@@ -140,7 +126,7 @@ class ScheduleListResponse(BaseModel):
     pages: int
 
 
-class TrainScheduleResponse(BaseModel):
+class TrainScheduleResponse(WireModel):
     """Schema for a train's complete schedule.
 
     Attributes:
@@ -152,7 +138,7 @@ class TrainScheduleResponse(BaseModel):
     stops: list[ScheduleResponse]
 
 
-class StationScheduleResponse(BaseModel):
+class StationScheduleResponse(WireModel):
     """Schema for a station's departures/arrivals.
 
     Attributes:

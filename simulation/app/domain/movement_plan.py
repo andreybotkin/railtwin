@@ -2,7 +2,7 @@
 
 These are **data-only** classes used as the shared vocabulary between:
 - the plan builder  (raildbsetup, Phase 3)
-- the Redis serialiser (simulation/reference_data, Phase 4)
+- the Redis serialiser (simulation/repositories/reference_snapshot, Phase 4)
 - the runtime resolver (simulation/movement_plan_resolver, Phase 4)
 
 No runtime behaviour is implemented here; importing this module has no
@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Literal
+
+from app.domain.timetable.clock import MINUTES_PER_DAY
 
 # ---------------------------------------------------------------------------
 # Segment type aliases
@@ -57,13 +59,13 @@ class PlannedMovementSegment:
     start_day_offset: int
     end_day_offset: int
 
-    # Route distance bounds in metres
-    start_distance_m: float
-    end_distance_m: float
+    # Route distance bounds in metres (missing when a stop was not snapped)
+    start_distance_m: float | None
+    end_distance_m: float | None
 
-    # Precomputed polyline fractions [0, 1]
-    start_geom_fraction: float
-    end_geom_fraction: float
+    # Precomputed polyline fractions [0, 1] (missing for unsnapped stops)
+    start_geom_fraction: float | None
+    end_geom_fraction: float | None
 
     # Optional edge references for edge-aligned queries
     start_edge_id: int | None
@@ -82,34 +84,17 @@ class PlannedMovementSegment:
     @property
     def absolute_start_minutes(self) -> float:
         """Start time in absolute minutes (midnight of day 0 = 0)."""
-        return self.start_time_minutes + self.start_day_offset * 24 * 60
+        return self.start_time_minutes + self.start_day_offset * MINUTES_PER_DAY
 
     @property
     def absolute_end_minutes(self) -> float:
         """End time in absolute minutes (midnight of day 0 = 0)."""
-        return self.end_time_minutes + self.end_day_offset * 24 * 60
+        return self.end_time_minutes + self.end_day_offset * MINUTES_PER_DAY
 
     def contains_time(self, absolute_minutes: float) -> bool:
         """Return True when *absolute_minutes* falls within this segment."""
         return (
             self.absolute_start_minutes <= absolute_minutes <= self.absolute_end_minutes
-        )
-
-    def interpolate_fraction(self, absolute_minutes: float) -> float:
-        """Linearly interpolate geom_fraction for the given time.
-
-        Clamps to [start_geom_fraction, end_geom_fraction] (or the reverse
-        range for trains running in the descending direction).
-        """
-        duration = self.absolute_end_minutes - self.absolute_start_minutes
-        if duration <= 0:
-            return self.end_geom_fraction
-        progress = max(
-            0.0, min(1.0, (absolute_minutes - self.absolute_start_minutes) / duration)
-        )
-        return (
-            self.start_geom_fraction
-            + (self.end_geom_fraction - self.start_geom_fraction) * progress
         )
 
 
@@ -133,7 +118,7 @@ class PlannedTrainRun:
     # NULL means the plan applies to every operating day (typical).
     service_date: str | None  # ISO-8601 date string
 
-    plan_version: int
+    plan_version: str  # build timestamp, e.g. "20260101T120000"
     topology_version: str
 
     quality_score: float | None
