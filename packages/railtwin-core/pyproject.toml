@@ -3,7 +3,7 @@ name = "railtwin-core"
 version = "2.0.0"
 description = "Shared kernel for RailTwin services: database schema, Redis contracts, wire models and observability helpers"
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.15"
 license = "MIT"
 dependencies = [
     "pydantic>=2.12.0",

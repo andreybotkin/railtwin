@@ -9,7 +9,7 @@
 #
 #   docker build -f raildbsetup/Dockerfile -t railtwin-raildbsetup .
 
-ARG PYTHON_VERSION=3.14
+ARG PYTHON_VERSION=3.15
 
 FROM ghcr.io/astral-sh/uv:0.13.15 AS uv
 

@@ -68,7 +68,7 @@ def configure_logging(*, level: str, fmt: LogFormat, service: str) -> None:
         logging.getLogger(name).propagate = True
     logging.getLogger("uvicorn.access").disabled = True
     # Outbound HTTP calls are already covered by the caller's own logging.
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
 
 
 def _add_service(service: str) -> Processor:

@@ -12,6 +12,13 @@ updates:
     schedule: { interval: monthly }
     groups:
       frontend: { patterns: ["*"], update-types: [minor, patch] }
+    ignore:
+      # `typescript` stays on 6.x: openapi-typescript, typescript-eslint and the
+      # Next.js build use its JavaScript compiler API, which TypeScript 7 (the
+      # native port) does not ship. Type checking already runs on TypeScript 7
+      # through the `typescript-7` alias. Lift this once those tools support 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }

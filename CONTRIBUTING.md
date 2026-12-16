@@ -13,7 +13,7 @@ make check-all  # the CI gate, the PostGIS integration suites and the frontend b
 ```
 
 Requirements: [uv](https://docs.astral.sh/uv/) ≥ 0.13 (it installs Python
-3.14), Node.js 26 LTS, Docker for the local stack and integration tests.
+3.15), Node.js 26 LTS, Docker for the local stack and integration tests.
 
 ## Workflow
 

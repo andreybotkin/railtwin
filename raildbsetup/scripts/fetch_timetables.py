@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.15"
 # dependencies = ["aiohttp>=3.12"]
 # ///
 """Download SRT timetables from thaitrainguide.com into ``schedule/raw``.

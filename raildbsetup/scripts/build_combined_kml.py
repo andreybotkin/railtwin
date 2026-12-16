@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.15"
 # dependencies = ["numpy>=2.3", "scipy>=1.16"]
 # ///
 """Merge the SRT railway map with OpenStreetMap track geometry.

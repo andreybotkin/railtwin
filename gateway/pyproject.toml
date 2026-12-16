@@ -3,14 +3,14 @@ name = "railtwin-gateway"
 version = "2.0.0"
 description = "Public edge gateway: REST read API, WebSocket fan-out and rate limiting"
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.15"
 license = "MIT"
 dependencies = [
     "railtwin-core[web]",
     "fastapi>=0.135.0",
     "uvicorn[standard]>=0.44.0",
     "pydantic-settings>=2.13.0",
-    "httpx>=0.28.0",
+    "httpx2>=2.18.1",
     "redis>=7.0.0",
     "structlog>=25.5.0",
 ]

@@ -16,7 +16,7 @@ Goal: an empty K3s cluster serving RailTwin at `rthfi.com` and
   pointing at the cluster's ingress.
 - Nodes labelled `tip.io/region=ger`: every RailTwin workload requires one
   (`k8s/patches/`).
-- `kubectl` ≥ 1.31 (kustomize built in); `yq` only for `--force-reload`.
+- `kubectl` within one minor version of the cluster (kustomize built in); `yq` only for `--force-reload`.
 
 ## 1. Secrets
 

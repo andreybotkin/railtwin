@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator
 
 import fakeredis
-import httpx
+import httpx2
 import pytest
 
 from app import main
@@ -9,7 +9,7 @@ from app.config import Settings
 
 
 @pytest.fixture
-async def client(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx.AsyncClient]:
+async def client(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx2.AsyncClient]:
     fake = fakeredis.FakeAsyncRedis(decode_responses=True)
     monkeypatch.setattr(main.Redis, "from_url", lambda *_a, **_k: fake)
 
@@ -23,20 +23,20 @@ async def client(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx.AsyncCl
     app = main.create_app(Settings(log_format="console"))
     async with (
         app.router.lifespan_context(app),
-        httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app), base_url="http://test"
         ) as http,
     ):
         yield http
 
 
-async def test_probes_and_metrics(client: httpx.AsyncClient) -> None:
+async def test_probes_and_metrics(client: httpx2.AsyncClient) -> None:
     assert (await client.get("/health")).json() == {"status": "ok", "detail": None}
     assert (await client.get("/ready")).status_code == 200
     assert "collector_delay_runs_total" in (await client.get("/metrics")).text
 
 
-async def test_manual_trigger_runs_collection(client: httpx.AsyncClient) -> None:
+async def test_manual_trigger_runs_collection(client: httpx2.AsyncClient) -> None:
     response = await client.post("/api/v1/collect/delays")
     assert response.status_code == 202
 

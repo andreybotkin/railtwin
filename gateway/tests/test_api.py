@@ -116,7 +116,10 @@ def test_security_headers_and_request_id(client: TestClient) -> None:
 def _wait_for_generation(client: TestClient) -> None:
     import time
 
+    # Generous deadline for slow CI runners; a healthy run returns in ~0.1 s.
     broadcaster = client.app.state.gateway.broadcaster
-    deadline = time.monotonic() + 2
-    while not broadcaster.current.fragments and time.monotonic() < deadline:
+    deadline = time.monotonic() + 10
+    while not broadcaster.current.fragments:
+        if time.monotonic() >= deadline:
+            raise AssertionError("the broadcaster built no generation within 10 s")
         time.sleep(0.02)

@@ -89,9 +89,10 @@ wait_for_job() {
       return 1
     fi
     # An image that cannot be pulled never fails the Job; stop waiting.
-    if kube get pods --selector "job-name=$job" \
-        -o jsonpath='{.items[*].status.containerStatuses[*].state.waiting.reason}' \
-        | grep -qE 'ErrImagePull|ImagePullBackOff|InvalidImageName'; then
+    local reasons
+    reasons="$(kube get pods --selector "job-name=$job" \
+      -o jsonpath='{.items[*].status.containerStatuses[*].state.waiting.reason}' || true)"
+    if [[ "$reasons" =~ ErrImagePull|ImagePullBackOff|InvalidImageName ]]; then
       printf 'error: job/%s cannot pull its image (tag %s)\n' "$job" "$tag" >&2
       return 1
     fi

@@ -56,6 +56,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gone, and NetworkPolicies allow egress to the platform pods only
   ([ADR-0011](docs/adr/0011-platform-data-services.md)).
 - Every Deployment and Job requires a `tip.io/region=ger` node.
+- Python 3.15 for every service, CI and image (`requires-python >= 3.15`);
+  all Python and npm dependencies refreshed to their latest compatible
+  releases (Next.js 16.5.2, among others).
+- The gateway and the tests use `httpx2`, the successor of `httpx` that
+  Starlette's `TestClient` now requires.
+- Tooling: kustomize 5.8.3, kubeconform 0.8.0 (validating against
+  Kubernetes 1.37 schemas), shellcheck 0.12.0, and kubectl 1.37 in the
+  deploy job, within the supported skew of the 1.37 cluster.
 
 ### Security
 
@@ -68,7 +76,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The ingress named a cert-manager `ClusterIssuer` (`letsencrypt-alm`) that
   does not exist in the production cluster; it is `letsencrypt-prod`.
 - A moderate ReDoS advisory in a dev-only `semver` (npm audit fix).
-
+- `typescript` is back on 6.x: TypeScript 7 has no JavaScript API, so the
+  type generator and ESLint failed after a Dependabot bump. Dependabot now
+  skips its major updates; type checking stays on TypeScript 7.
+- `deploy.sh` no longer pipes into `grep -q` under `pipefail` (SC2337), which
+  could miss an image-pull failure.
+- A gateway test gave the trajectory broadcaster only 2 s to warm up, which
+  failed on a slow CI runner; it now allows 10 s and says why it failed.
 - The map attribution named CARTO tiles; the basemap is OpenFreeMap.
 - Removed the unused `NEXT_PUBLIC_CARTO_API_KEY` from `.env.example`.
 

@@ -3,7 +3,7 @@ name = "railtwin-raildbsetup"
 version = "2.0.0"
 description = "Database migrations and reference-data seeding job"
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.15"
 license = "MIT"
 dependencies = [
     "railtwin-core[db]",

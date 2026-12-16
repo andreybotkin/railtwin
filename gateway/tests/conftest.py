@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import fakeredis
-import httpx
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
@@ -120,16 +120,18 @@ def client(
         lambda *_a, **_k: fakeredis.FakeAsyncRedis(server=harness.server),
     )
 
-    def upstream(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
+    def upstream(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
             200, json={"path": request.url.path, "query": str(request.url.params)}
         )
 
-    real_client = httpx.AsyncClient
+    real_client = httpx2.AsyncClient
     monkeypatch.setattr(
-        main.httpx,
+        main.httpx2,
         "AsyncClient",
-        lambda **kwargs: real_client(transport=httpx.MockTransport(upstream), **kwargs),
+        lambda **kwargs: real_client(
+            transport=httpx2.MockTransport(upstream), **kwargs
+        ),
     )
     with TestClient(main.create_app(settings)) as test_client:
         yield test_client
