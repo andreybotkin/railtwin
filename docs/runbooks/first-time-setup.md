@@ -5,12 +5,17 @@ Goal: an empty K3s cluster serving RailTwin at `rthfi.com` and
 
 ## Prerequisites
 
-- K3s with Traefik (bundled) and a default `StorageClass` (`local-path` is
-  fine).
+- K3s with Traefik (bundled).
+- The platform services RailTwin uses
+  ([ADR-0011](../adr/0011-platform-data-services.md)): the CloudNativePG
+  cluster `platform-postgres` and `redis-service` in namespace `platform`.
+  Ask the platform team for a database `railtwin` and a user that owns it;
+  PostGIS must be available in that database.
 - A cert-manager `ClusterIssuer` matching the one referenced in
-  `k8s/frontend/ingress.yaml`, and DNS for both hosts pointing at the node.
-- The node that should run the simulation labelled for its node affinity:
-  `kubectl label node <node> tip.io/region=ger`.
+  `k8s/frontend/ingress.yaml` (`letsencrypt-prod`), and DNS for both hosts
+  pointing at the cluster's ingress.
+- Nodes labelled `tip.io/region=ger`: every RailTwin workload requires one
+  (`k8s/patches/`).
 - `kubectl` ≥ 1.31 (kustomize built in); `yq` only for `--force-reload`.
 
 ## 1. Secrets
@@ -20,10 +25,10 @@ Secrets are never committed. Create them from the templates; the
 
 ```bash
 kubectl apply -f k8s/namespace.yaml
-for component in postgres raildbsetup simulation raildatacollector; do
+for component in raildbsetup simulation raildatacollector; do
   cp "k8s/$component/secrets.yaml.example" "k8s/$component/secrets.yaml"
 done
-$EDITOR k8s/*/secrets.yaml   # same user and password in postgres-secrets and every DATABASE_URL
+$EDITOR k8s/*/secrets.yaml   # the platform database user in every DATABASE_URL
 ```
 
 Image pull secret for GHCR (a token with `read:packages`):
@@ -34,8 +39,8 @@ kubectl -n railway create secret docker-registry ghcr-registry-secret \
 ```
 
 `deploy.sh` applies any local `k8s/*/secrets.yaml` and refuses to continue
-while `ghcr-registry-secret`, `postgres-secrets`, `raildbsetup-secrets` or
-`simulation-secrets` is missing.
+while `ghcr-registry-secret`, `raildbsetup-secrets` or `simulation-secrets`
+is missing.
 
 ## 2. First deploy
 
@@ -43,8 +48,9 @@ while `ghcr-registry-secret`, `postgres-secrets`, `raildbsetup-secrets` or
 ./deploy.sh   # the latest images that release.yml pushed to GHCR
 ```
 
-The first run creates the volumes, starts PostgreSQL, and runs the
-`raildbsetup` job (migrations and the full data load, about 5–10 minutes).
+The first run creates the workloads and runs the `raildbsetup` job
+(migrations into the platform database and the full data load, about 5–10
+minutes).
 The worker publishes its first generation one tick after the job finishes.
 
 ## 3. Continuous deployment

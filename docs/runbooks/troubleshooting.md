@@ -15,7 +15,7 @@
    - `tick_failed` with a traceback: a code or data error; roll back
      ([rollback](rollback.md)) and investigate.
    - Nothing at all: the replica is a standby. Check who holds the lease:
-     `kubectl -n railway exec deploy/redis -- redis-cli GET system:locks:simulation-worker-leader`.
+     `kubectl -n platform exec deploy/redis -- redis-cli GET system:locks:simulation-worker-leader`.
 
 2. Is the gateway serving the generation?
 

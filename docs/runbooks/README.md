@@ -9,7 +9,7 @@ working directory is the repository root.
 | [First-time setup](first-time-setup.md) | new cluster, or rebuilding one from scratch |
 | [Deploy](deploy.md) | routine releases, reloading reference data |
 | [Rollback](rollback.md) | a release misbehaves |
-| [Restore a backup](restore-backup.md) | lost or corrupted database |
+| [Recover the database](recover-database.md) | lost or corrupted database |
 | [Troubleshooting](troubleshooting.md) | trains not moving, stale delays, failing job |
 
 Quick status:

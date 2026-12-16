@@ -2,13 +2,14 @@
 # each workload gets exactly the flows it needs. Summary:
 #
 #   ingress controller -> frontend:3000, gateway:8002
-#   gateway            -> simulation-api:8000, redis
-#   simulation-api     -> postgres, redis
-#   simulation-worker  -> postgres, redis
-#   raildbsetup (Job)  -> postgres, redis
-#   postgres-backup    -> postgres
-#   raildatacollector  -> redis, SRT tracking feed (internet :443/:5000)
+#   gateway            -> simulation-api:8000, platform Redis
+#   simulation-api     -> platform PostgreSQL, platform Redis
+#   simulation-worker  -> platform PostgreSQL, platform Redis
+#   raildbsetup (Job)  -> platform PostgreSQL, platform Redis
+#   raildatacollector  -> platform Redis, SRT tracking feed (internet :443/:5000)
 #
+# PostgreSQL and Redis are the shared services of the `platform` namespace
+# (k8s/platform/services.yaml); the rules name their pods there.
 # kube-system may reach every pod (kubelet probes on some CNIs, metrics).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -85,9 +86,13 @@ spec:
       ports:
         - { protocol: TCP, port: 8000 }
     - to:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: platform
+          podSelector:
             matchLabels:
               app.kubernetes.io/name: redis
+              app.kubernetes.io/component: cache
       ports:
         - { protocol: TCP, port: 6379 }
 ---
@@ -125,15 +130,22 @@ spec:
   policyTypes: [Egress]
   egress:
     - to:
-        - podSelector:
+        - namespaceSelector:
             matchLabels:
-              app.kubernetes.io/name: postgres
+              kubernetes.io/metadata.name: platform
+          podSelector:
+            matchLabels:
+              cnpg.io/cluster: platform-postgres
       ports:
         - { protocol: TCP, port: 5432 }
     - to:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: platform
+          podSelector:
             matchLabels:
               app.kubernetes.io/name: redis
+              app.kubernetes.io/component: cache
       ports:
         - { protocol: TCP, port: 6379 }
 ---
@@ -149,9 +161,13 @@ spec:
   policyTypes: [Egress]
   egress:
     - to:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: platform
+          podSelector:
             matchLabels:
               app.kubernetes.io/name: redis
+              app.kubernetes.io/component: cache
       ports:
         - { protocol: TCP, port: 6379 }
     # SRT tracking feed (socket.io on :5000, HTTPS on :443).
@@ -162,61 +178,3 @@ spec:
       ports:
         - { protocol: TCP, port: 443 }
         - { protocol: TCP, port: 5000 }
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: postgres
-  namespace: railway
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: postgres
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - podSelector:
-            matchExpressions:
-              - key: app.kubernetes.io/name
-                operator: In
-                values: [simulation, raildbsetup, postgres-backup]
-      ports:
-        - { protocol: TCP, port: 5432 }
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: postgres-backup
-  namespace: railway
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: postgres-backup
-  policyTypes: [Egress]
-  egress:
-    - to:
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/name: postgres
-      ports:
-        - { protocol: TCP, port: 5432 }
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: redis
-  namespace: railway
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: redis
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - podSelector:
-            matchExpressions:
-              - key: app.kubernetes.io/name
-                operator: In
-                values: [gateway, simulation, raildbsetup, raildatacollector]
-      ports:
-        - { protocol: TCP, port: 6379 }

@@ -12,6 +12,10 @@ metadata:
     app.kubernetes.io/name: timetable-updater
     app.kubernetes.io/part-of: railtwin
 spec:
+  # Suspended: the updater drives the 1.x layout (deployment/raildbsetup),
+  # which the 2.x release replaces. Re-enable once it recreates the
+  # raildbsetup Job instead (see README.md, "Layout").
+  suspend: true
   schedule: "0 3 * * 1"          # Mondays 03:00, low traffic
   timeZone: Asia/Bangkok
   concurrencyPolicy: Forbid

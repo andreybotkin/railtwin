@@ -1,10 +1,10 @@
 # Production manifests for the railway namespace (k3s, Traefik ingress).
+# Apply them with ./deploy.sh, which also runs the setup Job in order.
 #
-#   kubectl apply -k k8s
-#
+# PostgreSQL and Redis are not deployed here: the workloads use the shared
+# services of the `platform` namespace (platform/services.yaml, ADR-0011).
 # Secrets are provisioned out of band from the *.yaml.example templates.
-# Image tags are pinned by CI with `kustomize edit set image` (immutable
-# commit SHAs); `latest` below is only the fallback for manual applies.
+# Images run as `latest` from GHCR; deploy.sh --tag pins an earlier release.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
@@ -18,13 +18,8 @@ labels:
 resources:
   - namespace.yaml
   - network-policy.yaml
-  - pdb.yaml
-  # Data stores
-  - postgres/deployment.yaml
-  - postgres/service.yaml
-  - postgres/backup-cronjob.yaml
-  - redis/deployment.yaml
-  - redis/service.yaml
+  # Shared PostgreSQL and Redis of the platform namespace
+  - platform/services.yaml
   # Reference data (run-to-completion Job)
   - raildbsetup/configmap.yaml
   - raildbsetup/job.yaml
@@ -63,3 +58,14 @@ images:
   - name: railtwin/frontend
     newName: ghcr.io/andreybotkin/railtwin/frontend
     newTag: latest
+
+# The cluster spans several regions, and only nodes in `ger` reach the
+# platform services and resolve in-cluster names reliably. Every RailTwin
+# workload is scheduled there.
+patches:
+  - target:
+      kind: Deployment
+    path: patches/region-ger-deployment.yaml
+  - target:
+      kind: Job
+    path: patches/region-ger-job.yaml

@@ -5,6 +5,9 @@ at 03:00 Asia/Bangkok it downloads every timetable from thaitrainguide.com,
 merges the download into the live data, and reloads the data if anything
 changed. If the reload makes things worse, it rolls the data back.
 
+> **Suspended.** The CronJob ships with `suspend: true` until it is ported
+> to the 2.x layout described below.
+>
 > **Layout.** This CronJob drives the 1.x production layout: a long-running
 > `deployment/raildbsetup` that reloads on start, and a single
 > `deployment/simulation`. That layout still runs in production. It is

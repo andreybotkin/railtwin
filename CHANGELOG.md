@@ -50,6 +50,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   timeout.
 - `make frontend-types-check` also fails on new, uncommitted generated files.
 
+- Kubernetes uses the platform's shared PostgreSQL (CloudNativePG) and Redis
+  through `ExternalName` services instead of deploying its own; the
+  PostgreSQL and Redis Deployments, PVCs, PDBs and the backup CronJob are
+  gone, and NetworkPolicies allow egress to the platform pods only
+  ([ADR-0011](docs/adr/0011-platform-data-services.md)).
+- Every Deployment and Job requires a `tip.io/region=ger` node.
+
 ### Security
 
 - Forks run CI but never publish images or deploy.
@@ -57,6 +64,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   machine, including a host given in the query string.
 
 ### Fixed
+
+- The ingress named a cert-manager `ClusterIssuer` (`letsencrypt-alm`) that
+  does not exist in the production cluster; it is `letsencrypt-prod`.
+- A moderate ReDoS advisory in a dev-only `semver` (npm audit fix).
 
 - The map attribution named CARTO tiles; the basemap is OpenFreeMap.
 - Removed the unused `NEXT_PUBLIC_CARTO_API_KEY` from `.env.example`.

@@ -54,7 +54,7 @@ kubectl -n railway run raildbsetup-downgrade --rm -it --restart=Never \
   -- alembic downgrade -1
 ```
 
-Take a backup first ([restore runbook](restore-backup.md#take-a-backup-now)).
+The data itself can always be rebuilt ([recover the database](recover-database.md)); for anything else, make sure the platform has a recent backup first.
 
 ## Why not `kubectl rollout undo`
 

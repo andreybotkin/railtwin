@@ -77,8 +77,8 @@ flowchart TB
 | `simulation-worker` | Recomputes every active trajectory each `PUBLISH_INTERVAL_SECONDS` and publishes it | 1 active (leader lease) | PostgreSQL, Redis |
 | `raildatacollector` | Polls the SRT tracking service for delays every 5 min | 1 (`Recreate`) | SRT, Redis |
 | `raildbsetup` | Idempotent job: Alembic migrations, KML import, topology graph, timetables, precomputed movement plans | run to completion | PostgreSQL, Redis |
-| PostgreSQL + PostGIS | Source of truth for reference data and plans | 1 | — |
-| Redis | Read model, pub/sub notifications, leader lease, delays | 1 | — |
+| PostgreSQL + PostGIS | Source of truth for reference data and plans; the platform's shared CloudNativePG cluster | platform-managed | — |
+| Redis | Read model, pub/sub notifications, leader lease, delays; the platform's shared Redis | platform-managed | — |
 
 The split follows **CQRS**: one writer (`simulation-worker`) owns the live
 read model, any number of readers (`gateway`, `simulation-api`) serve it. No
@@ -235,8 +235,11 @@ physics model is described in
 
 ## 7. Deployment
 
-Production is a single-node **K3s** cluster, namespace `railway`, assembled
-with **kustomize** (`k8s/kustomization.yaml`).
+Production runs in namespace `railway` of a multi-region **K3s** cluster,
+assembled with **kustomize** (`k8s/kustomization.yaml`). Every workload is
+scheduled on the cluster's `ger` nodes. PostgreSQL and Redis are not part of
+the application: it uses the shared services of the `platform` namespace
+([ADR-0011](docs/adr/0011-platform-data-services.md)).
 
 ```
 railway
@@ -246,9 +249,10 @@ railway
 ├── simulation-worker   Deployment (leader lease, :9100 health/metrics)
 ├── raildatacollector   Deployment (Recreate)
 ├── raildbsetup         Job, recreated on every deploy
-├── postgres            Deployment + PVC + PDB, nightly pg_dump CronJob
-├── redis               Deployment + PDB
-└── NetworkPolicies     default deny, one allow-list per workload
+├── postgres-service    ExternalName -> platform-postgres-rw.platform (CloudNativePG)
+├── redis-service       ExternalName -> redis-service.platform
+└── NetworkPolicies     default deny, one allow-list per workload; egress to
+                        the platform's PostgreSQL and Redis pods only
 ```
 
 - **Images from CI only.** `release.yml` pushes
@@ -264,8 +268,11 @@ railway
 - **Pod baseline.** Non-root UID, read-only root filesystem, all capabilities
   dropped, `RuntimeDefault` seccomp, no service-account token, resource
   requests and limits, liveness / readiness probes on `/health` / `/ready`.
-- **PostgreSQL as a Deployment** with a single PVC is a deliberate
-  single-node trade-off ([ADR-0006](docs/adr/0006-postgres-deployment.md)).
+- **Platform data services.** The database, its backups and upgrades belong
+  to the platform team's CloudNativePG cluster; RailTwin owns only its
+  schema (Alembic) and data, which `raildbsetup` can rebuild from the
+  repository at any time
+  ([ADR-0011](docs/adr/0011-platform-data-services.md)).
 
 Operational procedures are in [docs/runbooks/](docs/runbooks/).
 
@@ -316,8 +323,10 @@ on `main` and weekly.
   `station_graph` geometry, which the plan replay does not cover, so the
   worker always takes the physics path even with
   `MOVEMENT_PLAN_RUNTIME_ENABLED=true`.
-- **Single-node data stores.** PostgreSQL and Redis are single replicas; the
-  nightly dump is the recovery story for PostgreSQL, Redis is rebuildable.
+- **Shared data stores.** PostgreSQL and Redis are shared with other
+  platform tenants. RailTwin's data is reference data plus derived state, so
+  the recovery story is a reload (`deploy.sh --force-reload`); the platform's
+  CloudNativePG backups cover the rest.
 - **The CSP keeps `'unsafe-inline'` for styles.** React renders `style`
   attributes, and MapLibre labels are styled inline. Scripts are
   nonce-only (`frontend/src/proxy.ts`, `frontend/src/lib/csp.ts`).

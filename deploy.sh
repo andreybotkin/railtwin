@@ -26,15 +26,16 @@ readonly NAMESPACE="railway"
 readonly REGISTRY="${REGISTRY:-ghcr.io/andreybotkin/railtwin}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly ROOT
-readonly REQUIRED_SECRETS=(ghcr-registry-secret postgres-secrets raildbsetup-secrets simulation-secrets)
-readonly DEPLOYMENTS=(postgres redis simulation-worker simulation-api gateway raildatacollector frontend)
-# Deployments that run RailTwin images (restarted to pull a new "latest").
-readonly APP_DEPLOYMENTS=(simulation-worker simulation-api gateway raildatacollector frontend)
+readonly REQUIRED_SECRETS=(ghcr-registry-secret raildbsetup-secrets simulation-secrets)
+# PostgreSQL and Redis belong to the platform namespace; nothing here
+# deploys or restarts them.
+readonly DEPLOYMENTS=(simulation-worker simulation-api gateway raildatacollector frontend)
 # Objects of the 1.x layout that 2.x replaced (safe to delete repeatedly).
 readonly LEGACY_OBJECTS=(
   deployment/simulation hpa/simulation-hpa
   deployment/raildbsetup service/raildbsetup-service
   pdb/postgres-pdb pdb/redis-pdb networkpolicy/railway-network-policy
+  networkpolicy/railway-egress-platform-postgres
 )
 
 tag="latest"
@@ -135,7 +136,7 @@ wait_for_job raildbsetup 3600
 
 if [[ "$tag" == "latest" ]]; then
   log "Restarting the application on the new images (after migrations)"
-  for deployment in "${APP_DEPLOYMENTS[@]}"; do
+  for deployment in "${DEPLOYMENTS[@]}"; do
     kube rollout restart "deployment/$deployment"
   done
 fi

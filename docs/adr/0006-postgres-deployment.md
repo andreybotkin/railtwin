@@ -1,6 +1,6 @@
 # 0006. Run PostgreSQL as a single-replica Deployment
 
-- Status: Accepted
+- Status: Superseded by [0011](0011-platform-data-services.md)
 - Date: 2026-11
 
 ## Context

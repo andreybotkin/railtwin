@@ -31,8 +31,8 @@ limits, and live delays scraped from SRT's tracking service.
   real PostGIS.
 - **Production hardening.** Images built only in CI, scanned with Trivy and
   kept in GHCR under the commit SHA with an SBOM and build provenance;
-  non-root, read-only containers; default-deny NetworkPolicies; nightly
-  backups.
+  non-root, read-only containers; default-deny NetworkPolicies. PostgreSQL
+  and Redis are the cluster platform's shared, backed-up services.
 
 ## Architecture at a glance
 
