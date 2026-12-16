@@ -3,10 +3,13 @@
 #
 #   ./deploy.sh                      # deploy the newest images from GHCR (CI does this)
 #   ./deploy.sh --force-reload       # also reload all reference data
-#   ./deploy.sh --tag 1a2b3c4        # pin one immutable build, e.g. to roll back
+#   ./deploy.sh --tag <commit>       # pin one earlier release (emergency rollback)
 #
-# release.yml pushes every image as ghcr.io/<owner>/railtwin/<component> with
-# two tags: the commit SHA and "latest". Steps:
+# release.yml pushes every image as ghcr.io/andreybotkin/railtwin/<component>
+# under the full commit SHA, and moves "latest" once all five are pushed.
+# --tag takes a full SHA, or any commit name git can resolve here (a short
+# SHA, a tag). The preferred rollback is the Release workflow's `rollback_to`
+# input, which also moves "latest" (docs/runbooks/rollback.md). Steps:
 #   1. check prerequisites (namespace, pre-provisioned secrets);
 #   2. remove objects that earlier versions created and this one replaces;
 #   3. render k8s/ with kustomize (tag "latest", or every image pinned to --tag);
@@ -37,7 +40,7 @@ readonly LEGACY_OBJECTS=(
 tag="latest"
 force_reload=false
 
-usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; }
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
@@ -49,6 +52,16 @@ while [[ $# -gt 0 ]]; do
     *) usage >&2; die "unknown argument: $1" ;;
   esac
 done
+
+# Images are tagged with the full SHA only, so expand short names with git
+# and refuse anything else: a missing tag would leave the setup Job in
+# ImagePullBackOff.
+if [[ "$tag" != "latest" && ! "$tag" =~ ^[0-9a-f]{40}$ ]]; then
+  resolved="$(git -C "$ROOT" rev-parse --verify --quiet "$tag^{commit}" 2>/dev/null)" \
+    || die "--tag must be \"latest\", a full commit SHA, or a commit git can resolve here: $tag"
+  tag="$resolved"
+fi
+readonly tag
 
 kube() { kubectl --namespace "$NAMESPACE" "$@"; }
 
@@ -72,6 +85,13 @@ wait_for_job() {
     fi
     if [[ "$(kube get "job/$job" -o jsonpath='{.status.conditions[?(@.type=="Failed")].status}')" == "True" ]]; then
       printf 'error: job/%s failed\n' "$job" >&2
+      return 1
+    fi
+    # An image that cannot be pulled never fails the Job; stop waiting.
+    if kube get pods --selector "job-name=$job" \
+        -o jsonpath='{.items[*].status.containerStatuses[*].state.waiting.reason}' \
+        | grep -qE 'ErrImagePull|ImagePullBackOff|InvalidImageName'; then
+      printf 'error: job/%s cannot pull its image (tag %s)\n' "$job" "$tag" >&2
       return 1
     fi
     sleep 10

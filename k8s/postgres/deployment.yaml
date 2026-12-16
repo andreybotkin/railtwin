@@ -38,10 +38,24 @@ spec:
         app.kubernetes.io/component: database
     spec:
       terminationGracePeriodSeconds: 60
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: postgres
           image: postgis/postgis:18-3.6
           imagePullPolicy: IfNotPresent
+          # The official image starts as root to fix the ownership and mode
+          # of its data directory, then drops to its own user (so no
+          # runAsNonRoot or fsGroup here). Each capability below is used by
+          # that entrypoint; without one, a restart on existing data cannot
+          # repair permissions.
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
           ports:
             - containerPort: 5432
               name: postgresql

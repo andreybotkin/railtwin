@@ -29,9 +29,10 @@ limits, and live delays scraped from SRT's tracking service.
 - **Enforced architecture.** Layer contracts (import-linter), `mypy --strict`
   and coverage gates run on every PR; an integration suite runs against a
   real PostGIS.
-- **Production hardening.** Images built only in CI and kept in GHCR under
-  the commit SHA, non-root read-only containers, default-deny
-  NetworkPolicies, Trivy scanning, nightly backups.
+- **Production hardening.** Images built only in CI, scanned with Trivy and
+  kept in GHCR under the commit SHA with an SBOM and build provenance;
+  non-root, read-only containers; default-deny NetworkPolicies; nightly
+  backups.
 
 ## Architecture at a glance
 
@@ -129,16 +130,18 @@ the collector's manual trigger) are reachable only inside the cluster.
 
 ## Deployment
 
-Pushes to `main` run [`release.yml`](.github/workflows/release.yml): the CI
-gate, image builds with a Trivy scan, and a push to GHCR
-(`ghcr.io/<owner>/railtwin/<component>`) tagged with the commit SHA and
-`latest`. Then `./deploy.sh` rolls the K3s cluster onto the `latest` images.
-Images are never built on a workstation or in the cluster.
+Pushes to `main` run [`release.yml`](.github/workflows/release.yml). It runs
+the CI gate, builds each image once, pushes it to GHCR
+(`ghcr.io/andreybotkin/railtwin/<component>`) under the full commit SHA, and
+scans it with Trivy. Once all five pass, it moves `latest` to that SHA. Then
+`./deploy.sh` rolls the K3s cluster onto the `latest` images. Images are never
+built on a workstation or in the cluster. A rollback runs the same workflow
+by hand with `rollback_to=<sha>`.
 
 ```bash
 ./deploy.sh                   # deploy the latest images from GHCR
 ./deploy.sh --force-reload    # also rebuild reference data
-./deploy.sh --tag <git-sha>   # pin one build, e.g. to roll back
+./deploy.sh --tag <commit>    # emergency pin to an earlier release
 ```
 
 First-time cluster setup, rollback, data reload and backup restore are

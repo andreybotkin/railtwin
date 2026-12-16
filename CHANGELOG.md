@@ -17,7 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `make integration` (throwaway PostGIS via Docker), `make manifests`
   (kustomize, kubeconform, shellcheck, actionlint) and `make check-all`.
 - `SECURITY.md`, `CODE_OF_CONDUCT.md`, issue and pull request templates,
-  `CODEOWNERS`; OCI labels on the published images.
+  `CODEOWNERS`, `.editorconfig` and `.gitattributes`; OCI labels on the
+  published images.
+- Published images carry an SBOM and build provenance.
+- Frontend `/healthz` endpoint for the container and Kubernetes probes,
+  which used to render the whole map page.
 
 ### Changed
 
@@ -30,6 +34,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python coverage ratchets raised: simulation 74, gateway 90,
   raildatacollector 82, raildbsetup 48, railtwin-core 55.
 - Grafana alert rules for the timetable updater are worded in English.
+- `release.yml` builds each image once, scans the pushed digest, and moves
+  `latest` only after every image has passed and only while the commit is
+  still the head of `main`. A failed build or a re-run of an old run can no
+  longer leave the registry with a mix of releases or move `latest`
+  backwards.
+- Rollback is a manual run of the Release workflow with `rollback_to=<sha>`,
+  which also re-points `latest`. `deploy.sh --tag` stays as the emergency
+  path; it now accepts short SHAs (expanded with git) and stops at once when
+  the setup Job cannot pull its image.
+- Kubernetes: the frontend runs with a read-only root filesystem; PostgreSQL
+  and Redis run with the runtime's default seccomp profile, no privilege
+  escalation and only the capabilities their entrypoints need.
+- `make integration` picks a free port and waits for PostGIS over TCP with a
+  timeout.
+- `make frontend-types-check` also fails on new, uncommitted generated files.
+
+### Security
+
+- Forks run CI but never publish images or deploy.
+- `make integration` refuses a `DATABASE_URL` that points away from this
+  machine, including a host given in the query string.
+
+### Fixed
+
+- The map attribution named CARTO tiles; the basemap is OpenFreeMap.
+- Removed the unused `NEXT_PUBLIC_CARTO_API_KEY` from `.env.example`.
 
 ## [2.0.0] - 2026-12
 

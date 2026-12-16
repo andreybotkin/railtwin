@@ -12,7 +12,7 @@
       "items": {
         "maps": {
           "label": "แผนที่",
-          "detail": "ใช้ข้อมูลฐานแผนที่ OpenStreetMap, ไทล์ CARTO และภาพถ่าย Esri สำหรับบริบทแผนที่"
+          "detail": "ใช้ข้อมูลฐานแผนที่ OpenStreetMap, ไทล์เวกเตอร์ OpenFreeMap และภาพถ่าย Esri สำหรับบริบทแผนที่"
         },
         "timetable": {
           "label": "ตารางเดินรถ",
@@ -49,7 +49,7 @@
     "items": {
       "maps": {
         "label": "แผนที่ฐาน",
-        "detail": "ใช้ OpenStreetMap สำหรับภูมิศาสตร์พื้นฐาน โดยมุมมองปกติและกลางคืนใช้ไทล์ CARTO ส่วนโหมดดาวเทียมใช้ Esri World Imagery"
+        "detail": "ใช้ OpenStreetMap สำหรับภูมิศาสตร์พื้นฐาน โดยมุมมองปกติและกลางคืนใช้ไทล์เวกเตอร์ OpenFreeMap (OpenMapTiles) ส่วนโหมดดาวเทียมใช้ Esri World Imagery"
       },
       "timetable": {
         "label": "ตารางเดินรถ",
@@ -67,11 +67,11 @@
     "mapModes": {
       "light": {
         "label": "แผนที่มาตรฐาน",
-        "detail": "ผู้มีส่วนร่วม OpenStreetMap + ไทล์ CARTO Voyager"
+        "detail": "ผู้มีส่วนร่วม OpenStreetMap + OpenFreeMap Positron"
       },
       "dark": {
         "label": "แผนที่กลางคืน",
-        "detail": "ผู้มีส่วนร่วม OpenStreetMap + ไทล์ CARTO Dark Matter"
+        "detail": "ผู้มีส่วนร่วม OpenStreetMap + OpenFreeMap Dark"
       },
       "satellite": {
         "label": "แผนที่ดาวเทียม",

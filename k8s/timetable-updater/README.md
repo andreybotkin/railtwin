@@ -5,6 +5,15 @@ at 03:00 Asia/Bangkok it downloads every timetable from thaitrainguide.com,
 merges the download into the live data, and reloads the data if anything
 changed. If the reload makes things worse, it rolls the data back.
 
+> **Layout.** This CronJob drives the 1.x production layout: a long-running
+> `deployment/raildbsetup` that reloads on start, and a single
+> `deployment/simulation`. That layout still runs in production. It is
+> applied with [`apply.sh`](apply.sh), not with `k8s/kustomization.yaml`, and
+> `deploy.sh` does not touch it. Rolling out the 2.x layout (the
+> `raildbsetup` Job, simulation API and worker) means porting steps 6 and 7
+> to recreating the Job; workers then pick up the new reference-data
+> generation without a restart.
+
 The code is [`raildbsetup/scripts/update_timetables.py`](../../raildbsetup/scripts/update_timetables.py).
 The job runs in the raildbsetup image, so a timetable passes validation here
 exactly when the importer would accept it.

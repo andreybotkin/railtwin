@@ -12,7 +12,7 @@
       "items": {
         "maps": {
           "label": "Maps",
-          "detail": "OpenStreetMap basemap data, CARTO tiles and Esri imagery for contextual mapping."
+          "detail": "OpenStreetMap basemap data, OpenFreeMap vector tiles and Esri imagery for contextual mapping."
         },
         "timetable": {
           "label": "Timetable",
@@ -49,7 +49,7 @@
     "items": {
       "maps": {
         "label": "Base maps",
-        "detail": "OpenStreetMap is used for base geography. CARTO tiles power the standard and dark map views, while Esri World Imagery powers satellite mode."
+        "detail": "OpenStreetMap is used for base geography. OpenFreeMap vector tiles (OpenMapTiles) power the standard and night map views, while Esri World Imagery powers satellite mode."
       },
       "timetable": {
         "label": "Timetable data",
@@ -67,11 +67,11 @@
     "mapModes": {
       "light": {
         "label": "Standard map",
-        "detail": "OpenStreetMap contributors + CARTO Voyager tiles"
+        "detail": "OpenStreetMap contributors + OpenFreeMap Positron"
       },
       "dark": {
         "label": "Night map",
-        "detail": "OpenStreetMap contributors + CARTO Dark Matter tiles"
+        "detail": "OpenStreetMap contributors + OpenFreeMap Dark"
       },
       "satellite": {
         "label": "Satellite map",

@@ -55,16 +55,22 @@ manifests: ## Validate k8s/ (kustomize + kubeconform), shell scripts and workflo
 	docker run --rm -v "$(CURDIR)/k8s:/k8s:ro" $(KUSTOMIZE) build /k8s \
 		| docker run --rm -i $(KUBECONFORM) -strict -summary -ignore-missing-schemas \
 			-kubernetes-version 1.31.0 -
-	docker run --rm -v "$(CURDIR):/mnt:ro" -w /mnt $(SHELLCHECK) deploy.sh scripts/*.sh
+	@# The timetable updater is applied on its own (k8s/timetable-updater/apply.sh).
+	docker run --rm -v "$(CURDIR)/k8s/timetable-updater:/m:ro" $(KUBECONFORM) -strict -summary \
+		-ignore-missing-schemas -kubernetes-version 1.31.0 /m/cronjob.yaml /m/rbac.yaml /m/networkpolicy.yaml
+	docker run --rm -v "$(CURDIR):/mnt:ro" -w /mnt $(SHELLCHECK) deploy.sh scripts/*.sh k8s/*/*.sh
 	docker run --rm -v "$(CURDIR):/repo:ro" -w /repo $(ACTIONLINT)
 
 openapi: ## Regenerate docs/api/*.openapi.json and the frontend's generated types
 	$(UV) run python scripts/export_openapi.py
 	cd frontend && npm run generate:types
 
-frontend-types-check: ## Generated API types match docs/api
+frontend-types-check: ## Generated API types match docs/api (new files count as drift too)
 	cd frontend && npm run generate:types
-	git diff --exit-code -- frontend/src/types/generated
+	@drift="$$(git status --porcelain -- frontend/src/types/generated)"; \
+	if [ -n "$$drift" ]; then \
+		echo "Generated types are stale; run 'make openapi' and commit:"; echo "$$drift"; \
+		git diff -- frontend/src/types/generated; exit 1; fi
 
 frontend-check: ## Frontend lint, format, types, and tests with coverage gates
 	cd frontend && npm run lint && npm run format:check && npm run type-check && npm run test:coverage

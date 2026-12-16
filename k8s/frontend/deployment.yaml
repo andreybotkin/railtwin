@@ -50,9 +50,12 @@ spec:
             limits:
               memory: "256Mi"
               cpu: "200m"
+          # Both probes check the Node server only: the page loads its data
+          # from the gateway in the browser, so the gateway's health is not
+          # the frontend's readiness.
           livenessProbe:
             httpGet:
-              path: /
+              path: /healthz
               port: http
             initialDelaySeconds: 10
             periodSeconds: 30
@@ -60,7 +63,7 @@ spec:
             failureThreshold: 3
           readinessProbe:
             httpGet:
-              path: /
+              path: /healthz
               port: http
             initialDelaySeconds: 5
             periodSeconds: 10
@@ -68,8 +71,25 @@ spec:
             failureThreshold: 3
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+          # Next.js writes only its cache (fetch and image optimisation) and
+          # temporary files; both are scratch space. Pages render per request;
+          # a route with ISR (`revalidate`) would also write under .next/server
+          # and need its own volume.
+          volumeMounts:
+            - name: next-cache
+              mountPath: /app/.next/cache
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: next-cache
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:

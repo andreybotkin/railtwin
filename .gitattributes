@@ -1,0 +1,16 @@
+# Normalise line endings; shell scripts must stay LF to run in containers.
+* text=auto eol=lf
+*.sh text eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+
+# Generated files: collapsed in diffs, excluded from language statistics.
+uv.lock linguist-generated
+frontend/package-lock.json linguist-generated
+docs/api/*.openapi.json linguist-generated
+frontend/src/types/generated/** linguist-generated
+
+# Bundled source data, not code.
+raildbsetup/railroad/** linguist-vendored
+raildbsetup/schedule/** linguist-vendored

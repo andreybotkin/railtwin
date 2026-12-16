@@ -20,16 +20,25 @@ and three CodeQL analyses.
 ## Decision
 
 - **Images are built only in GitHub Actions** (`release.yml`, on `main`),
-  scanned with Trivy and pushed to `ghcr.io/<owner>/railtwin/<component>`
-  with two tags: the commit SHA and `latest`. Nobody builds production images
-  on a workstation or in the cluster.
+  pushed once to `ghcr.io/andreybotkin/railtwin/<component>` under the full
+  commit SHA with an SBOM and build provenance, and that digest is scanned
+  with Trivy. Nobody builds
+  production images on a workstation or in the cluster. Forks run CI but
+  never publish.
+- **`latest` moves only for a complete release.** Only after all five
+  components have passed their scan does one job point every `latest` tag at
+  that SHA (manifest copies, no rebuild). It does so only while the SHA is
+  still the head of `main`, so re-running an old run cannot move `latest`
+  backwards. A failed build leaves `latest` on the previous release.
 - **The cluster runs `latest`.** Application containers use
   `imagePullPolicy: Always`. `deploy.sh` applies the manifests, waits for the
   `raildbsetup` Job (migrations first), then restarts the application
   Deployments so they pull the new images.
-- **SHA tags are the rollback path.** `deploy.sh --tag <sha>` pins every
-  image to an earlier build; the next release returns the cluster to
-  `latest`.
+- **Rollback moves `latest` back.** Running the workflow with
+  `rollback_to=<sha>` skips CI and the builds, checks that every image exists
+  for that SHA, re-points `latest` and deploys. `deploy.sh --tag <sha>` is
+  the emergency path when Actions is unavailable; it leaves `latest` on the
+  bad release until the workflow rollback runs.
 - **CI runs only the gate that protects `main`**, in two jobs (billing rounds
   each job up to a minute): lint, types, architecture contracts, unit tests
   with coverage gates, manifest/script/workflow checks, and the frontend
@@ -46,10 +55,14 @@ and three CodeQL analyses.
   image's `org.opencontainers.image.revision` label and in the release run.
   `kubectl get deploy -o wide` no longer shows it.
 - A pod rescheduled between releases pulls the same `latest` digest. Only a
-  new release moves `latest`, and releases are serialised (`concurrency:
-  release`).
+  new release or a rollback moves `latest`, and both are serialised
+  (`concurrency: release`).
+- Two short windows remain. The five tags move one after another, seconds
+  apart. A pod that restarts after `promote` and before `deploy.sh` has run
+  the migrations gets the new image early. Backward-compatible migrations
+  (below) make both harmless.
 - `kubectl rollout undo` cannot roll back a `latest` deploy, because the
-  previous ReplicaSet names the same tag. Use `deploy.sh --tag <sha>`.
+  previous ReplicaSet names the same tag. Use the workflow rollback.
 - Integration regressions are caught locally, not by CI. CONTRIBUTING.md
   makes `make check-all` part of the workflow, and `release.yml` still gates
   images on the CI job.

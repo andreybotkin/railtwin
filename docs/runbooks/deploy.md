@@ -4,13 +4,13 @@
 
 Merging to `main` deploys automatically (`release.yml`). Images are built
 only in GitHub Actions and pushed to GHCR as
-`ghcr.io/<owner>/railtwin/<component>`, tagged with the commit SHA and
-`latest`. The cluster runs `latest` with `imagePullPolicy: Always`. To deploy
-by hand:
+`ghcr.io/andreybotkin/railtwin/<component>` under the full commit SHA;
+`latest` moves to that SHA once all five images have passed their scan. The
+cluster runs `latest` with `imagePullPolicy: Always`. To deploy by hand:
 
 ```bash
 ./deploy.sh                 # the newest images in GHCR
-./deploy.sh --tag <git-sha> # one specific build (see rollback.md)
+./deploy.sh --tag <commit>  # an earlier release (see rollback.md)
 ```
 
 The script recreates the `raildbsetup` job, applies the manifests, waits for

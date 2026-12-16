@@ -1,8 +1,9 @@
 {
-  "name": "thailand-railway-frontend",
+  "name": "railtwin-frontend",
   "version": "2.0.0",
-  "description": "Thailand Railway Digital Twin - Frontend",
+  "description": "RailTwin frontend: live map of Thailand's passenger trains (Next.js)",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "predev": "node scripts/copy-maplibre-worker.mjs",
     "dev": "next dev",

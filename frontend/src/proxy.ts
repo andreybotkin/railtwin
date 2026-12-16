@@ -31,9 +31,10 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      // Pages only: not build assets, the MapLibre worker or static files.
+      // Pages only: not build assets, the MapLibre worker, the health
+      // endpoint or static files.
       source:
-        '/((?!_next/static|_next/image|vendor/|favicon.ico|icon.svg|robots.txt|sitemap.xml|manifest.webmanifest).*)',
+        '/((?!_next/static|_next/image|vendor/|healthz|favicon.ico|icon.svg|robots.txt|sitemap.xml|manifest.webmanifest).*)',
       missing: [
         { type: 'header', key: 'next-router-prefetch' },
         { type: 'header', key: 'purpose', value: 'prefetch' },

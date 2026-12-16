@@ -252,9 +252,10 @@ railway
 ```
 
 - **Images from CI only.** `release.yml` pushes
-  `ghcr.io/…/railtwin/<component>` tagged with the commit SHA and `latest`;
-  the cluster runs `latest` (`imagePullPolicy: Always`), and a rollback pins
-  an older SHA with `deploy.sh --tag <sha>`
+  `ghcr.io/…/railtwin/<component>` under the commit SHA and moves `latest`
+  once all five have passed their scan. The cluster runs `latest`
+  (`imagePullPolicy: Always`). A rollback moves `latest` back with the
+  workflow's `rollback_to` input
   ([ADR-0010](docs/adr/0010-ci-built-latest-images.md)).
 - **Setup as a Job.** `raildbsetup` is idempotent and runs on every deploy;
   `deploy.sh` fails the release if it fails. Application pods roll out in
@@ -279,8 +280,9 @@ flowchart LR
         py["ruff, OpenAPI drift, gitleaks,<br/>mypy --strict, import-linter,<br/>pytest + coverage gates,<br/>kubeconform, shellcheck, actionlint"]
         fe["generated types, eslint,<br/>prettier, tsc, jest + coverage gates"]
     end
-    ci --> images["build images in Actions<br/>Trivy (CRITICAL)<br/>push to GHCR :sha, :latest"]
-    images --> deploy["deploy.sh: pull :latest<br/>(environment: production)"]
+    ci --> images["build images in Actions<br/>Trivy (CRITICAL)<br/>push :sha + SBOM, provenance"]
+    images --> promote["all five pushed:<br/>move :latest to :sha"]
+    promote --> deploy["deploy.sh: pull :latest<br/>(environment: production)"]
     deploy --> notify[Telegram]
 ```
 
