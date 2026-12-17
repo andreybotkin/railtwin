@@ -90,7 +90,13 @@ The rules for loading timetables are in pure domain code, tested without a
 database. `app.domain.schedule.station_matching` (`StationCatalog`) maps a
 timetable stop name to a station. It tries the exact name first, then the
 curated or learned aliases, then a fuzzy match. Ties go to the station on the
-train's line that is nearest the previous stop.
+train's line that is nearest the previous stop. A fuzzy match, or an alias
+learned from one, must lie within reach of the previous stop: 160 km/h for
+the minutes between the two stops, plus 5 km. Two names that share only a
+common place-name prefix (`Nong Tao`, `Nong Don`) are compared on the rest of
+the name. A halt missing from the station KML therefore stays unresolved and
+shows up in the report. Without these rules it resolved to a namesake
+hundreds of kilometres away.
 `app.domain.schedule.route_binding` binds stops to the stations of the assigned
 route. The SQL repository only loads the catalog and stores the aliases it
 learns.

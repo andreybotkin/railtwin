@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   1115–1132. 179 trains in all, up from 128. 41 halts on the northern line
   that these trains serve were added to the station KML, with coordinates
   from OpenStreetMap, and four timetable spellings became aliases.
+- Route `Chiang Mai (via Lop Buri)` in `route_extensions.kml`: the Northern
+  main line through Lop Buri city (Ban Pa Wai, Lop Buri, Tha Khae), which
+  ordinary and commuter trains use. Long-distance trains keep the bypass
+  route via Lop Buri 2 (Tha Wung).
 
 ### Fixed
 
@@ -37,6 +41,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   on thaitrainguide.com's line pages. They also ask for every train already
   loaded, and keep the old ranges as a fallback. When the line pages list no
   trains, the updater logs `timetable_index_unavailable`.
+- Station `Lopburi` sat on the bypass, on top of Lop Buri 2 (Tha Wung), 6 km
+  from the real station in the city. It now has the city station's
+  OpenStreetMap coordinates.
+- Fuzzy station matching accepted namesakes hundreds of kilometres away when
+  the timetable named a halt missing from the station KML (`Mae Thiap` became
+  `Mae Tha`). A fuzzy match, or an alias learned from one, must now be within
+  reach of the previous stop in the time the timetable gives. Names that
+  share only a common place-name prefix are compared on the rest of the name.
+- Curated aliases whose target was missing from
+  `thai_railway_stations_full.json`'s own station list were dropped without
+  a warning, even when the target was in the station KML.
 - The updater strips revision dates that upstream appends to some times
   (`08:05 (13-08-2025)`). A file that crashes the importer's parser is now
   rejected as invalid, without aborting the run.

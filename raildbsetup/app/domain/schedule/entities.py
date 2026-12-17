@@ -71,6 +71,20 @@ class ScheduleStopData:
                 )
         return errors
 
+    def arrival_minutes(self) -> int | None:
+        """Arrival as minutes from the run's first midnight, if well-formed."""
+        return _minutes_or_none(self.arrival_time, self.arrival_day_offset)
+
+    def departure_minutes(self) -> int | None:
+        """Departure as minutes from the run's first midnight, if well-formed."""
+        return _minutes_or_none(self.departure_time, self.departure_day_offset)
+
+
+def _minutes_or_none(value: str | None, day_offset: int) -> int | None:
+    if value is None or not _TIME_RE.match(value):
+        return None
+    return _absolute_minutes(value, day_offset)
+
 
 @dataclass
 class TrainData:
