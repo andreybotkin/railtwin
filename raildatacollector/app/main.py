@@ -20,6 +20,8 @@ from redis.asyncio import Redis
 
 from app.collector import DelayCollector, RunStatus
 from app.config import Settings, get_settings
+from app.formations import collect_formations
+from app.live_tts import collect_live_tts
 from app.tts import TtsClient
 from railtwin_core.delays import DelayStore
 from railtwin_core.observability import configure_logging, get_logger
@@ -89,7 +91,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        collector = DelayCollector(TtsClient(settings), DelayStore(redis))
+        source = TtsClient(settings)
+
+        async def refresh_formations() -> None:
+            try:
+                await collect_formations(
+                    redis,
+                    source.runs,
+                    settings.effective_consist_token,
+                    settings.tts_consist_dir,
+                )
+            except Exception:
+                logger.warning("formation_collection_failed")
+            payload = getattr(source, "last_payload", None)
+            if payload is not None:
+                await collect_live_tts(redis, payload, settings)
+
+        collector = DelayCollector(source, DelayStore(redis), refresh_formations)
         scheduler = AsyncIOScheduler(timezone="UTC")
         scheduler.add_job(
             collector.run,

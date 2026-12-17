@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     from app.domain.geometry.train_route import RouteSegment
     from app.domain.physics.train_physics import TrackProfile, TrainPhysicsSpec
     from app.domain.reference import ScheduleStop, TrainRef
+    from railtwin_core.contracts import LiveTrainState
 
 __all__ = [
     "DEFAULT_LOOKAHEAD_SECONDS",
@@ -178,6 +179,7 @@ class TrajectoryInputs:
     now_ms: int
     topology_version: str | None = None
     route_segments: tuple[RouteSegment, ...] = ()
+    live_state: LiveTrainState | None = None
 
 
 def _eta_next_ms(
@@ -202,6 +204,18 @@ def _eta_next_ms(
     return inputs.now_ms + round(offset_seconds * 1000)
 
 
+def _rolling_stock_subtype(inputs: TrajectoryInputs) -> tuple[str | None, str | None]:
+    live = inputs.live_state
+    if live and (live.subtype_en or live.subtype_th):
+        return live.subtype_en, live.subtype_th
+    notes = inputs.train.service_notes
+    if isinstance(notes, dict):
+        rs = notes.get("rolling_stock_type")
+        if isinstance(rs, str) and rs.strip():
+            return rs.strip(), None
+    return None, None
+
+
 def _meta(
     inputs: TrajectoryInputs,
     *,
@@ -215,6 +229,8 @@ def _meta(
         schedules, step_minutes=inputs.current_minutes, delay=inputs.delay
     )
     segment = find_segment(inputs.route_segments, head.head_distance_m / 1000.0)
+    live = inputs.live_state
+    subtype_en, subtype_th = _rolling_stock_subtype(inputs)
     return TrajectoryMeta(
         train_id=int(train.id),
         train_number=train.train_number,
@@ -246,6 +262,15 @@ def _meta(
         graph_from_station_id=segment.from_station_id if segment else None,
         graph_to_station_id=segment.to_station_id if segment else None,
         topology_version=inputs.topology_version,
+        subtype_en=subtype_en,
+        subtype_th=subtype_th,
+        delay_cause_en=live.delay_cause_en if live else None,
+        delay_cause_th=live.delay_cause_th if live else None,
+        is_diverted=live.diverted if live else False,
+        effective_origin_en=live.effective_origin_en if live else None,
+        effective_origin_th=live.effective_origin_th if live else None,
+        effective_destination_en=live.effective_destination_en if live else None,
+        effective_destination_th=live.effective_destination_th if live else None,
     )
 
 
@@ -274,7 +299,12 @@ def assemble_trajectory(
         route_length_m=round(route_length_m, 3),
         frames=list(frames),
         anchors=sorted(anchors, key=lambda anchor: anchor.t_ms),
-        consist=resolve_consist(inputs.train.train_type),
+        consist=resolve_consist(
+            inputs.train.train_type,
+            train_number=inputs.train.train_number,
+            service_notes=inputs.train.service_notes,
+            live_state=inputs.live_state,
+        ),
         meta=_meta(inputs, head=head, anchors=anchors, leg=leg, route_id=route_id),
         bounds=(
             min(frame.lon for frame in frames),

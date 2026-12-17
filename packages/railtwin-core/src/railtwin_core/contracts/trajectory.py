@@ -12,6 +12,7 @@ types in ``frontend/src/types/api.generated.ts`` are generated from them.
 
 from __future__ import annotations
 
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Literal, Self
 
@@ -22,8 +23,65 @@ from railtwin_core.contracts._base import WireModel
 TrajectoryStatus = Literal["moving", "dwelling", "arrived", "boarding"]
 
 
+ConsistSource = Literal["estimate", "curated", "plan", "tts"]
+ConsistBerthKind = Literal["seat", "sleeper", "mixed"]
+ConsistCarRole = Literal[
+    "locomotive",
+    ConsistBerthKind,
+    "passenger",
+    "dining",
+    "baggage",
+    "crew",
+    "power",
+    "freight",
+    "empty",
+    "coach",
+]
+
+
+class Vehicle(WireModel):
+    kind: ConsistCarRole
+    position: int | None = Field(None, ge=1)
+    bogey_name: str | None = Field(None, max_length=60)
+    seats: int | None = Field(None, ge=0, strict=True)
+    number: str | None = Field(None, max_length=20)
+    travel_class: str | None = Field(None, max_length=12)
+    aircon: bool | None = None
+    label_en: str | None = Field(None, max_length=160)
+    label_th: str | None = Field(None, max_length=160)
+    changed: bool = False
+
+
+ConsistCar = Vehicle
+
+
+class FormationSnapshot(WireModel):
+    """Provenance of a saved report. The service date may be unknown."""
+
+    collected_at: datetime
+    service_date: date | None = None
+    catalog: Literal["current", "history", "schedule"]
+    route: str | None = None
+
+
+class Formation(WireModel):
+    snapshot: FormationSnapshot | None = None
+    runhash: str | None = Field(None, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    source: ConsistSource = "estimate"
+    latest_station: str | None = Field(None, max_length=160)
+    vehicles: list[Vehicle] = Field(default_factory=list, max_length=100)
+    notice_en: str | None = None
+    notice_th: str | None = None
+
+    @model_validator(mode="after")
+    def check_source(self) -> Self:
+        if bool(self.vehicles) == (self.source == "estimate"):
+            raise ValueError("Only estimates may omit the vehicle list")
+        return self
+
+
 class ConsistSpec(WireModel):
-    """Physical composition of a train (one locomotive plus carriages)."""
+    """Vehicle counts exclude locomotives. Lengths are catalogue estimates."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -31,6 +89,30 @@ class ConsistSpec(WireModel):
     car_count: int = Field(..., ge=0)
     car_length_m: float = Field(..., gt=0)
     total_length_m: float = Field(..., ge=0)
+
+    formation: Formation | None = None
+
+    def with_formation(self, formation: Formation) -> Self:
+        if not formation.vehicles:
+            if self.formation is not None and self.formation.vehicles:
+                return self.model_copy(
+                    update={
+                        "formation": self.formation.model_copy(
+                            update={"runhash": formation.runhash}
+                        )
+                    }
+                )
+            return self.model_copy(update={"formation": formation})
+        engines = sum(v.kind == "locomotive" for v in formation.vehicles)
+        count = len(formation.vehicles) - engines
+        return self.model_copy(
+            update={
+                "formation": formation,
+                "car_count": count,
+                "total_length_m": engines * self.locomotive_length_m
+                + count * self.car_length_m,
+            }
+        )
 
     @classmethod
     def build(
@@ -118,6 +200,15 @@ class TrajectoryMeta(WireModel):
     graph_from_station_id: int | None = None
     graph_to_station_id: int | None = None
     topology_version: str | None = None
+    subtype_en: str | None = None
+    subtype_th: str | None = None
+    delay_cause_en: str | None = None
+    delay_cause_th: str | None = None
+    is_diverted: bool = False
+    effective_origin_en: str | None = None
+    effective_origin_th: str | None = None
+    effective_destination_en: str | None = None
+    effective_destination_th: str | None = None
 
 
 class Trajectory(WireModel):
@@ -189,4 +280,6 @@ class StopSequenceItem(WireModel):
     arrival_day_offset: int = 0
     departure_day_offset: int = 0
     delay_minutes: int = 0
+    platform: str | None = None
+    gate: str | None = None
     state: StopState

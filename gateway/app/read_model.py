@@ -24,6 +24,9 @@ class ReadModel:
     def __init__(self, redis: Redis) -> None:
         self._redis = redis
 
+    async def saved_consist(self, number: str) -> bytes | None:
+        return _as_bytes(await self._redis.hget(redis_keys.FORMATION_CATALOG, number))
+
     async def trajectories(self) -> bytes | None:
         return _as_bytes(await self._redis.get(redis_keys.TRAJECTORIES_LATEST))
 

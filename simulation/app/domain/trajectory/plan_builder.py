@@ -52,6 +52,7 @@ if TYPE_CHECKING:
     from app.domain.geometry.train_route import RouteSegment
     from app.domain.movement_plan import PlannedMovementSegment, PlannedTrainRun
     from app.domain.reference import ScheduleStop, TrainRef
+    from railtwin_core.contracts import LiveTrainState
 
 __all__ = ["resolve_trajectory"]
 
@@ -248,6 +249,7 @@ def resolve_trajectory(
     lookahead_seconds: int = DEFAULT_LOOKAHEAD_SECONDS,
     step_seconds: int = DEFAULT_STEP_SECONDS,
     route_line: geodesy.Polyline | None = None,
+    live_state: LiveTrainState | None = None,
 ) -> Trajectory | None:
     """Return a :class:`Trajectory` from a precomputed movement plan, or ``None``.
 
@@ -388,6 +390,7 @@ def resolve_trajectory(
             now_ms=now_ms,
             topology_version=topology_version,
             route_segments=tuple(route_segments or ()),
+            live_state=live_state,
         ),
         route_coords=route_coords,
         route_length_m=route_length_m,

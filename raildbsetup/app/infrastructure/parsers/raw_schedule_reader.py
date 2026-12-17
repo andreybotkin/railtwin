@@ -182,6 +182,24 @@ def _parse_time_value(value: str | None) -> str | None:
     return stripped
 
 
+def _build_service_notes(raw: dict[str, Any], route_type: str) -> dict[str, Any]:
+    notes: dict[str, Any] = {"route_type": route_type}
+    if raw_notes := raw.get("notes"):
+        notes["notes"] = raw_notes
+    for src_key, dst_key in (
+        ("type", "rolling_stock_type"),
+        ("badge", "badge"),
+        ("photoalbum", "photoalbum"),
+    ):
+        value = raw.get(src_key)
+        if isinstance(value, str) and value.strip():
+            notes[dst_key] = value.strip()
+    facilities = raw.get("facilities")
+    if isinstance(facilities, dict) and facilities:
+        notes["facilities"] = facilities
+    return notes
+
+
 def _parse_raw_file(path: Path) -> TrainData | None:
     m = _FILENAME_RE.match(path.name)
     if not m:
@@ -199,7 +217,6 @@ def _parse_raw_file(path: Path) -> TrainData | None:
         return None
 
     name = raw.get("name") or f"Train No. {train_number}"
-    notes_text = raw.get("notes", "")
     source_url = raw.get("link", "")
     train_type = _infer_train_type(name)
 
@@ -248,7 +265,7 @@ def _parse_raw_file(path: Path) -> TrainData | None:
         operator="State Railway of Thailand",
         source="raw_file",
         source_url=source_url or str(path),
-        service_notes={"notes": notes_text} if notes_text else None,
+        service_notes=_build_service_notes(raw, route_type),
         stops=stops,
     )
 

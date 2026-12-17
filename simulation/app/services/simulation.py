@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Protocol
 
 from app.domain.geometry.geodesy import Polyline
@@ -32,6 +33,7 @@ from app.repositories.reference_snapshot import (
     schedule_payloads_to_domain,
     train_payload_to_domain,
 )
+from railtwin_core.contracts import ConsistSpec
 from railtwin_core.observability.logging import get_logger
 
 if TYPE_CHECKING:
@@ -39,7 +41,15 @@ if TYPE_CHECKING:
 
     from app.domain.movement_plan import PlannedTrainRun
     from app.domain.reference import ScheduleStop, TrainRef
-    from railtwin_core.contracts import StopSequenceItem, TrainRoute, Trajectory
+    from railtwin_core.contracts import (
+        LiveTrainState,
+        LiveTtsSnapshot,
+        StopSequenceItem,
+        TrainRoute,
+        Trajectory,
+    )
+    from railtwin_core.contracts.trajectory import Formation
+    from railtwin_core.formations import FormationStore
 
 logger = get_logger(__name__)
 
@@ -74,6 +84,10 @@ class DelaySource(Protocol):
     async def read(self) -> dict[str, int]: ...
 
 
+class LiveTtsSource(Protocol):
+    async def read(self) -> LiveTtsSnapshot | None: ...
+
+
 @dataclass(frozen=True, slots=True)
 class EngineOptions:
     movement_plan_runtime_enabled: bool = False
@@ -91,6 +105,7 @@ class SimulationSnapshot:
     #: The whole route of every trajectory, which itself carries only a window.
     routes: dict[int, TrainRoute] = field(default_factory=dict)
     skipped_invalid_geometry: int = 0
+    skipped_cancelled: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +116,8 @@ class _TrainContext:
     plan: PlannedTrainRun | None
     delay: int
     current_minutes: float
+    saved_consist: ConsistSpec | None = None
+    live_state: LiveTrainState | None = None
 
 
 class TrajectoryEngine:
@@ -112,8 +129,12 @@ class TrajectoryEngine:
         delays: DelaySource,
         options: EngineOptions | None = None,
         *,
+        formations: FormationStore | None = None,
+        live_tts: LiveTtsSource | None = None,
         clock: Callable[[], float] = clock.get_current_time_minutes,
     ) -> None:
+        self._formations = formations
+        self._live_tts = live_tts
         self._reader = reader
         self._delays = delays
         self._options = options or EngineOptions()
@@ -126,6 +147,8 @@ class TrajectoryEngine:
     async def compute(self, *, topology_version: str | None) -> SimulationSnapshot:
         """Run one simulation tick over all trains, in batches."""
         delays = await self._delays.read()
+        formations = await self._formations.read() if self._formations else {}
+        live_snapshot = await self._live_tts.read() if self._live_tts else None
         snapshot = SimulationSnapshot()
         processed = 0
         skip = 0
@@ -135,8 +158,15 @@ class TrajectoryEngine:
             )
             if not payloads:
                 break
-            async for context in self._contexts(payloads, delays, snapshot):
-                self._simulate(context, snapshot, topology_version=topology_version)
+            async for context in self._contexts(
+                payloads, delays, snapshot, live_snapshot=live_snapshot
+            ):
+                self._simulate(
+                    context,
+                    snapshot,
+                    formations=formations,
+                    topology_version=topology_version,
+                )
                 processed += 1
                 if processed % _COOPERATIVE_YIELD_EVERY == 0:
                     await asyncio.sleep(0)
@@ -150,6 +180,8 @@ class TrajectoryEngine:
         payloads: list[dict[str, Any]],
         delays: dict[str, int],
         snapshot: SimulationSnapshot,
+        *,
+        live_snapshot: LiveTtsSnapshot | None = None,
     ) -> AsyncIterator[_TrainContext]:
         """Yield the inputs of every *active* train of a batch (three bulk reads)."""
         train_ids = [int(payload["id"]) for payload in payloads]
@@ -159,8 +191,17 @@ class TrajectoryEngine:
         if self._options.movement_plan_runtime_enabled:
             plans = await self._reader.get_movement_plans_bulk(train_ids)
 
+        cancelled_set = set(live_snapshot.cancelled_trains) if live_snapshot else set()
+        live_trains = live_snapshot.trains if live_snapshot else {}
+
         for payload in payloads:
             train = train_payload_to_domain(payload)
+            live_state = live_trains.get(train.train_number)
+            if train.train_number in cancelled_set or (
+                live_state is not None and live_state.cancelled
+            ):
+                snapshot.skipped_cancelled += 1
+                continue
             schedules = schedule_payloads_to_domain(raw_schedules.get(train.id, []))
             if not schedules:
                 continue
@@ -173,7 +214,11 @@ class TrajectoryEngine:
                     issues=list(geometry.issues),
                 )
                 continue
-            delay = delays.get(train.train_number, 0)
+            delay = (
+                live_state.delay_minutes
+                if live_state is not None
+                else delays.get(train.train_number, 0)
+            )
             current_minutes = clock.candidate_current_minutes(
                 schedules, self._clock(), delay=delay
             )
@@ -186,6 +231,10 @@ class TrajectoryEngine:
                 plan=plans.get(train.id),
                 delay=delay,
                 current_minutes=current_minutes,
+                saved_consist=ConsistSpec.model_validate(saved)
+                if (saved := payload.get("saved_consist"))
+                else None,
+                live_state=live_state,
             )
 
     def _simulate(
@@ -194,14 +243,34 @@ class TrajectoryEngine:
         snapshot: SimulationSnapshot,
         *,
         topology_version: str | None,
+        formations: dict[str, Formation],
     ) -> None:
         line = self._route_line(ctx)
         trajectory = self._trajectory(ctx, line, topology_version=topology_version)
         if trajectory is not None:
+            day = clock.bangkok_now().date() - timedelta(
+                days=int(ctx.current_minutes // clock.MINUTES_PER_DAY)
+            )
+            formation = formations.get(f"{ctx.train.train_number}:{day}")
+            # An empty live run only identifies a train. Never attach its
+            # runhash to a saved formation from another day.
+            if formation and formation.vehicles:
+                spec = trajectory.consist.with_formation(formation)
+            elif ctx.saved_consist:
+                spec = ctx.saved_consist
+            elif formation:
+                spec = trajectory.consist.with_formation(formation)
+            else:
+                spec = None
+            if spec:
+                trajectory = trajectory.model_copy(update={"consist": spec})
             snapshot.routes[ctx.train.id] = full_route(trajectory)
             snapshot.trajectories.append(window_trajectory(trajectory, line))
         stops = build_stop_sequence(
-            ctx.schedules, delay=ctx.delay, current_minutes=ctx.current_minutes
+            ctx.schedules,
+            delay=ctx.delay,
+            current_minutes=ctx.current_minutes,
+            live_state=ctx.live_state,
         )
         if stops:
             snapshot.stop_sequences[ctx.train.id] = stops
@@ -254,6 +323,7 @@ class TrajectoryEngine:
                     lookahead_seconds=options.lookahead_seconds,
                     step_seconds=options.step_seconds,
                     route_line=line,
+                    live_state=ctx.live_state,
                 )
             except Exception as exc:
                 logger.warning(
@@ -282,4 +352,5 @@ class TrajectoryEngine:
             step_seconds=options.step_seconds,
             leg_cache=self._leg_cache,
             route_line=line,
+            live_state=ctx.live_state,
         )

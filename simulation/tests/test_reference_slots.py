@@ -36,6 +36,9 @@ class _FakeRepo:
     async def list_with_stations(self, **_: Any) -> list[Any]:
         return []
 
+    async def saved_consists(self) -> dict[str, Any]:
+        return {}
+
     async def list_with_route(self, **_: Any) -> list[Any]:
         return []
 
@@ -245,3 +248,22 @@ def _edges_returning(edges: list[dict[str, Any]]) -> Any:
         return edges
 
     return get_all_edges
+
+
+async def test_catalogue_swap_includes_unscheduled_trains(redis, monkeypatch):
+    import json
+
+    from railtwin_core import redis_keys
+    from railtwin_core.contracts import ConsistSpec
+
+    spec = ConsistSpec.build(locomotive_length_m=20, car_count=7, car_length_m=20)
+
+    async def catalog(self):
+        return {"201": spec}
+
+    monkeypatch.setattr(_FakeRepo, "saved_consists", catalog)
+    await redis.hset(redis_keys.FORMATION_CATALOG, "stale", "old")
+    await _loader(redis).load()
+    catalog_data = await redis.hgetall(redis_keys.FORMATION_CATALOG)
+    assert list(catalog_data) == ["201"]
+    assert json.loads(catalog_data["201"]) == spec.model_dump(mode="json")

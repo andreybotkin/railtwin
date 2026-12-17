@@ -34,6 +34,7 @@ import {
   X,
 } from 'lucide-react';
 
+import { TrainFormation } from './TrainFormation';
 import { useStopSequence } from '@/lib/hooks';
 import { useRailwayStore } from '@/lib/stores/railway-store';
 import { buildStopTimeline } from '@/lib/stop-timeline';
@@ -98,11 +99,13 @@ function StopRow({
   isActive,
   isLast,
   locale,
+  t,
 }: {
   stop: StopSequenceItem;
   isActive: boolean;
   isLast: boolean;
   locale: string;
+  t: ReturnType<typeof useTranslations>;
 }) {
   const displayName =
     locale === 'th' && stop.station_name_th
@@ -148,7 +151,26 @@ function StopRow({
           opacity: stop.state === 'PASSED' ? 0.6 : 1,
         }}
       >
-        <span className="truncate">{displayName}</span>
+        <div className="min-w-0">
+          <span className="block truncate">{displayName}</span>
+          {(stop.platform || stop.gate) && (
+            <span
+              className="mt-0.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium"
+              style={{
+                background: 'var(--panel-inner)',
+                color: 'var(--panel-subtext)',
+              }}
+            >
+              {[
+                stop.platform &&
+                  t('trains.platformShort', { platform: stop.platform }),
+                stop.gate && t('trains.gateShort', { gate: stop.gate }),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          )}
+        </div>
 
         {/* Time column */}
         <span
@@ -280,6 +302,22 @@ export default function TrainInfoSheet() {
       ? meta.origin_station_th
       : (meta.origin_station ?? '—');
   const delayHex = delayColor(meta.delay_minutes);
+  const subtypeDisplay =
+    locale === 'th'
+      ? meta.subtype_th || meta.subtype_en
+      : meta.subtype_en || meta.subtype_th;
+  const delayCauseDisplay =
+    locale === 'th'
+      ? meta.delay_cause_th || meta.delay_cause_en
+      : meta.delay_cause_en || meta.delay_cause_th;
+  const effectiveOrigin =
+    locale === 'th'
+      ? meta.effective_origin_th || meta.effective_origin_en
+      : meta.effective_origin_en || meta.effective_origin_th;
+  const effectiveDestination =
+    locale === 'th'
+      ? meta.effective_destination_th || meta.effective_destination_en
+      : meta.effective_destination_en || meta.effective_destination_th;
 
   return (
     <InfoSheet
@@ -315,6 +353,17 @@ export default function TrainInfoSheet() {
               >
                 {statusText}
               </span>
+              {subtypeDisplay && (
+                <span
+                  className="inline-flex h-6 min-w-0 items-center truncate rounded-full px-2 text-[11px] font-medium sm:px-2.5"
+                  style={{
+                    background: 'var(--panel-inner)',
+                    color: 'var(--panel-subtext)',
+                  }}
+                >
+                  {subtypeDisplay}
+                </span>
+              )}
             </div>
             <h2
               className="mt-1 truncate text-[13px] font-semibold"
@@ -398,6 +447,37 @@ export default function TrainInfoSheet() {
         ))}
       </section>
 
+      {(delayCauseDisplay ||
+        meta.is_diverted ||
+        effectiveOrigin ||
+        effectiveDestination) && (
+        <section
+          className="mt-2.5 flex flex-col gap-1 rounded-xl border px-3 py-2 text-xs"
+          style={{
+            borderColor: 'rgba(217, 119, 6, 0.45)',
+            background: 'rgba(217, 119, 6, 0.1)',
+            color: 'var(--panel-text)',
+          }}
+        >
+          {meta.is_diverted && (
+            <span className="font-semibold text-purple-700 dark:text-purple-300">
+              {t('trains.diverted')}
+            </span>
+          )}
+          {effectiveOrigin && (
+            <span>
+              {t('trains.shortTurnFrom', { station: effectiveOrigin })}
+            </span>
+          )}
+          {effectiveDestination && (
+            <span>
+              {t('trains.shortTurnTo', { station: effectiveDestination })}
+            </span>
+          )}
+          {delayCauseDisplay && <span>{delayCauseDisplay}</span>}
+        </section>
+      )}
+
       <section
         className="mt-3 rounded-2xl px-3 py-2.5"
         style={{
@@ -468,6 +548,8 @@ export default function TrainInfoSheet() {
       {/* Snap-2 sentinel: sheet stops here showing header + speed/delay/eta + next station */}
       <div ref={snap2Ref} />
 
+      <TrainFormation consist={trajectory.consist} />
+
       {timelineStops.length > 0 && (
         <section className="mt-4">
           <div
@@ -484,6 +566,7 @@ export default function TrainInfoSheet() {
                 isActive={idx === activeIndex}
                 isLast={idx === timelineStops.length - 1}
                 locale={locale}
+                t={t}
               />
             ))}
           </ol>
