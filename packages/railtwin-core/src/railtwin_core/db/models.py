@@ -230,7 +230,7 @@ class Train(Base):
         String(50), server_default=text("'raildbsetup_raw'")
     )
     source_url: Mapped[str | None] = mapped_column(Text)
-    service_notes: Mapped[list[str] | None] = mapped_column(JSONB)
+    service_notes: Mapped[dict[str, Any] | list[str] | None] = mapped_column(JSONB)
     current_route_id: Mapped[int | None] = mapped_column(
         ForeignKey("routes.id", ondelete="SET NULL"), index=True
     )

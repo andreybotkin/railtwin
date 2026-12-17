@@ -1,4 +1,27 @@
 {
+  "formation": {
+    "seats": "{count} seats",
+    "station": "Reported at {station}",
+    "position": "Position {value}",
+    "estimate": "Estimated · {count} cars",
+    "plan": "TTS plan · {count} cars",
+    "tts": "TTS · {count} cars",
+    "locomotive": "Locomotive",
+    "seat": "Seated",
+    "sleeper": "Sleeper",
+    "mixed": "Seat & sleeper",
+    "passenger": "Passenger",
+    "dining": "Dining",
+    "baggage": "Baggage",
+    "crew": "Crew",
+    "power": "Power",
+    "freight": "Freight",
+    "empty": "Empty",
+    "coach": "Coach",
+    "class": "Class {value}",
+    "ac": "A/C",
+    "fan": "Fan"
+  },
   "appTitle": "Thailand Railway Digital Twin",
   "header": {
     "toggleTrainPanel": "Toggle train panel",

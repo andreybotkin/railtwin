@@ -21,7 +21,11 @@ import {
 import * as THREE from 'three';
 
 import type { Trajectory } from '@/types';
-import { layoutConsist, type VehiclePose } from '@/lib/consist-layout';
+import {
+  vehicleColors,
+  layoutConsist,
+  type VehiclePose,
+} from '@/lib/consist-layout';
 import { routeLineFor, windowDistanceAt, type LonLat } from '@/lib/route-line';
 import { mercatorX, mercatorY } from '@/lib/mercator';
 import { getTrajectoryFrameAt } from '@/lib/trajectory-interpolation';
@@ -250,7 +254,12 @@ export class TrainsLayer3D implements CustomLayerInterface {
         this.options.colorFor(trajectory),
         selected
       );
-      for (const pose of poses) vehicles.push({ pose, colors, selected });
+      for (const pose of poses) {
+        const tint = pose.vehicle
+          ? this.colorsFor(vehicleColors[pose.vehicle.kind], selected)
+          : colors;
+        vehicles.push({ pose, colors: tint, selected });
+      }
     }
 
     // The loops below run for every vehicle on every frame: they reuse

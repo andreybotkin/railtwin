@@ -8,7 +8,7 @@
  * instead of sticking out of them.
  */
 
-import type { ConsistSpec } from '@/types';
+import type { ConsistSpec, Vehicle } from '@/types';
 
 import type { RouteLine } from './route-line';
 import { bearingDeg } from './route-line';
@@ -18,7 +18,23 @@ export const COUPLING_GAP_M = 1.0;
 
 export type VehicleKind = 'locomotive' | 'car';
 
+export const vehicleColors: Record<Vehicle['kind'], string> = {
+  locomotive: '#475569',
+  seat: '#0284c7',
+  sleeper: '#7c3aed',
+  mixed: '#4f46e5',
+  passenger: '#0891b2',
+  dining: '#d97706',
+  baggage: '#78716c',
+  crew: '#0f766e',
+  power: '#ca8a04',
+  freight: '#9a3412',
+  empty: '#64748b',
+  coach: '#64748b',
+};
+
 export interface VehiclePose {
+  vehicle?: Vehicle;
   kind: VehicleKind;
   /** Body centre. */
   lon: number;
@@ -33,7 +49,8 @@ export interface ConsistLayoutInput {
   consist: Pick<
     ConsistSpec,
     'locomotive_length_m' | 'car_count' | 'car_length_m'
-  >;
+  > &
+    Partial<Pick<ConsistSpec, 'formation'>>;
   /** Metres from the start of the line to the head of the train. */
   headDistanceM: number;
   /** True when the train runs toward the end of the polyline. */
@@ -48,20 +65,10 @@ export function layoutConsist({
   consist,
   headDistanceM,
   travelForward,
-  maxCars = 24,
+  maxCars,
 }: ConsistLayoutInput): VehiclePose[] {
   const direction = travelForward ? 1 : -1;
-  const vehicles: { kind: VehicleKind; lengthM: number }[] = [
-    { kind: 'locomotive', lengthM: consist.locomotive_length_m },
-  ];
-  const carCount = Math.max(
-    0,
-    Math.min(maxCars, Math.floor(consist.car_count))
-  );
-  for (let i = 0; i < carCount; i++) {
-    vehicles.push({ kind: 'car', lengthM: consist.car_length_m });
-  }
-
+  const vehicles = vehicleLengths(consist, maxCars);
   const poses: VehiclePose[] = [];
   let offset = 0; // metres from the head to the front of the current vehicle
   for (const vehicle of vehicles) {
@@ -71,6 +78,7 @@ export function layoutConsist({
     );
     const sameSpot = front.lon === rear.lon && front.lat === rear.lat;
     poses.push({
+      vehicle: vehicle.vehicle,
       kind: vehicle.kind,
       lon: (front.lon + rear.lon) / 2,
       lat: (front.lat + rear.lat) / 2,
@@ -89,12 +97,43 @@ export function layoutConsist({
 /** Total drawn length of a consist, couplings included. */
 export function consistLengthM(
   consist: ConsistLayoutInput['consist'],
-  maxCars = 24
+  maxCars?: number
 ): number {
-  const cars = Math.max(0, Math.min(maxCars, Math.floor(consist.car_count)));
+  const vehicles = vehicleLengths(consist, maxCars);
   return (
-    consist.locomotive_length_m +
-    cars * consist.car_length_m +
-    cars * COUPLING_GAP_M
+    vehicles.reduce((sum, v) => sum + v.lengthM, 0) +
+    Math.max(0, vehicles.length - 1) * COUPLING_GAP_M
   );
+}
+
+function vehicleLengths(
+  consist: ConsistLayoutInput['consist'],
+  maxCars?: number
+): Pick<VehiclePose, 'kind' | 'lengthM' | 'vehicle'>[] {
+  const reported = consist.formation?.vehicles;
+  if (reported?.length) {
+    return reported
+      .slice(0, Math.min(100, (maxCars ?? 100) + 1))
+      .map((vehicle) =>
+        vehicle.kind === 'locomotive'
+          ? {
+              kind: 'locomotive',
+              lengthM: consist.locomotive_length_m,
+              vehicle,
+            }
+          : { kind: 'car', lengthM: consist.car_length_m, vehicle }
+      );
+  }
+  const vehicles: { kind: VehicleKind; lengthM: number }[] = [
+    { kind: 'locomotive', lengthM: consist.locomotive_length_m },
+  ];
+  const carCount = Math.max(
+    0,
+    Math.min(maxCars ?? 24, Math.floor(consist.car_count))
+  );
+  for (let i = 0; i < carCount; i++) {
+    vehicles.push({ kind: 'car', lengthM: consist.car_length_m });
+  }
+
+  return vehicles;
 }

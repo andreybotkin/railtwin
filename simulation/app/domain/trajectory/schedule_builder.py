@@ -53,6 +53,7 @@ if TYPE_CHECKING:
 
     from app.domain.geometry.train_route import RouteSegment, StopPosition
     from app.domain.reference import ScheduleStop, TrainRef
+    from railtwin_core.contracts import LiveStopUpdate, LiveTrainState
 
 __all__ = [
     "DEFAULT_LOOKAHEAD_SECONDS",
@@ -397,6 +398,7 @@ def build_trajectory(
     step_seconds: int = DEFAULT_STEP_SECONDS,
     leg_cache: LegCache | None = None,
     route_line: geodesy.Polyline | None = None,
+    live_state: LiveTrainState | None = None,
 ) -> Trajectory | None:
     """Return a :class:`Trajectory` for ``train`` at ``current_minutes`` or ``None``.
 
@@ -509,6 +511,7 @@ def build_trajectory(
             now_ms=now_ms,
             topology_version=topology_version,
             route_segments=tuple(route_segments or ()),
+            live_state=live_state,
         ),
         route_coords=polyline,
         route_length_m=route_length_m,
@@ -529,8 +532,14 @@ def build_stop_sequence(
     *,
     delay: int,
     current_minutes: float,
+    live_state: LiveTrainState | None = None,
 ) -> list[StopSequenceItem]:
     """Annotate every timetable stop with its live state (passed, boarding, pending)."""
+    live_by_code: dict[str, LiveStopUpdate] = (
+        {stop.station_code: stop for stop in live_state.stops}
+        if live_state is not None
+        else {}
+    )
     result: list[StopSequenceItem] = []
     for schedule in schedules:
         arrival, departure = clock.get_arrival_departure_minutes(schedule)
@@ -538,14 +547,26 @@ def build_stop_sequence(
         if stop_mins is None:
             continue
 
-        adjusted_arrival = arrival + delay if arrival is not None else None
-        adjusted_departure = departure + delay if departure is not None else None
-        adjusted_stop = stop_mins + delay
+        station_code = schedule.station.code if schedule.station else None
+        live_stop = live_by_code.get(station_code) if station_code else None
+        stop_delay = (
+            live_stop.delay_minutes
+            if live_stop is not None and live_stop.delay_minutes is not None
+            else delay
+        )
+
+        adjusted_arrival = arrival + stop_delay if arrival is not None else None
+        adjusted_departure = departure + stop_delay if departure is not None else None
+        adjusted_stop = stop_mins + stop_delay
         adjusted_reference = (
             adjusted_departure if adjusted_departure is not None else adjusted_arrival
         )
 
-        if (
+        if live_stop is not None and live_stop.departed:
+            state = StopState.PASSED
+        elif live_stop is not None and live_stop.at_station:
+            state = StopState.BOARDING
+        elif (
             adjusted_arrival is not None
             and adjusted_departure is not None
             and adjusted_departure > adjusted_arrival
@@ -575,7 +596,9 @@ def build_stop_sequence(
                 ),
                 arrival_day_offset=schedule.arrival_day_offset,
                 departure_day_offset=schedule.departure_day_offset,
-                delay_minutes=delay,
+                delay_minutes=stop_delay,
+                platform=(live_stop.platform if live_stop else None) or schedule.platform,
+                gate=live_stop.gate if live_stop else None,
                 state=state,
             )
         )

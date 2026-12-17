@@ -9,7 +9,7 @@ instances, PostGIS geometries or loosely typed dictionaries.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from datetime import time
@@ -48,6 +48,7 @@ class TrainRef:
     max_speed_kmh: float | None = None
     passenger_load: int | None = None
     passenger_mass_kg: float | None = None
+    service_notes: dict[str, Any] | None = None
 
 
 @dataclass(slots=True)

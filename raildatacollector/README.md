@@ -73,3 +73,27 @@ curl -X POST localhost:8001/api/v1/collect/delays
 uv run pytest --cov     # coverage gate 82 %; TTS is replaced by a fake source
 uv run mypy app
 ```
+
+### Train formations from TTS View v3
+
+The collector reads `train_code`, `started_on` and `runhash` from the same
+`ttsMain` snapshot as delays, including on-time services. Ambiguous runs are
+skipped. The worker matches the Bangkok departure date even after midnight.
+The snapshot expires in Redis after 15 minutes. The train card links to TTS
+and labels the catalogue count as estimated when no list is available.
+
+Two optional inputs provide the ordered vehicles.
+
+- Set `TTS_CONSIST_DIR` to a read-only directory of authorized exports. Save
+  only the JSON response body of `trainConsist` as `<runhash>.json` using the
+  exact qParam from the active qType=21 URL. Do not include cookies, request
+  headers or credentials. Remove the file to resume API updates for that run.
+- Set `TTS_CONSIST_TOKEN` via a secret only with authorized SRT API access.
+  Without it the collector makes no HTTP requests for formations. Requests
+  are sequential, stop on authorization errors, throttling or server errors,
+  and have a 90-second batch budget. A browser challenge may still prevent
+  API access. The collector does not automate that challenge.
+
+Check the `tts_formations` log fields `runs` and `with_vehicles` separately.
+The API marks plans with `source=plan`. Other lists are attributed to TTS.
+Vehicle lengths remain catalogue estimates. The map uses category colours.

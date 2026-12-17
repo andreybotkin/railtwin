@@ -99,3 +99,41 @@ describe('consistLengthM', () => {
     expect(consistLengthM(CONSIST)).toBe(20 + 3 * 24 + 3 * COUPLING_GAP_M);
   });
 });
+
+it('preserves TTS vehicle types and order without inventing a leading engine', () => {
+  const car = {
+    position: null,
+    bogey_name: null,
+    seats: null,
+    number: null,
+    travel_class: null,
+    aircon: null,
+    label_en: null,
+    label_th: null,
+  };
+  const consist = {
+    ...CONSIST,
+    formation: {
+      latest_station: null,
+      runhash: 'abc',
+      source: 'tts' as const,
+      vehicles: [
+        { ...car, kind: 'sleeper' as const },
+        { ...car, kind: 'dining' as const },
+        { ...car, kind: 'locomotive' as const },
+      ],
+    },
+  };
+  const poses = layoutConsist({
+    line: NORTHBOUND,
+    consist,
+    headDistanceM: 1500,
+    travelForward: true,
+  });
+  expect(poses.map((p) => p.vehicle?.kind)).toEqual([
+    'sleeper',
+    'dining',
+    'locomotive',
+  ]);
+  expect(consistLengthM(consist)).toBe(24 + 24 + 20 + 2 * COUPLING_GAP_M);
+});

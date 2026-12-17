@@ -34,6 +34,7 @@ import {
   X,
 } from 'lucide-react';
 
+import { TrainFormation } from './TrainFormation';
 import { useStopSequence } from '@/lib/hooks';
 import { useRailwayStore } from '@/lib/stores/railway-store';
 import { buildStopTimeline } from '@/lib/stop-timeline';
@@ -467,6 +468,8 @@ export default function TrainInfoSheet() {
       </section>
       {/* Snap-2 sentinel: sheet stops here showing header + speed/delay/eta + next station */}
       <div ref={snap2Ref} />
+
+      <TrainFormation consist={trajectory.consist} />
 
       {timelineStops.length > 0 && (
         <section className="mt-4">

@@ -3,9 +3,11 @@ from pydantic import TypeAdapter, ValidationError
 
 from railtwin_core.contracts import (
     ConsistSpec,
+    Formation,
     MapSnapshot,
     Trajectory,
     TrajectoryStreamMessage,
+    Vehicle,
 )
 
 
@@ -47,6 +49,32 @@ def _trajectory(**overrides: object) -> dict[str, object]:
 def test_consist_total_length_is_derived() -> None:
     consist = ConsistSpec.build(locomotive_length_m=20, car_count=3, car_length_m=24)
     assert consist.total_length_m == 92
+
+
+def test_curated_formation_keeps_vehicles_when_attaching_estimate_runhash() -> None:
+    curated = Formation(
+        source="curated",
+        vehicles=[Vehicle(kind="locomotive"), Vehicle(kind="sleeper", travel_class="1")],
+    )
+    spec = ConsistSpec.build(
+        locomotive_length_m=20, car_count=1, car_length_m=24
+    ).with_formation(curated)
+
+    with_runhash = spec.with_formation(Formation(runhash="Fp4gDCAShx9W9D0S"))
+    assert with_runhash.formation is not None
+    assert with_runhash.formation.source == "curated"
+    assert with_runhash.formation.runhash == "Fp4gDCAShx9W9D0S"
+    assert len(with_runhash.formation.vehicles) == 2
+
+    live = Formation(
+        runhash="Fp4gDCAShx9W9D0S",
+        source="tts",
+        vehicles=[Vehicle(kind="seat", number="1", travel_class="3", aircon=False)],
+    )
+    overridden = with_runhash.with_formation(live)
+    assert overridden.formation == live
+    assert overridden.car_count == 1
+    assert overridden.total_length_m == 24
 
 
 def test_trajectory_round_trips_through_json() -> None:

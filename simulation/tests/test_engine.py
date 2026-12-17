@@ -330,3 +330,78 @@ def _async_return(value: Any) -> Any:
         return value
 
     return call
+
+
+async def test_overnight_formation_matches_departure_date(redis, monkeypatch):
+    from datetime import datetime
+
+    from railtwin_core.contracts.trajectory import Formation, Vehicle
+    from railtwin_core.formations import FormationStore
+
+    monkeypatch.setattr(
+        engine_module.clock,
+        "bangkok_now",
+        lambda: datetime(2026, 12, 18, 1, tzinfo=engine_module.clock.BANGKOK),
+    )
+    monkeypatch.setattr(
+        engine_module.clock, "candidate_current_minutes", lambda *a, **kw: 1500
+    )
+    monkeypatch.setattr(
+        engine_module, "build_trajectory", lambda *a, **kw: make_trajectory(1)
+    )
+    store = FormationStore(redis)
+    engine = TrajectoryEngine(FakeReader(), FakeDelays(), formations=store)
+    run = Formation(runhash="abc", source="tts", vehicles=[Vehicle(kind="seat")])
+    await store.replace({"1:2026-12-18": run})
+    assert (await engine.compute(topology_version=None)).trajectories[
+        0
+    ].consist.formation is None
+    await store.replace({"1:2026-12-17": run})
+    result = (await engine.compute(topology_version=None)).trajectories[0].consist
+    assert result.formation == run and result.car_count == 1
+
+
+async def test_engine_skips_cancelled_trains_and_uses_live_tts_snapshot(
+    redis, monkeypatch
+):
+    from railtwin_core.contracts import LiveTrainState, LiveTtsSnapshot
+    from railtwin_core.delays import LiveTtsStore
+
+    monkeypatch.setattr(
+        engine_module.clock, "candidate_current_minutes", lambda *a, **kw: 610
+    )
+    recorded_delays: list[int] = []
+
+    def fake_build(*args: Any, **kwargs: Any) -> Any:
+        recorded_delays.append(kwargs["delay"])
+        return make_trajectory(args[0].id)
+
+    monkeypatch.setattr(engine_module, "build_trajectory", fake_build)
+    live_store = LiveTtsStore(redis)
+    await live_store.replace(
+        LiveTtsSnapshot(
+            collected_at_ms=1_700_000_000_000,
+            trains={
+                "1": LiveTrainState(
+                    train_number="1",
+                    runhash="run1",
+                    delay_minutes=14,
+                    delay_cause_en="Track maintenance",
+                ),
+                "2": LiveTrainState(
+                    train_number="2",
+                    runhash="run2",
+                    cancelled=True,
+                ),
+            },
+            cancelled_trains=["2"],
+        )
+    )
+    engine = TrajectoryEngine(
+        FakeReader(train_count=2), FakeDelays(), live_tts=live_store
+    )
+    snapshot = await engine.compute(topology_version=None)
+    assert len(snapshot.trajectories) == 1
+    assert snapshot.trajectories[0].train_id == 1
+    assert snapshot.skipped_cancelled == 1
+    assert recorded_delays == [14]

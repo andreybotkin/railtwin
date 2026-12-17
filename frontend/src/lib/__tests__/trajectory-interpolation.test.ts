@@ -36,6 +36,7 @@ function makeTrajectory(frames: TrajectoryFrame[]): Trajectory {
     anchors: [],
     consist: {
       locomotive_length_m: 20,
+      formation: null,
       car_count: 4,
       car_length_m: 20,
       total_length_m: 100,

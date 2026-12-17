@@ -1,4 +1,27 @@
 {
+  "formation": {
+    "seats": "{count} ที่นั่ง",
+    "station": "ข้อมูลที่สถานี {station}",
+    "position": "ลำดับ {value}",
+    "estimate": "ประมาณ {count} ตู้",
+    "plan": "แผน TTS · {count} ตู้",
+    "tts": "TTS · {count} ตู้",
+    "locomotive": "รถจักร",
+    "seat": "นั่ง",
+    "sleeper": "นอน",
+    "mixed": "นั่งและนอน",
+    "passenger": "ตู้โดยสาร",
+    "dining": "ตู้เสบียง",
+    "baggage": "ตู้สัมภาระ",
+    "crew": "ตู้พนักงาน",
+    "power": "ตู้ไฟฟ้า",
+    "freight": "ตู้สินค้า",
+    "empty": "ตู้เปล่า",
+    "coach": "ตู้พ่วง",
+    "class": "ชั้น {value}",
+    "ac": "ปรับอากาศ",
+    "fan": "พัดลม"
+  },
   "appTitle": "ระบบดิจิทัลทวินการรถไฟแห่งประเทศไทย",
   "header": {
     "toggleTrainPanel": "เปิด/ปิดแผงรถไฟ",

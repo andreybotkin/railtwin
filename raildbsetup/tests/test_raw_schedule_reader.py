@@ -98,3 +98,38 @@ def test_train_validation_accepts_explicit_overnight_offset() -> None:
         ],
     )
     assert train.validate() == []
+
+
+def test_parse_raw_file_preserves_rolling_stock_metadata(tmp_path: Path) -> None:
+    source = tmp_path / "northern_train9.json"
+    source.write_text(
+        json.dumps(
+            {
+                "name": "Special Express No. 9",
+                "type": "Locomotive",
+                "badge": "sleeper",
+                "photoalbum": "https://www.thaitrainguide.com/trains/cnr-sleeper",
+                "facilities": {
+                    "classes": ["1st", "2nd"],
+                    "climate": "ac",
+                    "seating": ["sleeper-beds"],
+                    "dining": True,
+                },
+                "notes": ["Overnight CNR sleeper."],
+                "timetable": [
+                    {"station": "Bangkok", "arrival": "-", "departure": "18:40"},
+                    {"station": "Chiang Mai", "arrival": "07:15", "departure": "-"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    parsed = _parse_raw_file(source)
+    assert parsed is not None
+    assert parsed.service_notes is not None
+    assert parsed.service_notes["route_type"] == "northern"
+    assert parsed.service_notes["rolling_stock_type"] == "Locomotive"
+    assert parsed.service_notes["badge"] == "sleeper"
+    assert parsed.service_notes["photoalbum"].endswith("/cnr-sleeper")
+    assert parsed.service_notes["facilities"]["dining"] is True

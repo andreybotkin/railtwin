@@ -166,13 +166,14 @@ export interface components {
   schemas: {
     /**
      * ConsistSpec
-     * @description Physical composition of a train (one locomotive plus carriages).
+     * @description Vehicle counts exclude locomotives. Lengths are catalogue estimates.
      */
     ConsistSpec: {
       /** Car Count */
       car_count: number;
       /** Car Length M */
       car_length_m: number;
+      formation: components['schemas']['Formation'] | null;
       /** Locomotive Length M */
       locomotive_length_m: number;
       /** Total Length M */
@@ -201,6 +202,25 @@ export interface components {
        * @constant
        */
       type: 'Feature';
+    };
+    /** Formation */
+    Formation: {
+      /** Latest Station */
+      latest_station: string | null;
+      /** Notice En */
+      notice_en: string | null;
+      /** Notice Th */
+      notice_th: string | null;
+      /** Runhash */
+      runhash: string | null;
+      /**
+       * Source
+       * @default estimate
+       * @enum {string}
+       */
+      source: 'estimate' | 'curated' | 'plan' | 'tts';
+      /** Vehicles */
+      vehicles: components['schemas']['Vehicle'][];
     };
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -336,6 +356,10 @@ export interface components {
        * @default 0
        */
       departure_day_offset: number;
+      /** Gate */
+      gate: string | null;
+      /** Platform */
+      platform: string | null;
       /** Sequence */
       sequence: number;
       state: components['schemas']['StopState'];
@@ -538,6 +562,10 @@ export interface components {
       color: string;
       /** Current Edge Id */
       current_edge_id: number | null;
+      /** Delay Cause En */
+      delay_cause_en: string | null;
+      /** Delay Cause Th */
+      delay_cause_th: string | null;
       /**
        * Delay Minutes
        * @default 0
@@ -547,12 +575,25 @@ export interface components {
       destination_station: string | null;
       /** Destination Station Th */
       destination_station_th: string | null;
+      /** Effective Destination En */
+      effective_destination_en: string | null;
+      /** Effective Destination Th */
+      effective_destination_th: string | null;
+      /** Effective Origin En */
+      effective_origin_en: string | null;
+      /** Effective Origin Th */
+      effective_origin_th: string | null;
       /** Eta Next Ms */
       eta_next_ms: number | null;
       /** Graph From Station Id */
       graph_from_station_id: number | null;
       /** Graph To Station Id */
       graph_to_station_id: number | null;
+      /**
+       * Is Diverted
+       * @default false
+       */
+      is_diverted: boolean;
       /** Next Station */
       next_station: string | null;
       /** Next Station Th */
@@ -574,6 +615,10 @@ export interface components {
       route_progress_pct: number;
       /** Segment Progress Pct */
       segment_progress_pct: number;
+      /** Subtype En */
+      subtype_en: string | null;
+      /** Subtype Th */
+      subtype_th: string | null;
       /** Topology Version */
       topology_version: string | null;
       /** Train Id */
@@ -597,6 +642,47 @@ export interface components {
       msg: string;
       /** Error Type */
       type: string;
+    };
+    /** Vehicle */
+    Vehicle: {
+      /** Aircon */
+      aircon: boolean | null;
+      /** Bogey Name */
+      bogey_name: string | null;
+      /**
+       * Changed
+       * @default false
+       */
+      changed: boolean;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | 'locomotive'
+        | 'seat'
+        | 'sleeper'
+        | 'mixed'
+        | 'passenger'
+        | 'dining'
+        | 'baggage'
+        | 'crew'
+        | 'power'
+        | 'freight'
+        | 'empty'
+        | 'coach';
+      /** Label En */
+      label_en: string | null;
+      /** Label Th */
+      label_th: string | null;
+      /** Number */
+      number: string | null;
+      /** Position */
+      position: number | null;
+      /** Seats */
+      seats: number | null;
+      /** Travel Class */
+      travel_class: string | null;
     };
   };
   responses: never;

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 import socketio
 
+from app.formations import parse_runs
 from railtwin_core.observability import get_logger
 
 if TYPE_CHECKING:
@@ -65,6 +66,8 @@ class TtsClient:
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
+        self.runs: dict[str, str] = {}
+        self.last_payload: Any = None
 
     async def fetch_delays(self) -> dict[str, int] | None:
         sio = socketio.AsyncClient(
@@ -115,6 +118,8 @@ class TtsClient:
             with contextlib.suppress(Exception):
                 await sio.disconnect()
 
+        self.last_payload = payload
+        self.runs = parse_runs(payload)
         delays = parse_delays(payload)
         logger.info(
             "tts_fetch_succeeded",
