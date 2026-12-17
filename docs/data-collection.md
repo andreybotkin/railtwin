@@ -27,10 +27,22 @@ useful for checking a single train by hand:
 | History for a given day | `…/searchresult_2023.php?trainno=<n>&date=<dd-mm-yyyy>&lang=eng` |
 | Timetable (Thai) | `https://ttsview.railway.co.th/TimeTable-for-TTS.php?TrainNo=<n>` |
 
-The pages are fed by a Socket.IO endpoint
-(`https://ttsview.railway.co.th:5000`). Emitting `ttsMain` returns every
-train currently running with its departure and arrival lateness in minutes.
-That one call is all the collector needs.
+The pages are fed by a Socket.IO endpoint (`https://ttsview.railway.co.th:5000`)
+and REST endpoints under `/ttsAPI/public/`:
+
+- `ttsMain` returns every train currently running with its departure and arrival
+  lateness, rolling-stock subtype (`code_en`/`code_th`, `train_sub_type_id`),
+  delay cause (`delay_cause_en`/`delay_cause_th`), diversion / short-turn flags
+  and `runhash`.
+- `viewSubTrain(runhash)` returns per-stop actual/estimated times, platforms
+  and boarding gates.
+- `GET /ttsAPI/public/network-status` returns active cancellations
+  (`cancel_trains`).
+- `GET /ttsAPI/public/trainConsist?qParam=<runhash>` returns the car-by-car
+  formation, but is protected by Cloudflare Turnstile and requires an authorized
+  bearer token (`TTS_CONSIST_TOKEN` / `TTS_API_TOKEN`); RailTwin does not bypass
+  Turnstile and falls back to curated SRT formations derived from timetable
+  metadata and `train_sub_type_id` when live consists are unavailable.
 
 ## 2. Collection
 
@@ -42,9 +54,13 @@ every five minutes and converts the answer into
 - trains running early keep their **negative** delay;
 - trains exactly on time are omitted, so the snapshot stays small.
 
-The snapshot replaces `tts:train_delays` with a two-hour TTL. When TTS is
-unreachable the previous snapshot stays in place and simply expires if the
-outage lasts, after which trains fall back to the timetable.
+The snapshot replaces `tts:train_delays` with a two-hour TTL, while the full
+open TTS v3 state (cancellations, subtypes, delay causes, diversions and
+per-stop platforms/gates/delays) is written to `tts:live_snapshot:v1` and
+active `runhash` / car-by-car formations to `tts:formations:v1` (15-minute TTL).
+When TTS is unreachable the previous snapshot stays in place and simply expires
+if the outage lasts, after which trains fall back to the timetable and curated
+SRT consists.
 
 ## 3. Applying delays in the simulation
 
@@ -97,9 +113,11 @@ is invisible to the user for as long as the reconnect takes.
 
 ## Limitations
 
-- Delays are per train, not per stop, and arrive every five minutes; a train
-  that recovers time mid-run is corrected on the next collection.
+- TTS delays arrive at the collector interval; a train that recovers time mid-run
+  is corrected on the next collection.
 - Trains are matched by public train number. A number that TTS and the
-  timetables spell differently gets no live delay.
-- Cancellations are not reported by TTS; a cancelled train runs to its
-  timetable on the map.
+  timetables spell differently gets no live delay or cancellation.
+- Live car-by-car formations from `trainConsist` require an authorized token
+  (`TTS_CONSIST_TOKEN` / `TTS_API_TOKEN`) or exported JSON files
+  (`TTS_CONSIST_DIR`); without them, RailTwin renders curated SRT formations by
+  train number, rolling-stock metadata and live subtype.

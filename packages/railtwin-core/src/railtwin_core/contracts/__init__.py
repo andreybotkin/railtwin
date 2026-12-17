@@ -7,6 +7,11 @@ from railtwin_core.contracts.geojson import (
     LineString,
     Point,
 )
+from railtwin_core.contracts.live_tts import (
+    LiveStopUpdate,
+    LiveTrainState,
+    LiveTtsSnapshot,
+)
 from railtwin_core.contracts.map import (
     MapSnapshot,
     MapStation,
@@ -23,6 +28,7 @@ from railtwin_core.contracts.realtime import (
 )
 from railtwin_core.contracts.trajectory import (
     ConsistSpec,
+    Formation,
     StopSequenceItem,
     StopState,
     TrainRoute,
@@ -31,14 +37,19 @@ from railtwin_core.contracts.trajectory import (
     TrajectoryFrame,
     TrajectoryMeta,
     TrajectoryStatus,
+    Vehicle,
 )
 
 __all__ = [
     "ConsistSpec",
     "Feature",
     "FeatureCollection",
+    "Formation",
     "KeepaliveMessage",
     "LineString",
+    "LiveStopUpdate",
+    "LiveTrainState",
+    "LiveTtsSnapshot",
     "MapSnapshot",
     "MapStation",
     "NetworkEdgeCollection",
@@ -57,5 +68,6 @@ __all__ = [
     "TrajectorySnapshotMessage",
     "TrajectoryStatus",
     "TrajectoryStreamMessage",
+    "Vehicle",
     "WireModel",
 ]

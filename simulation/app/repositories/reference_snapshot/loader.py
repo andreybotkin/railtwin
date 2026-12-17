@@ -217,7 +217,10 @@ class RedisReferenceDataLoader:
                 json_dumps(route_edge_sequences.get(route_id, [])),
             )
 
+        saved = await train_repo.saved_consists()
         for train in trains:
+            if spec := saved.get(train["train_number"]):
+                train["saved_consist"] = spec.model_dump(mode="json")
             train_id = str(train["id"])
             pipe.hset(self._keys.trains_by_id, train_id, json_dumps(train))
             pipe.hset(self._keys.trains_by_number, train["train_number"], train_id)
@@ -301,15 +304,23 @@ class RedisReferenceDataLoader:
         }
         pipe.set(self._keys.meta, json_dumps(meta))
         await pipe.execute()
-        await self._activate(namespace, slot)
+        await self._activate(
+            namespace, slot, {n: s.model_dump_json() for n, s in saved.items()}
+        )
         logger.info("Reference data loaded into Redis", slot=slot, **meta)
         return meta
 
-    async def _activate(self, namespace: str, slot: str) -> None:
+    async def _activate(
+        self, namespace: str, slot: str, catalog: dict[str, str]
+    ) -> None:
         """Point readers at ``slot``; retire the slot they used before."""
-        previous = await self._redis.set(
-            ReferenceDataKeys.active_pointer(namespace), slot, get=True
-        )
+        # Expose the catalogue to gateway readers at the same instant as the slot.
+        switch = self._redis.pipeline(transaction=True)
+        switch.set(ReferenceDataKeys.active_pointer(namespace), slot, get=True)
+        switch.delete(redis_keys.FORMATION_CATALOG)
+        for number, data in catalog.items():
+            switch.hset(redis_keys.FORMATION_CATALOG, number, data)
+        previous = (await switch.execute())[0]
         if isinstance(previous, str | bytes):
             retired = ReferenceDataKeys(namespace, slot=as_text(previous))
             await self._expire_matching(f"{retired.ns}:*", RETIRED_SLOT_TTL_SECONDS)

@@ -21,7 +21,11 @@ import {
 import * as THREE from 'three';
 
 import type { Trajectory } from '@/types';
-import { layoutConsist, type VehiclePose } from '@/lib/consist-layout';
+import {
+  vehicleColors,
+  layoutConsist,
+  type VehiclePose,
+} from '@/lib/consist-layout';
 import { routeLineFor, windowDistanceAt, type LonLat } from '@/lib/route-line';
 import { mercatorX, mercatorY } from '@/lib/mercator';
 import { getTrajectoryFrameAt } from '@/lib/trajectory-interpolation';
@@ -43,7 +47,7 @@ interface PartSpec {
   /** Height of the part's underside above the rail. */
   base: number;
   inset: number;
-  vehicles: 'all' | 'car' | 'locomotive';
+  vehicles: 'all' | 'car' | 'locomotive' | 'lead' | 'aircon';
   /** `body` and `roof` are tinted per train; anything else is fixed. */
   color: 'body' | 'roof' | THREE.ColorRepresentation;
   emissive?: THREE.ColorRepresentation;
@@ -83,7 +87,7 @@ const PARTS: PartSpec[] = [
     height: 0.8,
     base: 2.1,
     inset: 0,
-    vehicles: 'locomotive',
+    vehicles: 'lead',
     color: '#1d2b3a',
   },
   {
@@ -98,12 +102,21 @@ const PARTS: PartSpec[] = [
     color: 'roof',
   },
   {
+    name: 'acPod',
+    width: 1.5,
+    height: 0.22,
+    base: 3.8,
+    inset: 8.0,
+    vehicles: 'aircon',
+    color: '#dde2e8',
+  },
+  {
     name: 'headlight',
     width: 0.9,
     height: 0.35,
     base: 1.3,
     inset: 0,
-    vehicles: 'locomotive',
+    vehicles: 'lead',
     color: '#fff6d5',
     emissive: '#fff1b0',
   },
@@ -218,6 +231,8 @@ export class TrainsLayer3D implements CustomLayerInterface {
       pose: VehiclePose;
       colors: TrainColors;
       selected: boolean;
+      isLead: boolean;
+      hasAircon: boolean;
     }[] = [];
     let anyMoving = false;
     for (const trajectory of this.trajectories) {
@@ -250,7 +265,22 @@ export class TrainsLayer3D implements CustomLayerInterface {
         this.options.colorFor(trajectory),
         selected
       );
-      for (const pose of poses) vehicles.push({ pose, colors, selected });
+      for (let poseIdx = 0; poseIdx < poses.length; poseIdx++) {
+        const pose = poses[poseIdx];
+        const v = pose.vehicle;
+        let hex: string | null = null;
+        if (v) {
+          if (v.travel_class === '1') hex = '#be123c';
+          else if (v.aircon === false && v.kind === 'seat') hex = '#b45309';
+          else hex = vehicleColors[v.kind];
+        }
+        const tint = hex ? this.colorsFor(hex, selected) : colors;
+        const isLead = pose.kind === 'locomotive' || poseIdx === 0;
+        const hasAircon =
+          pose.kind === 'car' &&
+          (v?.aircon === true || v?.kind === 'dining' || v?.kind === 'power');
+        vehicles.push({ pose, colors: tint, selected, isLead, hasAircon });
+      }
     }
 
     // The loops below run for every vehicle on every frame: they reuse
@@ -258,7 +288,7 @@ export class TrainsLayer3D implements CustomLayerInterface {
     // MercatorCoordinate instances or matrices).
     this.ensureCapacity(vehicles.length);
     const counts = this.counts.fill(0);
-    for (const { pose, colors } of vehicles) {
+    for (const { pose, colors, isLead, hasAircon } of vehicles) {
       // Metres east / north of the origin.
       this.position.set(
         (mercatorX(pose.lon) - origin.x) / metre,
@@ -274,7 +304,13 @@ export class TrainsLayer3D implements CustomLayerInterface {
 
       for (let index = 0; index < PARTS.length; index++) {
         const part = PARTS[index];
-        if (part.vehicles !== 'all' && part.vehicles !== pose.kind) continue;
+        if (part.vehicles === 'lead') {
+          if (!isLead) continue;
+        } else if (part.vehicles === 'aircon') {
+          if (!hasAircon) continue;
+        } else if (part.vehicles !== 'all' && part.vehicles !== pose.kind) {
+          continue;
+        }
         const mesh = this.meshes[index];
         const length = Math.max(1, pose.lengthM - part.inset);
         if (part.name === 'cab' || part.name === 'headlight') {

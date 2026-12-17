@@ -14,7 +14,8 @@ async def client(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx2.AsyncC
     monkeypatch.setattr(main.Redis, "from_url", lambda *_a, **_k: fake)
 
     class NoopTts:
-        def __init__(self, _settings: Settings) -> None: ...
+        def __init__(self, _settings: Settings) -> None:
+            self.runs = {}
 
         async def fetch_delays(self) -> dict[str, int]:
             return {"21": 3}

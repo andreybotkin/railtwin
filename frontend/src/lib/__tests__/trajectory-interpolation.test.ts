@@ -36,6 +36,7 @@ function makeTrajectory(frames: TrajectoryFrame[]): Trajectory {
     anchors: [],
     consist: {
       locomotive_length_m: 20,
+      formation: null,
       car_count: 4,
       car_length_m: 20,
       total_length_m: 100,
@@ -63,6 +64,15 @@ function makeTrajectory(frames: TrajectoryFrame[]): Trajectory {
       graph_from_station_id: null,
       graph_to_station_id: null,
       topology_version: null,
+      subtype_en: null,
+      subtype_th: null,
+      delay_cause_en: null,
+      delay_cause_th: null,
+      is_diverted: false,
+      effective_origin_en: null,
+      effective_origin_th: null,
+      effective_destination_en: null,
+      effective_destination_th: null,
     },
     bounds: [100, 13, 101, 13],
   };

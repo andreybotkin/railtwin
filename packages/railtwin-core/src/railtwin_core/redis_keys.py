@@ -40,6 +40,11 @@ MAP_NETWORK_EDGES: Final = "map:network_edges:all"
 TOPOLOGY_METADATA: Final = "system:topology:metadata"
 
 # --- Real-time delays (written by raildatacollector, read by simulation) ----
+LIVE_TTS_SNAPSHOT: Final = "tts:live_snapshot:v1"
+LIVE_TTS_SNAPSHOT_TTL_SECONDS: Final = 900
+FORMATION_CATALOG: Final = "train:formation_catalog:v1"
+TRAIN_FORMATIONS: Final = "tts:formations:v1"
+TRAIN_FORMATIONS_TTL_SECONDS: Final = 900
 TRAIN_DELAYS: Final = "tts:train_delays"
 TRAIN_DELAYS_TTL_SECONDS: Final = 2 * 60 * 60
 

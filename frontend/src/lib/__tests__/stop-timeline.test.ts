@@ -11,6 +11,8 @@ function stop(sequence: number, state: StopSequenceItem['state']) {
     arrival_day_offset: 0,
     departure_day_offset: 0,
     delay_minutes: 0,
+    platform: null,
+    gate: null,
     state,
   } satisfies StopSequenceItem;
 }

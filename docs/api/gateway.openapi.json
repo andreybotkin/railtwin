@@ -2,7 +2,7 @@
   "components": {
     "schemas": {
       "ConsistSpec": {
-        "description": "Physical composition of a train (one locomotive plus carriages).",
+        "description": "Vehicle counts exclude locomotives. Lengths are catalogue estimates.",
         "properties": {
           "car_count": {
             "minimum": 0.0,
@@ -13,6 +13,16 @@
             "exclusiveMinimum": 0.0,
             "title": "Car Length M",
             "type": "number"
+          },
+          "formation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Formation"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "locomotive_length_m": {
             "exclusiveMinimum": 0.0,
@@ -29,7 +39,8 @@
           "locomotive_length_m",
           "car_count",
           "car_length_m",
-          "total_length_m"
+          "total_length_m",
+          "formation"
         ],
         "title": "ConsistSpec",
         "type": "object"
@@ -93,6 +104,146 @@
           "properties"
         ],
         "title": "Feature[LineString, NetworkEdgeProperties]",
+        "type": "object"
+      },
+      "Formation": {
+        "properties": {
+          "latest_station": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Station"
+          },
+          "notice_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice En"
+          },
+          "notice_th": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Th"
+          },
+          "runhash": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9_-]{1,80}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runhash"
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FormationSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "default": "estimate",
+            "enum": [
+              "estimate",
+              "curated",
+              "plan",
+              "tts"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "vehicles": {
+            "items": {
+              "$ref": "#/components/schemas/Vehicle"
+            },
+            "maxItems": 100,
+            "title": "Vehicles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "snapshot",
+          "runhash",
+          "source",
+          "latest_station",
+          "vehicles",
+          "notice_en",
+          "notice_th"
+        ],
+        "title": "Formation",
+        "type": "object"
+      },
+      "FormationSnapshot": {
+        "description": "Provenance of a saved report. The service date may be unknown.",
+        "properties": {
+          "catalog": {
+            "enum": [
+              "current",
+              "history",
+              "schedule"
+            ],
+            "title": "Catalog",
+            "type": "string"
+          },
+          "collected_at": {
+            "format": "date-time",
+            "title": "Collected At",
+            "type": "string"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route"
+          },
+          "service_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Date"
+          }
+        },
+        "required": [
+          "collected_at",
+          "service_date",
+          "catalog",
+          "route"
+        ],
+        "title": "FormationSnapshot",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -511,6 +662,28 @@
             "title": "Departure Day Offset",
             "type": "integer"
           },
+          "gate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
           "sequence": {
             "title": "Sequence",
             "type": "integer"
@@ -543,6 +716,8 @@
           "arrival_day_offset",
           "departure_day_offset",
           "delay_minutes",
+          "platform",
+          "gate",
           "state"
         ],
         "title": "StopSequenceItem",
@@ -994,6 +1169,28 @@
             ],
             "title": "Current Edge Id"
           },
+          "delay_cause_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delay Cause En"
+          },
+          "delay_cause_th": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delay Cause Th"
+          },
           "delay_minutes": {
             "default": 0,
             "title": "Delay Minutes",
@@ -1020,6 +1217,50 @@
               }
             ],
             "title": "Destination Station Th"
+          },
+          "effective_destination_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Destination En"
+          },
+          "effective_destination_th": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Destination Th"
+          },
+          "effective_origin_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Origin En"
+          },
+          "effective_origin_th": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Origin Th"
           },
           "eta_next_ms": {
             "anyOf": [
@@ -1053,6 +1294,11 @@
               }
             ],
             "title": "Graph To Station Id"
+          },
+          "is_diverted": {
+            "default": false,
+            "title": "Is Diverted",
+            "type": "boolean"
           },
           "next_station": {
             "anyOf": [
@@ -1137,6 +1383,28 @@
             "title": "Segment Progress Pct",
             "type": "number"
           },
+          "subtype_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtype En"
+          },
+          "subtype_th": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtype Th"
+          },
           "topology_version": {
             "anyOf": [
               {
@@ -1194,7 +1462,16 @@
           "current_edge_id",
           "graph_from_station_id",
           "graph_to_station_id",
-          "topology_version"
+          "topology_version",
+          "subtype_en",
+          "subtype_th",
+          "delay_cause_en",
+          "delay_cause_th",
+          "is_diverted",
+          "effective_origin_en",
+          "effective_origin_th",
+          "effective_destination_en",
+          "effective_destination_th"
         ],
         "title": "TrajectoryMeta",
         "type": "object"
@@ -1238,6 +1515,142 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "Vehicle": {
+        "properties": {
+          "aircon": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aircon"
+          },
+          "bogey_name": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bogey Name"
+          },
+          "changed": {
+            "default": false,
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "locomotive",
+              "seat",
+              "sleeper",
+              "mixed",
+              "passenger",
+              "dining",
+              "baggage",
+              "crew",
+              "power",
+              "freight",
+              "empty",
+              "coach"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label_en": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label En"
+          },
+          "label_th": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label Th"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "seats": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seats"
+          },
+          "travel_class": {
+            "anyOf": [
+              {
+                "maxLength": 12,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travel Class"
+          }
+        },
+        "required": [
+          "kind",
+          "position",
+          "bogey_name",
+          "seats",
+          "number",
+          "travel_class",
+          "aircon",
+          "label_en",
+          "label_th",
+          "changed"
+        ],
+        "title": "Vehicle",
+        "type": "object"
       }
     }
   },
@@ -1248,6 +1661,52 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/formations/{number}": {
+      "get": {
+        "description": "Saved TTS report by public number, including trains outside the viewport.",
+        "operationId": "saved_formation_api_v1_formations__number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsistSpec"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No saved formation"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Saved Formation",
+        "tags": [
+          "Trains"
+        ]
+      }
+    },
     "/api/v1/map/topology": {
       "get": {
         "operationId": "get_map_snapshot_api_v1_map_topology_get",

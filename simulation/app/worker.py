@@ -31,7 +31,8 @@ from app.services.publisher import ReadModelPublisher
 from app.services.simulation import EngineOptions, TrajectoryEngine
 from railtwin_core import redis_keys
 from railtwin_core.db import create_engine, create_session_factory
-from railtwin_core.delays import DelayStore
+from railtwin_core.delays import DelayStore, LiveTtsStore
+from railtwin_core.formations import FormationStore
 from railtwin_core.observability import configure_logging, get_logger
 from railtwin_core.observability.health import health_router
 from railtwin_core.observability.http import install_observability
@@ -119,6 +120,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 lookahead_seconds=settings.trajectory_lookahead_seconds,
                 step_seconds=settings.trajectory_step_seconds,
             ),
+            formations=FormationStore(redis),
+            live_tts=LiveTtsStore(redis),
         )
         publisher = ReadModelPublisher(
             redis=redis,

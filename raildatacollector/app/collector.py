@@ -12,6 +12,8 @@ from pydantic import BaseModel
 from railtwin_core.observability import get_logger
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
     from app.tts import DelaySource
     from railtwin_core.delays import DelayStore
 
@@ -42,7 +44,13 @@ class RunStatus(BaseModel):
 class DelayCollector:
     """Runs one collection at a time and remembers the last outcome."""
 
-    def __init__(self, source: DelaySource, store: DelayStore) -> None:
+    def __init__(
+        self,
+        source: DelaySource,
+        store: DelayStore,
+        refresh_formations: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
+        self._refresh_formations = refresh_formations
         self._source = source
         self._store = store
         self._lock = asyncio.Lock()
@@ -64,6 +72,11 @@ class DelayCollector:
                     status = RunStatus(outcome="source_unavailable", started_at=started)
                 else:
                     stored = await self._store.replace(delays)
+                    if self._refresh_formations:
+                        try:
+                            await self._refresh_formations()
+                        except Exception:
+                            logger.warning("formation_collection_failed")
                     DELAYED_TRAINS.set(stored)
                     LAST_SUCCESS.set(datetime.now(UTC).timestamp())
                     status = RunStatus(

@@ -367,6 +367,9 @@ def train_payload_to_domain(payload: dict[str, Any]) -> TrainRef:
         max_speed_kmh=to_float(payload.get("max_speed_kmh")),
         passenger_load=payload.get("passenger_load"),
         passenger_mass_kg=to_float(payload.get("passenger_mass_kg")),
+        service_notes=(
+            notes if isinstance((notes := payload.get("service_notes")), dict) else None
+        ),
     )
 
 

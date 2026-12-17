@@ -46,6 +46,7 @@ from app.streams import (
 )
 from app.viewport import BBox, ViewportFilter
 from railtwin_core.contracts import (
+    ConsistSpec,
     MapSnapshot,
     StopSequenceItem,
     TopologyMetadata,
@@ -170,6 +171,21 @@ async def get_map_snapshot(request: Request) -> Response:
     if request.headers.get("if-none-match") == cache.etag:
         return Response(status_code=304, headers=headers)
     return Response(cache.body, media_type=JSON, headers=headers)
+
+
+@api.get(
+    "/formations/{number}",
+    tags=["Trains"],
+    responses={200: {"model": ConsistSpec}, 404: {"description": "No saved formation"}},
+)
+async def saved_formation(request: Request, number: int) -> Response:
+    """Saved TTS report by public number, including trains outside the viewport."""
+    raw = await _state(request).read_model.saved_consist(str(number))
+    if raw is None:
+        raise HTTPException(404, "No saved formation")
+    return Response(
+        raw, media_type=JSON, headers={"Cache-Control": "public, max-age=300"}
+    )
 
 
 @api.get(
