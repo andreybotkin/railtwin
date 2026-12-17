@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 PUBLIC_RESOURCES = re.compile(
-    r"^(stations|routes|trains|schedules|network)(/[\w\-./]*)?$"
+    r"^(stations|routes|trains|schedules|timetables|network)(/[\w\-./]*)?$"
 )
 _FORWARDED_REQUEST_HEADERS = frozenset(
     {"accept", "accept-language", "if-none-match", "if-modified-since"}

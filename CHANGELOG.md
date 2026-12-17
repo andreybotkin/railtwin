@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Search finds every timetabled train, not only those on the line. A train
+  off the line opens a planned-movement card: origin and destination, times,
+  journey length, service days, the next departures and the full timetable,
+  with its route and stops drawn on the map. Backed by the new
+  `GET /api/v1/timetables` (catalogue: service days, next departure,
+  running-now by the timetable) and `GET /api/v1/timetables/{train_id}`
+  (stops with positions and distances, the track, coming departures), served
+  from the reference snapshot in Redis and proxied by the gateway.
 - PostGIS integration tests for the timetable load (idempotent reload,
   rejected loads leave the timetable intact, alias integrity) and for the full
   Redis reference snapshot; unit tests for the simulation worker.

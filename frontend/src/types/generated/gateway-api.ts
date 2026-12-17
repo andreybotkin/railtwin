@@ -136,7 +136,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Read-only reference data (stations, routes, trains, schedules, network) */
+    /** Read-only reference data (stations, routes, trains, schedules, timetables, network) */
     get: operations['proxy_reference_data_api_v1__path__get'];
     put?: never;
     post?: never;

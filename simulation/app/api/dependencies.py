@@ -17,6 +17,7 @@ from app.services.movement_plan import MovementPlanService
 from app.services.route import RouteService
 from app.services.schedule import ScheduleService
 from app.services.station import StationService
+from app.services.timetable import TimetableService
 from app.services.train import TrainService
 
 
@@ -56,6 +57,10 @@ def get_schedule_service(reader: ReaderDep) -> ScheduleService:
     return ScheduleService(reader)
 
 
+def get_timetable_service(reader: ReaderDep) -> TimetableService:
+    return TimetableService(reader)
+
+
 def get_movement_plan_service(
     session: SessionDep, settings: SettingsDep
 ) -> MovementPlanService:
@@ -70,6 +75,7 @@ StationServiceDep = Annotated[StationService, Depends(get_station_service)]
 RouteServiceDep = Annotated[RouteService, Depends(get_route_service)]
 TrainServiceDep = Annotated[TrainService, Depends(get_train_service)]
 ScheduleServiceDep = Annotated[ScheduleService, Depends(get_schedule_service)]
+TimetableServiceDep = Annotated[TimetableService, Depends(get_timetable_service)]
 MovementPlanServiceDep = Annotated[
     MovementPlanService, Depends(get_movement_plan_service)
 ]
