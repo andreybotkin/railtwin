@@ -5746,7 +5746,7 @@
       </Placemark>
       <Placemark>
         <name>Lopburi</name>
-        <description>&lt;b&gt;Lopburi / ลพบุรี&lt;/b&gt;&lt;br/&gt;Code:ลบ. Class:1 Line:Northern&lt;br/&gt;District:Mueang Province:Lopburi&lt;br/&gt;Source:google_places </description>
+        <description>&lt;b&gt;Lopburi / ลพบุรี&lt;/b&gt;&lt;br/&gt;Code:ลบ. Class:1 Line:Northern&lt;br/&gt;District:Mueang Province:Lopburi&lt;br/&gt;Source:osm_node_249364994 </description>
         <styleUrl>#style_class_1</styleUrl>
         <ExtendedData>
           <Data name="name_en"><value>Lopburi</value></Data>
@@ -5756,13 +5756,13 @@
           <Data name="line"><value>Northern</value></Data>
           <Data name="district"><value>Mueang</value></Data>
           <Data name="province"><value>Lopburi</value></Data>
-          <Data name="lat"><value>14.794</value></Data>
-          <Data name="lon"><value>100.5577</value></Data>
-          <Data name="coord_source"><value>google_places</value></Data>
+          <Data name="lat"><value>14.7985255</value></Data>
+          <Data name="lon"><value>100.6153786</value></Data>
+          <Data name="coord_source"><value>osm_node_249364994</value></Data>
           <Data name="ttg_url"><value></value></Data>
           <Data name="is_new"><value>False</value></Data>
         </ExtendedData>
-        <Point><coordinates>100.5577,14.794,0</coordinates></Point>
+        <Point><coordinates>100.6153786,14.7985255,0</coordinates></Point>
       </Placemark>
       <Placemark>
         <name>Mae Mo</name>

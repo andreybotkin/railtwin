@@ -37,6 +37,19 @@ class Settings(ServiceSettings):
         PROJECT_ROOT / "railroad" / "arc" / "thai_railway_stations_full.json"
     )
     schedule_raw_dir: Path = PROJECT_ROOT / "schedule" / "raw"
+    # Live timetables kept current by the timetable-updater CronJob (in
+    # Kubernetes, ConfigMap railtwin-schedule-raw mounted here). Used instead
+    # of the bundled ``schedule_raw_dir`` whenever it holds any timetable, so
+    # a deploy does not undo the weekly update.
+    schedule_live_dir: Path | None = None
+
+    @property
+    def schedule_source_dir(self) -> Path:
+        """Where the timetables are loaded from: live if present, else bundled."""
+        live = self.schedule_live_dir
+        if live is not None and live.is_dir() and any(live.glob("*.json")):
+            return live
+        return self.schedule_raw_dir
 
     # Sanity thresholds: an import below these is treated as a broken extract.
     min_routes_expected: int = 1

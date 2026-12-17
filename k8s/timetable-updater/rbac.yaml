@@ -1,5 +1,6 @@
-# The updater may rewrite only the two timetable ConfigMaps and restart only
-# raildbsetup (reloads the data) and simulation (re-reads it into Redis).
+# The updater may rewrite only the two timetable ConfigMaps, start raildbsetup
+# reload Jobs and read their logs, and look at deploy.sh's raildbsetup Job.
+# Kubernetes cannot limit `create` to names, so it may create any Job here.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -22,10 +23,15 @@ rules:
     resources: ["configmaps"]
     resourceNames: ["railtwin-schedule-raw", "railtwin-schedule-raw-previous"]
     verbs: ["get", "update"]
-  - apiGroups: ["apps"]
-    resources: ["deployments"]
-    resourceNames: ["raildbsetup", "simulation"]
-    verbs: ["get", "patch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["create", "get"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

@@ -49,9 +49,11 @@ rebuild.
 | `railroad/arc/thai_railway_stations_full.json` | timetable-name aliases for stations (no coordinates) |
 | `schedule/raw/*.json` | one timetable per train |
 
-In production, `schedule/raw` is overridden by ConfigMap
-`railtwin-schedule-raw`, which a weekly CronJob keeps current from
-thaitrainguide.com, with validation and rollback:
+In production the timetables come from ConfigMap `railtwin-schedule-raw`,
+mounted at `SCHEDULE_LIVE_DIR`; the bundled `schedule/raw` is used only
+while that directory holds no `*.json`. A weekly CronJob keeps the
+ConfigMap current from thaitrainguide.com, reloads through a raildbsetup
+Job, and rolls back on a regression:
 [`scripts/update_timetables.py`](scripts/update_timetables.py),
 [`k8s/timetable-updater/`](../k8s/timetable-updater/README.md). The station
 names in these files are curated, and a raw re-fetch with
@@ -90,7 +92,13 @@ The rules for loading timetables are in pure domain code, tested without a
 database. `app.domain.schedule.station_matching` (`StationCatalog`) maps a
 timetable stop name to a station. It tries the exact name first, then the
 curated or learned aliases, then a fuzzy match. Ties go to the station on the
-train's line that is nearest the previous stop.
+train's line that is nearest the previous stop. A fuzzy match, or an alias
+learned from one, must lie within reach of the previous stop: 160 km/h for
+the minutes between the two stops, plus 5 km. Two names that share only a
+common place-name prefix (`Nong Tao`, `Nong Don`) are compared on the rest of
+the name. A halt missing from the station KML therefore stays unresolved and
+shows up in the report. Without these rules it resolved to a namesake
+hundreds of kilometres away.
 `app.domain.schedule.route_binding` binds stops to the stations of the assigned
 route. The SQL repository only loads the catalog and stores the aliases it
 learns.
@@ -120,6 +128,7 @@ uv run python -m app check      # what `make integration` runs against a fresh P
 | `TOPOLOGY_SNAP_DISTANCE_M` | `500` | station-to-track snapping radius |
 | `TOPOLOGY_ROUTE_MATCH_DISTANCE_M` | `25` | route-to-track matching tolerance |
 | `KML_LOCAL_PATH`, `STATIONS_KML_PATH`, `ROUTE_EXTENSIONS_KML_PATH`, `STATION_ALIASES_PATH`, `SCHEDULE_RAW_DIR` | bundled files | source data overrides |
+| `SCHEDULE_LIVE_DIR` | unset | live timetables (the mounted ConfigMap); used instead of `SCHEDULE_RAW_DIR` when it holds `*.json` |
 
 ## Running locally
 
