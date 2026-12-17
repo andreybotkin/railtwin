@@ -63,7 +63,7 @@ In the GitHub repository:
 | Secret `KUBECONFIG` | base64-encoded kubeconfig of a user allowed to manage the `railway` namespace |
 | Secret `DEPLOY_SSH_KEY` | private key of the tunnel-only SSH user (below) |
 | Secret `DEPLOY_SSH_KNOWN_HOSTS` | `ssh-keyscan -t ed25519` lines of every host in `DEPLOY_SSH_HOSTS` |
-| Variable `DEPLOY_SSH_HOSTS` | space-separated `user@host` control-plane nodes, tried in order, e.g. `kube-tunnel@91.98.236.236 kube-tunnel@91.98.28.227` |
+| Secret `DEPLOY_SSH_HOSTS` | space-separated `user@host` control-plane nodes, tried in order, e.g. `kube-tunnel@<node-1> kube-tunnel@<node-2>`; a secret, so the node addresses stay out of logs and settings |
 | Secrets `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | release notifications (optional) |
 
 The Kubernetes API listens only on the private network, so the deploy job
