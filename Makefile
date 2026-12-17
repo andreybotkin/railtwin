@@ -58,6 +58,9 @@ manifests: ## Validate k8s/ (kustomize + kubeconform), shell scripts and workflo
 	@# The timetable updater is applied on its own (k8s/timetable-updater/apply.sh).
 	docker run --rm -v "$(CURDIR)/k8s/timetable-updater:/m:ro" $(KUBECONFORM) -strict -summary \
 		-ignore-missing-schemas -kubernetes-version 1.37.0 /m/cronjob.yaml /m/rbac.yaml /m/networkpolicy.yaml
+	@# So is the release workflow's deploy identity (k8s/ci).
+	docker run --rm -v "$(CURDIR)/k8s/ci:/m:ro" $(KUBECONFORM) -strict -summary \
+		-ignore-missing-schemas -kubernetes-version 1.37.0 /m/github-deployer.yaml
 	docker run --rm -v "$(CURDIR):/mnt:ro" -w /mnt $(SHELLCHECK) deploy.sh scripts/*.sh k8s/*/*.sh
 	docker run --rm -v "$(CURDIR):/repo:ro" -w /repo $(ACTIONLINT)
 
