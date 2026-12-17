@@ -1,0 +1,119 @@
+{
+  "name": "Commuter No. 355",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=355&lang=eng",
+  "notes": [
+    "Commuter service with non-air-conditioned cars. Tickets can be purchased on the day of travel. Runs Bangkok (Hua Lamphong) to Ban Pong on weekdays. On Saturdays, it goes to Suphan Buri instead via Nong Pladuk Junction."
+  ],
+  "timetable": [
+    {
+      "station": "Bangkok (Hua Lamphong)",
+      "arrival": "-",
+      "departure": "16:40"
+    },
+    {
+      "station": "Yommaraj",
+      "arrival": "16:45",
+      "departure": "16:46"
+    },
+    {
+      "station": "Ramathibodi Hospital",
+      "arrival": "16:50",
+      "departure": "16:51"
+    },
+    {
+      "station": "Sam Sen",
+      "arrival": "16:54",
+      "departure": "16:55"
+    },
+    {
+      "station": "Bang Sue Junction",
+      "arrival": "17:02",
+      "departure": "17:03"
+    },
+    {
+      "station": "Bang Bamru",
+      "arrival": "17:20",
+      "departure": "17:21"
+    },
+    {
+      "station": "Taling Chan Junction",
+      "arrival": "17:26",
+      "departure": "17:27"
+    },
+    {
+      "station": "Phuttamonthon Sai 2",
+      "arrival": "17:32",
+      "departure": "17:33"
+    },
+    {
+      "station": "Sala Thammasop",
+      "arrival": "17:35",
+      "departure": "17:36"
+    },
+    {
+      "station": "Sala Ya",
+      "arrival": "17:42",
+      "departure": "17:43"
+    },
+    {
+      "station": "Wat Suwan",
+      "arrival": "17:47",
+      "departure": "17:48"
+    },
+    {
+      "station": "Khlong Maha Sawat",
+      "arrival": "17:51",
+      "departure": "17:52"
+    },
+    {
+      "station": "Wat Ngiu Rai",
+      "arrival": "17:55",
+      "departure": "17:56"
+    },
+    {
+      "station": "Nakhon Chaisi",
+      "arrival": "18:00",
+      "departure": "18:01"
+    },
+    {
+      "station": "Tha Chalaep",
+      "arrival": "18:05",
+      "departure": "18:06"
+    },
+    {
+      "station": "Ton Samrong",
+      "arrival": "18:10",
+      "departure": "18:11"
+    },
+    {
+      "station": "Nakhon Pathom",
+      "arrival": "18:14",
+      "departure": "18:16"
+    },
+    {
+      "station": "Sanam Chandra Palace",
+      "arrival": "18:18",
+      "departure": "18:19"
+    },
+    {
+      "station": "Phrong Madua",
+      "arrival": "18:23",
+      "departure": "18:24"
+    },
+    {
+      "station": "Khlong Bang Tan",
+      "arrival": "18:27",
+      "departure": "18:28"
+    },
+    {
+      "station": "Nong Pla Duk Junction",
+      "arrival": "18:32",
+      "departure": "18:33"
+    },
+    {
+      "station": "Ban Pong",
+      "arrival": "18:40",
+      "departure": "-"
+    }
+  ]
+}

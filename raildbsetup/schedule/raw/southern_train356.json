@@ -1,0 +1,124 @@
+{
+  "name": "Commuter No. 356",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=356&lang=eng",
+  "notes": [
+    "Commuter service with non-air-conditioned cars. Tickets can be purchased on the day of travel. Runs Ban Pong to Bangkok (Hua Lamphong) on weekdays. On Saturdays, it goes from Nong Pladuk Junction to Bangkok (Hua Lamphong). On Sundays, it goes from Suphan Buri to Bangkok (Hua Lamphong) via Nong Pladuk Junction."
+  ],
+  "timetable": [
+    {
+      "station": "Ban Pong",
+      "arrival": "-",
+      "departure": "06:05"
+    },
+    {
+      "station": "Nong Pla Duk Junction",
+      "arrival": "06:12",
+      "departure": "06:13"
+    },
+    {
+      "station": "Khlong Bang Tan",
+      "arrival": "06:18",
+      "departure": "06:19"
+    },
+    {
+      "station": "Phrong Madua",
+      "arrival": "06:23",
+      "departure": "06:24"
+    },
+    {
+      "station": "Sanam Chandra Palace",
+      "arrival": "06:28",
+      "departure": "06:29"
+    },
+    {
+      "station": "Nakhon Pathom",
+      "arrival": "06:32",
+      "departure": "06:33"
+    },
+    {
+      "station": "Ton Samrong",
+      "arrival": "06:37",
+      "departure": "06:38"
+    },
+    {
+      "station": "Tha Chalaep",
+      "arrival": "06:42",
+      "departure": "06:43"
+    },
+    {
+      "station": "Nakhon Chaisi",
+      "arrival": "06:47",
+      "departure": "06:48"
+    },
+    {
+      "station": "Wat Ngiu Rai",
+      "arrival": "06:52",
+      "departure": "06:53"
+    },
+    {
+      "station": "Khlong Maha Sawat",
+      "arrival": "06:57",
+      "departure": "06:58"
+    },
+    {
+      "station": "Wat Suwan",
+      "arrival": "07:02",
+      "departure": "07:03"
+    },
+    {
+      "station": "Sala Ya",
+      "arrival": "07:08",
+      "departure": "07:09"
+    },
+    {
+      "station": "Sala Thammasop",
+      "arrival": "07:13",
+      "departure": "07:14"
+    },
+    {
+      "station": "Phuttamonthon Sai 2",
+      "arrival": "07:17",
+      "departure": "07:18"
+    },
+    {
+      "station": "Taling Chan Junction",
+      "arrival": "07:24",
+      "departure": "07:25"
+    },
+    {
+      "station": "Bang Bamru",
+      "arrival": "07:30",
+      "departure": "07:31"
+    },
+    {
+      "station": "Bang Son",
+      "arrival": "07:40",
+      "departure": "07:41"
+    },
+    {
+      "station": "Bang Sue Junction",
+      "arrival": "07:46",
+      "departure": "07:47"
+    },
+    {
+      "station": "Sam Sen",
+      "arrival": "07:52",
+      "departure": "07:53"
+    },
+    {
+      "station": "Ramathibodi Hospital",
+      "arrival": "07:55",
+      "departure": "07:56"
+    },
+    {
+      "station": "Yommaraj",
+      "arrival": "07:59",
+      "departure": "08:00"
+    },
+    {
+      "station": "Bangkok (Hua Lamphong)",
+      "arrival": "08:05",
+      "departure": "-"
+    }
+  ]
+}

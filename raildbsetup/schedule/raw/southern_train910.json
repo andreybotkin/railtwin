@@ -1,0 +1,71 @@
+{
+  "name": "Excursion No. 910",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=910&lang=eng",
+  "timetable": [
+    {
+      "station": "Nam Tok",
+      "arrival": "-",
+      "departure": "14:25"
+    },
+    {
+      "station": "Wang Pho",
+      "arrival": "14:45",
+      "departure": "14:46"
+    },
+    {
+      "station": "Saphan Tam Krasae",
+      "arrival": "14:54",
+      "departure": "14:55"
+    },
+    {
+      "station": "Saphan Kwae Yai",
+      "arrival": "15:49",
+      "departure": "15:50"
+    },
+    {
+      "station": "Kanchanaburi",
+      "arrival": "15:54",
+      "departure": "16:54"
+    },
+    {
+      "station": "Nong Pla Duk Junction",
+      "arrival": "17:45",
+      "departure": "17:46"
+    },
+    {
+      "station": "Phrong Madua",
+      "arrival": "17:54",
+      "departure": "17:57"
+    },
+    {
+      "station": "Nakhon Pathom",
+      "arrival": "18:03",
+      "departure": "18:04"
+    },
+    {
+      "station": "Sala Ya",
+      "arrival": "18:31",
+      "departure": "18:32"
+    },
+    {
+      "station": "Bang Bamru",
+      "arrival": "18:49",
+      "departure": "18:50"
+    },
+    {
+      "station": "Bang Sue Junction",
+      "arrival": "19:05",
+      "departure": "19:07"
+    },
+    {
+      "station": "Sam Sen",
+      "arrival": "19:13",
+      "departure": "19:15"
+    },
+    {
+      "station": "Bangkok (Hua Lamphong)",
+      "arrival": "19:30",
+      "departure": "-"
+    }
+  ]
+}

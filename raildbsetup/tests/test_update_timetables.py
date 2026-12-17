@@ -247,7 +247,9 @@ def test_local_run_merges_into_output_dir(
     monkeypatch.setattr(
         upd,
         "fetch_upstream",
-        lambda: upd.Upstream(files={"southern_train1.json": _text(retimed)}, probed=1),
+        lambda *_: upd.Upstream(
+            files={"southern_train1.json": _text(retimed)}, probed=1
+        ),
     )
     out = tmp_path / "out"
 
@@ -264,7 +266,7 @@ def test_main_logs_failures_as_json_errors(
 ) -> None:
     (tmp_path / "southern_train1.json").write_text(_text(OLD), encoding="utf-8")
 
-    def outage() -> Any:
+    def outage(*_: Any) -> Any:
         raise OSError("network unreachable")
 
     monkeypatch.setattr(upd, "fetch_upstream", outage)
@@ -400,7 +402,9 @@ def _cluster(
     monkeypatch.setattr(
         upd,
         "fetch_upstream",
-        lambda: upd.Upstream(files={"southern_train1.json": _text(retimed)}, probed=1),
+        lambda *_: upd.Upstream(
+            files={"southern_train1.json": _text(retimed)}, probed=1
+        ),
     )
     monkeypatch.setattr(upd, "importer_validator", lambda: _ok)
     pending = list(loads)
@@ -481,10 +485,163 @@ def test_cluster_run_without_changes_restarts_nothing(
 ) -> None:
     kube, live = _cluster(monkeypatch, [])
     monkeypatch.setattr(
-        upd, "fetch_upstream", lambda: upd.Upstream(files=dict(live), probed=1)
+        upd, "fetch_upstream", lambda *_: upd.Upstream(files=dict(live), probed=1)
     )
 
     assert upd.main([]) == 0
 
     assert kube.restarts == []
     assert _events(capsys)[-1]["event"] == "timetable_update_no_changes"
+
+
+LINE_PAGE = """
+<script>
+  const trains = [
+    { name: "7 DRC (KTW - Chiang Mai)", file: "northern/train7.json" },
+\t\t\t{ name: "201 (Bangkok - Phitsanulok)", file: "northern/train201.json" },
+\t\t\t{ name: "9001", file: 'northern/train9001.json' }
+  ];
+</script>
+"""
+
+
+def test_parse_line_pages_reads_the_index_select() -> None:
+    html = (
+        '<option value="">-- Choose a Line --</option>'
+        '<option value="northern.html">Northern Line</option>'
+        '<option value="mekong.html">Mekong Line</option>'
+        '<option value="northern.html">again</option>'
+    )
+
+    assert upd.parse_line_pages(html) == ["northern", "mekong"]
+
+
+def test_parse_train_files_finds_every_listed_train() -> None:
+    assert upd.parse_train_files(LINE_PAGE) == {
+        ("northern", 7),
+        ("northern", 201),
+        ("northern", 9001),
+    }
+
+
+def _fake_site(
+    monkeypatch: pytest.MonkeyPatch, pages: dict[str, tuple[str | None, str | None]]
+) -> list[str]:
+    asked: list[str] = []
+
+    def get(url: str) -> tuple[str | None, str | None]:
+        asked.append(url)
+        return pages.get(url.removeprefix(upd.BASE_URL + "/"), (None, None))
+
+    monkeypatch.setattr(upd, "_get", get)
+    return asked
+
+
+def test_discover_index_reads_every_line_page(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _fake_site(
+        monkeypatch,
+        {
+            "": ('<option value="northern.html"><option value="mekong.html">', None),
+            "northern.html": (LINE_PAGE, None),
+            "eastern.html": (None, "HTTP 503"),
+        },
+    )
+
+    index = upd.discover_index()
+
+    assert ("northern", 201) in index.trains
+    assert index.lines == ["northern"]
+    assert "mekong" in index.missing
+    assert index.errors == {"eastern": "HTTP 503"}
+
+
+def test_fetch_upstream_asks_for_indexed_known_and_ranged_trains(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(upd, "PROBE_RANGES", {"northern": [(1, 2)]})
+    monkeypatch.setattr(
+        upd,
+        "discover_index",
+        lambda: upd.Index(trains={("northern", 201)}, lines=["northern"]),
+    )
+    asked: list[tuple[str, int]] = []
+
+    def fetch_one(line: str, number: int) -> tuple[str, str | None, str | None]:
+        asked.append((line, number))
+        if number == 2:
+            return f"{line}_train{number}.json", None, "HTTP 500"
+        return f"{line}_train{number}.json", _text(OLD), None
+
+    monkeypatch.setattr(upd, "_fetch_one", fetch_one)
+
+    upstream = upd.fetch_upstream(["southern_train173.json", "README.md"])
+
+    assert sorted(asked) == [
+        ("northern", 1),
+        ("northern", 2),
+        ("northern", 201),
+        ("southern", 173),
+    ]
+    assert upstream.probed == 4
+    assert "northern_train201.json" in upstream.files
+    assert upstream.errors == {"northern_train2.json": "HTTP 500"}
+
+
+def test_fetch_one_treats_404_and_empty_timetables_as_absent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _fake_site(
+        monkeypatch,
+        {
+            "northern/train1.json": (_text(OLD), None),
+            "northern/train2.json": ('{"timetable": []}', None),
+            "northern/train3.json": ("not json", None),
+        },
+    )
+
+    assert upd._fetch_one("northern", 1)[1] == _text(OLD)
+    assert upd._fetch_one("northern", 2)[1:] == (None, None)
+    assert upd._fetch_one("northern", 4)[1:] == (None, None)
+    assert upd._fetch_one("northern", 3)[2].startswith("JSONDecodeError")
+
+
+def test_log_fetch_warns_when_the_index_is_empty(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    upd.log_fetch(upd.Upstream(probed=1, index=upd.Index(errors={"index": "x"})))
+
+    events = _events(capsys)
+    assert [e["event"] for e in events] == [
+        "timetable_index_unavailable",
+        "timetable_fetch_complete",
+    ]
+    assert events[0]["level"] == "warning"
+
+
+def test_fetch_one_strips_revision_dates_from_times(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    annotated = _train(
+        ("Bangkok", "-", "06:00"),
+        ("Ban Pa Wai", "08:05 (13-08-2025)", "08:06"),
+        ("Phitsanulok", "Final Stop", "-"),
+    )
+    _fake_site(monkeypatch, {"northern/train304.json": (_text(annotated), None)})
+
+    text = upd._fetch_one("northern", 304)[1]
+
+    stops = json.loads(text)["timetable"]
+    assert stops[1]["arrival"] == "08:05"
+    assert stops[2]["arrival"] == "Final Stop"
+
+
+def test_importer_validator_reports_a_crash_as_an_error() -> None:
+    validate = upd.importer_validator()
+    broken = _train(("Bangkok", "-", "06:00"), ("Rangsit", "06:xx", "-"))
+
+    errors = validate("northern_train1.json", _text(broken))
+
+    assert errors
+    assert errors[0].startswith("importer failed: ValueError")

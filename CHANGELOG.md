@@ -22,6 +22,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Published images carry an SBOM and build provenance.
 - Frontend `/healthz` endpoint for the container and Kubernetes probes,
   which used to render the whole map page.
+- 51 timetables that the timetable tools never requested: northern
+  ordinary and commuter trains (51/52, 201–212, 301–318, 401–410),
+  northeastern 339–341 and southern 261/262, 351–356, 909–950 and
+  1115–1132. 179 trains in all, up from 128. 41 halts on the northern line
+  that these trains serve were added to the station KML, with coordinates
+  from OpenStreetMap, and four timetable spellings became aliases.
+
+### Fixed
+
+- The timetable tools found trains only inside fixed number ranges, so every
+  train outside them was skipped without a warning, train 201 among them.
+  `update_timetables.py` and `fetch_timetables.py` now read the trains listed
+  on thaitrainguide.com's line pages. They also ask for every train already
+  loaded, and keep the old ranges as a fallback. When the line pages list no
+  trains, the updater logs `timetable_index_unavailable`.
+- The updater strips revision dates that upstream appends to some times
+  (`08:05 (13-08-2025)`). A file that crashes the importer's parser is now
+  rejected as invalid, without aborting the run.
 
 ### Changed
 

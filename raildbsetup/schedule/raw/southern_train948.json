@@ -1,0 +1,29 @@
+{
+  "name": "Special No. 948",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=948&lang=eng",
+  "notes": [
+    "International shuttle train from Padang Besar to Hat Yai Junction on the Thai side of the border. The train consists of 3rd Class carriages. You can only buy tickets at the station up to an hour before departure. Cost is 50 baht. You sit where you like. Thai and Malaysian immigration is done at Padang Besar before you board the train and so allow time for this. During long weekends and other public holidays, there may be many people which could cause the train to depart late."
+  ],
+  "timetable": [
+    {
+      "station": "Padang Besar",
+      "arrival": "-",
+      "departure": "10:15"
+    },
+    {
+      "station": "Padang Besar (Thai)",
+      "arrival": "10:18",
+      "departure": "10:21"
+    },
+    {
+      "station": "Khlong Ngae",
+      "arrival": "10:38",
+      "departure": "10:39"
+    },
+    {
+      "station": "Hat Yai Junction",
+      "arrival": "11:00",
+      "departure": "-"
+    }
+  ]
+}

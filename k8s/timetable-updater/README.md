@@ -25,7 +25,11 @@ exactly when the importer would accept it.
 
 1. Read the live timetables from ConfigMap `railtwin-schedule-raw`. Read the
    last load report from `raildbsetup` at `GET /api/v1/setup/status`.
-2. Download from thaitrainguide.com. Stop without changing anything if:
+2. Download from thaitrainguide.com every train that the line pages
+   (`northern.html`, … linked from the index) list, every train already live,
+   and the old fixed number ranges as a fallback. Times annotated with a
+   revision date (`08:05 (13-08-2025)`) are reduced to the time. Stop without
+   changing anything if:
    - upstream returns fewer than 90 % of the live trains;
    - more than 10 % of the requests fail;
    - more than 10 trains disappear.
@@ -68,6 +72,8 @@ are logged at `level=error`, and the Job ends as failed.
 |---|---|---|
 | `timetable_update_succeeded` | info | new data published and loaded |
 | `timetable_update_no_changes` | info | upstream had nothing new |
+| `timetable_fetch_complete` | info | counts: `indexed` (listed on the line pages), `found`, `errors`, `missing_pages` |
+| `timetable_index_unavailable` | warning | the line pages listed no trains; only known trains and the fixed ranges were fetched |
 | `timetable_upstream_invalid_kept_previous` | warning | upstream timetable invalid, previous version kept |
 | `timetable_upstream_invalid_new_skipped` / `timetable_removed_upstream` / `timetable_upstream_unreachable_kept_previous` | warning | see the event name |
 | `timetable_update_failed` | error | run aborted, nothing published (or an unexpected error) |

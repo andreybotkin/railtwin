@@ -8,7 +8,9 @@ One run:
 
 1. read the timetables live in production from ConfigMap ``railtwin-schedule-raw``
    and the last load report from raildbsetup (``/api/v1/setup/status``);
-2. download every timetable from thaitrainguide.com;
+2. download every timetable from thaitrainguide.com: every train listed on
+   the upstream line pages, every train we already have, and the fixed
+   number ranges as a fallback should the line pages change;
 3. merge: take times and new stops from upstream but keep our station names
    (the repository disambiguates names such as ``Tha Chang South`` that
    upstream publishes ambiguously); keep the previous version of any train
@@ -40,12 +42,13 @@ import argparse
 import difflib
 import json
 import os
+import re
 import ssl
 import sys
 import tempfile
 import time
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -57,7 +60,17 @@ SERVICE = "timetable-updater"
 BASE_URL = "https://www.thaitrainguide.com/timetable"
 USER_AGENT = "railtwin-timetable-updater/1.0 (+https://rthfi.com)"
 
-# Train numbers probed per line; wide on purpose (same as fetch_timetables.py).
+# The index page lists the line pages (``<option value="northern.html">``);
+# each line page lists its trains (``file: "northern/train201.json"``).
+_LINE_PAGE_RE = re.compile(r"""value=["']([a-z]+(?:_[a-z]+)*)\.html["']""")
+_TRAIN_FILE_RE = re.compile(r"""["']([a-z]+(?:_[a-z]+)*)/train(\d+)\.json["']""")
+_FILENAME_RE = re.compile(r"^([a-z]+(?:_[a-z]+)*)_train(\d+)\.json$")
+# Upstream sometimes annotates a time with the date it was revised:
+# "08:05 (13-08-2025)". The importer accepts only the time.
+_ANNOTATED_TIME_RE = re.compile(r"^\s*(\d{1,2}:\d{2})\s*\([^)]*\)\s*$")
+
+# Fallback only: trains are discovered from the line pages. These ranges keep
+# the update working, for the trains they cover, if the pages change format.
 PROBE_RANGES: dict[str, list[tuple[int, int]]] = {
     "northern": [(1, 50), (101, 170)],
     "northeastern": [(1, 90), (101, 250), (400, 460)],
@@ -104,45 +117,137 @@ def log(level: str, event: str, **fields: Any) -> None:
 # ──────────────────────────────────────────────────────────────────────────── #
 
 
+Target = tuple[str, int]  # (line, train number)
+
+
+@dataclass
+class Index:
+    """Trains listed on the upstream line pages."""
+
+    trains: set[Target] = field(default_factory=set)
+    lines: list[str] = field(default_factory=list)  # line pages read
+    missing: list[str] = field(default_factory=list)  # line pages answering 404
+    errors: dict[str, str] = field(default_factory=dict)  # page -> reason
+
+    def summary(self) -> dict[str, Any]:
+        return {
+            "indexed": len(self.trains),
+            "lines": self.lines,
+            "missing_pages": self.missing,
+            "page_errors": self.errors,
+        }
+
+
 @dataclass
 class Upstream:
     files: dict[str, str] = field(default_factory=dict)  # filename -> JSON text
     errors: dict[str, str] = field(default_factory=dict)  # filename -> reason
     probed: int = 0
+    index: Index = field(default_factory=Index)
 
 
-def _fetch_one(line: str, number: int) -> tuple[str, str | None, str | None]:
-    """Return (filename, text or None if absent, error or None)."""
-    filename = f"{line}_train{number}.json"
-    url = f"{BASE_URL}/{line}/train{number}.json"
+def _get(url: str) -> tuple[str | None, str | None]:
+    """Return (body or None if 404, error or None), retrying transient failures."""
     last_error = ""
     for attempt in range(FETCH_ATTEMPTS):
         req = request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310
         try:
             with request.urlopen(req, timeout=FETCH_TIMEOUT_S) as resp:  # noqa: S310
-                raw = json.loads(resp.read().decode("utf-8"))
+                return resp.read().decode("utf-8"), None
         except error.HTTPError as exc:
             if exc.code == 404:
-                return filename, None, None
+                return None, None
             last_error = f"HTTP {exc.code}"
         except (OSError, ValueError) as exc:
             last_error = f"{type(exc).__name__}: {exc}"
-        else:
-            if not isinstance(raw, dict) or not raw.get("timetable"):
-                return filename, None, None
-            return filename, json.dumps(raw, ensure_ascii=False, indent=2) + "\n", None
         time.sleep(2**attempt)
-    return filename, None, last_error
+    return None, last_error
 
 
-def fetch_upstream() -> Upstream:
-    targets = [
+def _fetch_one(line: str, number: int) -> tuple[str, str | None, str | None]:
+    """Return (filename, text or None if absent, error or None)."""
+    filename = f"{line}_train{number}.json"
+    body, err = _get(f"{BASE_URL}/{line}/train{number}.json")
+    if body is None:
+        return filename, None, err
+    try:
+        raw = json.loads(body)
+    except ValueError as exc:
+        return filename, None, f"{type(exc).__name__}: {exc}"
+    if not isinstance(raw, dict) or not raw.get("timetable"):
+        return filename, None, None
+    normalize_times(raw)
+    return filename, json.dumps(raw, ensure_ascii=False, indent=2) + "\n", None
+
+
+def normalize_times(train: dict[str, Any]) -> None:
+    """Strip revision-date notes from stop times, in place."""
+    for stop in train.get("timetable", []):
+        if not isinstance(stop, dict):
+            continue
+        for key in ("arrival", "departure"):
+            value = stop.get(key)
+            if isinstance(value, str) and (m := _ANNOTATED_TIME_RE.match(value)):
+                stop[key] = m.group(1)
+
+
+def parse_line_pages(index_html: str) -> list[str]:
+    """Line page names (``northern``) linked from the upstream index page."""
+    return list(dict.fromkeys(_LINE_PAGE_RE.findall(index_html)))
+
+
+def parse_train_files(line_html: str) -> set[Target]:
+    """Trains a line page lists, as (line, number)."""
+    return {(line, int(n)) for line, n in _TRAIN_FILE_RE.findall(line_html)}
+
+
+def discover_index() -> Index:
+    """Read the upstream line pages; a failure here is logged, not fatal."""
+    index = Index()
+    body, err = _get(f"{BASE_URL}/")
+    if err is not None:
+        index.errors["index"] = err
+    pages = list(dict.fromkeys([*parse_line_pages(body or ""), *PROBE_RANGES]))
+    for page in pages:
+        body, err = _get(f"{BASE_URL}/{page}.html")
+        if err is not None:
+            index.errors[page] = err
+        elif body is None:
+            index.missing.append(page)
+        else:
+            index.lines.append(page)
+            index.trains |= parse_train_files(body)
+    return index
+
+
+def _probe_targets() -> set[Target]:
+    return {
         (line, n)
         for line, ranges in PROBE_RANGES.items()
         for lo, hi in ranges
         for n in range(lo, hi + 1)
-    ]
-    result = Upstream(probed=len(targets))
+    }
+
+
+def _known_targets(filenames: Iterable[str]) -> set[Target]:
+    targets: set[Target] = set()
+    for name in filenames:
+        m = _FILENAME_RE.match(name)
+        if m:
+            targets.add((m.group(1), int(m.group(2))))
+    return targets
+
+
+def fetch_upstream(known: Iterable[str] = ()) -> Upstream:
+    """Download every train upstream lists, every ``known`` file and the ranges.
+
+    ``known`` are the filenames we already have: a train is dropped only when
+    upstream answers 404 for it, so every one of them must be asked for even
+    when the line pages no longer list it.
+    """
+    index = discover_index()
+    targets = sorted(index.trains | _probe_targets() | _known_targets(known))
+    result = Upstream(probed=len(targets), index=index)
     with ThreadPoolExecutor(max_workers=FETCH_WORKERS) as pool:
         for filename, text, err in pool.map(lambda t: _fetch_one(*t), targets):
             if text is not None:
@@ -150,6 +255,26 @@ def fetch_upstream() -> Upstream:
             elif err is not None:
                 result.errors[filename] = err
     return result
+
+
+def log_fetch(upstream: Upstream) -> None:
+    index = upstream.index
+    if not index.trains:
+        log(
+            "warning",
+            "timetable_index_unavailable",
+            reason="no trains found on the upstream line pages; "
+            "new trains outside the fixed ranges will be missed",
+            **index.summary(),
+        )
+    log(
+        "info",
+        "timetable_fetch_complete",
+        found=len(upstream.files),
+        errors=len(upstream.errors),
+        probed=upstream.probed,
+        **index.summary(),
+    )
 
 
 # ──────────────────────────────────────────────────────────────────────────── #
@@ -339,7 +464,10 @@ def importer_validator() -> Validator:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / filename
             path.write_text(text, encoding="utf-8")
-            train = _parse_raw_file(path)
+            try:
+                train = _parse_raw_file(path)
+            except Exception as exc:  # one malformed file must not end the run
+                return [f"importer failed: {type(exc).__name__}: {exc}"]
         if train is None:
             return ["importer could not parse the file"]
         return train.validate()
@@ -559,13 +687,8 @@ def run_local(args: argparse.Namespace) -> int:
     current = {
         p.name: p.read_text(encoding="utf-8") for p in args.local_dir.glob("*.json")
     }
-    upstream = fetch_upstream()
-    log(
-        "info",
-        "timetable_fetch_complete",
-        found=len(upstream.files),
-        errors=len(upstream.errors),
-    )
+    upstream = fetch_upstream(current)
+    log_fetch(upstream)
     check_upstream(current, upstream)
     result = merge(current, upstream, importer_validator())
     check_merge(result)
@@ -589,13 +712,8 @@ def run_cluster(args: argparse.Namespace) -> int:
             "raildbsetup is not idle, refusing to update", status=baseline
         )
 
-    upstream = fetch_upstream()
-    log(
-        "info",
-        "timetable_fetch_complete",
-        found=len(upstream.files),
-        errors=len(upstream.errors),
-    )
+    upstream = fetch_upstream(current)
+    log_fetch(upstream)
     check_upstream(current, upstream)
     result = merge(current, upstream, importer_validator())
     check_merge(result)

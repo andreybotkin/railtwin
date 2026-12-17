@@ -1,0 +1,61 @@
+{
+  "name": "Commuter No. 1124",
+  "timetable": [
+    {
+      "station": "Nakhon Pathom",
+      "arrival": "-",
+      "departure": "07:30"
+    },
+    {
+      "station": "Ton Samrong",
+      "arrival": "07:34",
+      "departure": "07:35"
+    },
+    {
+      "station": "Nakhon Chaisi",
+      "arrival": "07:44",
+      "departure": "07:45"
+    },
+    {
+      "station": "Wat Ngiu Rai",
+      "arrival": "07:50",
+      "departure": "07:51"
+    },
+    {
+      "station": "Wat Suwan",
+      "arrival": "07:58",
+      "departure": "07:59"
+    },
+    {
+      "station": "Sala Ya",
+      "arrival": "08:05",
+      "departure": "08:06"
+    },
+    {
+      "station": "Sala Thammasop",
+      "arrival": "08:12",
+      "departure": "08:13"
+    },
+    {
+      "station": "Phuttamonthon Sai 2",
+      "arrival": "08:16",
+      "departure": "08:17"
+    },
+    {
+      "station": "Taling Chan Junction",
+      "arrival": "08:23",
+      "departure": "08:24"
+    },
+    {
+      "station": "Jaran Sanitwong",
+      "arrival": "08:31",
+      "departure": "08:32"
+    },
+    {
+      "station": "Thon Buri",
+      "arrival": "08:35",
+      "departure": "-"
+    }
+  ],
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=1124&lang=eng"
+}

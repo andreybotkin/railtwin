@@ -1,0 +1,211 @@
+{
+  "name": "Local No. 402",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=402&lang=eng",
+  "notes": [
+    "Local service with frequent stops.",
+    "Tickets available on the day of travel.",
+    "Runs Phitsanulok to Lop Buri."
+  ],
+  "timetable": [
+    {
+      "station": "Phitsanulok",
+      "arrival": "-",
+      "departure": "14:10"
+    },
+    {
+      "station": "Bung Phra",
+      "arrival": "14:15",
+      "departure": "14:16"
+    },
+    {
+      "station": "Ban Mai",
+      "arrival": "14:22",
+      "departure": "14:23"
+    },
+    {
+      "station": "Mae Thiap",
+      "arrival": "14:30",
+      "departure": "14:31"
+    },
+    {
+      "station": "Bang Krathum",
+      "arrival": "14:35",
+      "departure": "14:36"
+    },
+    {
+      "station": "Tha Lo",
+      "arrival": "14:43",
+      "departure": "14:44"
+    },
+    {
+      "station": "Phichit",
+      "arrival": "14:50",
+      "departure": "14:51"
+    },
+    {
+      "station": "Wang Krot",
+      "arrival": "14:58",
+      "departure": "14:59"
+    },
+    {
+      "station": "Hua Dong",
+      "arrival": "15:05",
+      "departure": "15:06"
+    },
+    {
+      "station": "Huai Ket",
+      "arrival": "15:13",
+      "departure": "15:14"
+    },
+    {
+      "station": "Taphan Hin",
+      "arrival": "15:19",
+      "departure": "15:20"
+    },
+    {
+      "station": "Dong Takhop",
+      "arrival": "15:27",
+      "departure": "15:28"
+    },
+    {
+      "station": "Ho Krai",
+      "arrival": "15:34",
+      "departure": "15:35"
+    },
+    {
+      "station": "Bang Mun Nak",
+      "arrival": "15:41",
+      "departure": "15:42"
+    },
+    {
+      "station": "Wang Krang",
+      "arrival": "15:48",
+      "departure": "15:49"
+    },
+    {
+      "station": "Chumsaeng",
+      "arrival": "15:57",
+      "departure": "16:04"
+    },
+    {
+      "station": "Khlong Pla Kot",
+      "arrival": "16:12",
+      "departure": "16:13"
+    },
+    {
+      "station": "Thap Krit",
+      "arrival": "16:19",
+      "departure": "16:20"
+    },
+    {
+      "station": "Bueng Boraphet",
+      "arrival": "16:26",
+      "departure": "16:27"
+    },
+    {
+      "station": "Pak Nam Pho",
+      "arrival": "16:33",
+      "departure": "16:36"
+    },
+    {
+      "station": "Nakhon Sawan",
+      "arrival": "16:45",
+      "departure": "16:46"
+    },
+    {
+      "station": "Khao Thong",
+      "arrival": "16:55",
+      "departure": "16:56"
+    },
+    {
+      "station": "Noen Makok",
+      "arrival": "17:04",
+      "departure": "17:05"
+    },
+    {
+      "station": "Hua Ngiu",
+      "arrival": "17:12",
+      "departure": "17:13"
+    },
+    {
+      "station": "Nong Pho",
+      "arrival": "17:18",
+      "departure": "17:19"
+    },
+    {
+      "station": "Hua Wai",
+      "arrival": "17:26",
+      "departure": "17:27"
+    },
+    {
+      "station": "Dong Maku",
+      "arrival": "17:32",
+      "departure": "17:33"
+    },
+    {
+      "station": "Ban Takhli",
+      "arrival": "17:38",
+      "departure": "17:39"
+    },
+    {
+      "station": "Phon Thong",
+      "arrival": "17:43",
+      "departure": "17:44"
+    },
+    {
+      "station": "Chong Khae",
+      "arrival": "17:52",
+      "departure": "17:53"
+    },
+    {
+      "station": "Ban Khok Kwaow",
+      "arrival": "17:57",
+      "departure": "17:58"
+    },
+    {
+      "station": "Chansen",
+      "arrival": "18:01",
+      "departure": "18:02"
+    },
+    {
+      "station": "Phai Yai",
+      "arrival": "18:07",
+      "departure": "18:08"
+    },
+    {
+      "station": "Huai Kaeo",
+      "arrival": "18:13",
+      "departure": "18:14"
+    },
+    {
+      "station": "Ban Mi",
+      "arrival": "18:19",
+      "departure": "18:20"
+    },
+    {
+      "station": "Nong Sai Khao",
+      "arrival": "18:26",
+      "departure": "18:27"
+    },
+    {
+      "station": "Nong Tao",
+      "arrival": "18:32",
+      "departure": "18:33"
+    },
+    {
+      "station": "Khok Kathiam",
+      "arrival": "18:38",
+      "departure": "18:39"
+    },
+    {
+      "station": "Tha Khae",
+      "arrival": "18:45",
+      "departure": "18:46"
+    },
+    {
+      "station": "Lop Buri",
+      "arrival": "18:50",
+      "departure": "-"
+    }
+  ]
+}

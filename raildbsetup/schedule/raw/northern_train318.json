@@ -1,0 +1,140 @@
+{
+  "name": "Commuter No. 318",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=318&lang=eng",
+  "frequency": "weekdays",
+  "notes": [
+    "This is a weekday commuter service that runs between Lop Buri and Bangkok (Hua Lamphong). It doesn't run on public holidays or weekends. It is a diesel railcar with 3rd Class seats. You cannot buy tickets online or in advance. You can only buy at the station shortly before departure."
+  ],
+  "timetable": [
+    {
+      "station": "Lop Buri",
+      "arrival": "-",
+      "departure": "06:00"
+    },
+    {
+      "station": "Ban Pa Wai",
+      "arrival": "06:05",
+      "departure": "06:06"
+    },
+    {
+      "station": "Ban Klap Junction",
+      "arrival": "06:11",
+      "departure": "06:12"
+    },
+    {
+      "station": "Nong Don",
+      "arrival": "06:16",
+      "departure": "06:17"
+    },
+    {
+      "station": "Ban Mo",
+      "arrival": "06:23",
+      "departure": "06:24"
+    },
+    {
+      "station": "Tha Rua",
+      "arrival": "06:29",
+      "departure": "06:30"
+    },
+    {
+      "station": "Ban Plug Rad",
+      "arrival": "06:33",
+      "departure": "06:34"
+    },
+    {
+      "station": "Nong Wiwat",
+      "arrival": "06:36",
+      "departure": "06:37"
+    },
+    {
+      "station": "Don Yha Nang",
+      "arrival": "06:40",
+      "departure": "06:41"
+    },
+    {
+      "station": "Ban Phachi Junction",
+      "arrival": "06:44",
+      "departure": "06:46"
+    },
+    {
+      "station": "Phra Kaeo",
+      "arrival": "06:52",
+      "departure": "06:53"
+    },
+    {
+      "station": "Ban Don Klang",
+      "arrival": "06:56",
+      "departure": "06:57"
+    },
+    {
+      "station": "Map Phra Chan",
+      "arrival": "07:00",
+      "departure": "07:01"
+    },
+    {
+      "station": "Ayutthaya",
+      "arrival": "07:08",
+      "departure": "07:10"
+    },
+    {
+      "station": "Bang Pa-in",
+      "arrival": "07:19",
+      "departure": "07:20"
+    },
+    {
+      "station": "Khlong Phutsa",
+      "arrival": "07:25",
+      "departure": "07:26"
+    },
+    {
+      "station": "Chiang Rak Noi",
+      "arrival": "07:31",
+      "departure": "07:32"
+    },
+    {
+      "station": "Thammasat University",
+      "arrival": "07:37",
+      "departure": "07:38"
+    },
+    {
+      "station": "Chiang Rak",
+      "arrival": "07:41",
+      "departure": "07:42"
+    },
+    {
+      "station": "Rangsit",
+      "arrival": "07:48",
+      "departure": "07:51"
+    },
+    {
+      "station": "Don Mueang",
+      "arrival": "08:00",
+      "departure": "08:02"
+    },
+    {
+      "station": "Bang Sue Junction",
+      "arrival": "08:27",
+      "departure": "08:29"
+    },
+    {
+      "station": "Sam Sen",
+      "arrival": "08:35",
+      "departure": "08:36"
+    },
+    {
+      "station": "Ramathibodi Hospital",
+      "arrival": "08:39",
+      "departure": "08:40"
+    },
+    {
+      "station": "Yommaraj",
+      "arrival": "08:43",
+      "departure": "08:44"
+    },
+    {
+      "station": "Bangkok (Hua Lamphong)",
+      "arrival": "08:50",
+      "departure": "-"
+    }
+  ]
+}

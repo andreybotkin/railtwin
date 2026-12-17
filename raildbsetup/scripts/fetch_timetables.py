@@ -8,9 +8,12 @@ Offline data tool; the import itself is ``python -m app schedules``. Usage::
 
     uv run scripts/fetch_timetables.py --raw-dir schedule/raw
 
-The script probes https://www.thaitrainguide.com/timetable/{line}/train{N}.json
-for N in 1..999 across five rail lines, downloads found JSON files, converts
-them to the internal timetable format and writes a single schedules_seed.json.
+The script reads the trains listed on the upstream line pages
+(https://www.thaitrainguide.com/timetable/{line}.html), adds the fixed probe
+ranges below as a fallback, downloads
+https://www.thaitrainguide.com/timetable/{line}/train{N}.json for each,
+converts them to the internal timetable format and writes a single
+schedules_seed.json.
 """
 
 from __future__ import annotations
@@ -28,7 +31,12 @@ BASE_URL = "https://www.thaitrainguide.com/timetable"
 
 LINES = ["northern", "northeastern", "southern", "eastern", "western"]
 
-# Probe ranges known to contain trains per line (wide → avoids missing any)
+# Line pages list every train (``file: "northern/train201.json"``); the index
+# page links the line pages (``<option value="northern.html">``).
+_LINE_PAGE_RE = re.compile(r"""value=["']([a-z]+(?:_[a-z]+)*)\.html["']""")
+_TRAIN_FILE_RE = re.compile(r"""["']([a-z]+(?:_[a-z]+)*)/train(\d+)\.json["']""")
+
+# Fallback only: the trains are discovered from the line pages.
 PROBE_RANGES: dict[str, list[tuple[int, int]]] = {
     "northern": [(1, 50), (101, 170)],
     "northeastern": [(1, 90), (101, 250), (400, 460)],
@@ -201,17 +209,41 @@ async def _fetch_train(
     return _convert(line, number, raw)
 
 
+async def _get_text(session: aiohttp.ClientSession, url: str) -> str:
+    try:
+        async with session.get(
+            url, timeout=aiohttp.ClientTimeout(total=TIMEOUT)
+        ) as resp:
+            return await resp.text() if resp.status == 200 else ""
+    except Exception:
+        return ""
+
+
+async def _discover(session: aiohttp.ClientSession) -> dict[str, set[int]]:
+    """Train numbers per line, as listed on the upstream line pages."""
+    index = await _get_text(session, f"{BASE_URL}/")
+    pages = dict.fromkeys([*_LINE_PAGE_RE.findall(index), *LINES])
+    found: dict[str, set[int]] = {}
+    for page in pages:
+        html = await _get_text(session, f"{BASE_URL}/{page}.html")
+        for line, number in _TRAIN_FILE_RE.findall(html):
+            found.setdefault(line, set()).add(int(number))
+    return found
+
+
 async def _fetch_line(
     session: aiohttp.ClientSession,
     sem: asyncio.Semaphore,
     line: str,
     raw_dir: Path | None,
     verbose: bool,
+    listed: set[int] | None = None,
 ) -> list[dict]:
     ranges = PROBE_RANGES.get(line, [(1, 100)])
-    numbers = []
+    wanted = set(listed or ())
     for lo, hi in ranges:
-        numbers.extend(range(lo, hi + 1))
+        wanted.update(range(lo, hi + 1))
+    numbers = sorted(wanted)
 
     found: list[dict] = []
     total = len(numbers)
@@ -266,10 +298,15 @@ async def run(
         async with aiohttp.ClientSession(
             headers=headers, connector=connector
         ) as session:
-            for line in LINES:
+            listed = await _discover(session)
+            if verbose:
+                print(f"Line pages list {sum(map(len, listed.values()))} trains")
+            for line in dict.fromkeys([*LINES, *listed]):
                 if verbose:
                     print(f"\n[{line.upper()}]")
-                trains = await _fetch_line(session, sem, line, raw_dir, verbose)
+                trains = await _fetch_line(
+                    session, sem, line, raw_dir, verbose, listed.get(line)
+                )
                 all_trains.extend(trains)
                 if verbose:
                     print(f"  → {len(trains)} trains found")

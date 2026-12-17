@@ -1,0 +1,134 @@
+{
+  "name": "Commuter No. 339",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=339&lang=eng",
+  "notes": [
+    "Commuter service from Kaeng Khoi Junction to Bangkok (Hua Lamphong). This train only operates from Mondays to Fridays."
+  ],
+  "timetable": [
+    {
+      "station": "Bangkok (Hua Lamphong)",
+      "arrival": "-",
+      "departure": "05:05"
+    },
+    {
+      "station": "Sam Sen",
+      "arrival": "05:17",
+      "departure": "05:18"
+    },
+    {
+      "station": "Bang Sue Junction",
+      "arrival": "05:24",
+      "departure": "05:26"
+    },
+    {
+      "station": "Don Mueang",
+      "arrival": "05:50",
+      "departure": "05:52"
+    },
+    {
+      "station": "Rangsit",
+      "arrival": "06:02",
+      "departure": "06:03"
+    },
+    {
+      "station": "Chiang Rak",
+      "arrival": "06:08",
+      "departure": "06:09"
+    },
+    {
+      "station": "Thammasat University",
+      "arrival": "06:11",
+      "departure": "06:12"
+    },
+    {
+      "station": "Nava Nakhon",
+      "arrival": "06:16",
+      "departure": "06:17"
+    },
+    {
+      "station": "Chiang Rak Noi",
+      "arrival": "06:19",
+      "departure": "06:20"
+    },
+    {
+      "station": "Khlong Phutsa",
+      "arrival": "06:25",
+      "departure": "06:26"
+    },
+    {
+      "station": "Bang Pa-in",
+      "arrival": "06:32",
+      "departure": "06:33"
+    },
+    {
+      "station": "Ban Pho",
+      "arrival": "06:36",
+      "departure": "06:37"
+    },
+    {
+      "station": "Ayutthaya",
+      "arrival": "06:44",
+      "departure": "06:45"
+    },
+    {
+      "station": "Ban Ma",
+      "arrival": "06:50",
+      "departure": "06:51"
+    },
+    {
+      "station": "Map Phra Chan",
+      "arrival": "06:54",
+      "departure": "06:55"
+    },
+    {
+      "station": "Ban Don Klang",
+      "arrival": "06:58",
+      "departure": "06:59"
+    },
+    {
+      "station": "Phra Kaeo",
+      "arrival": "07:02",
+      "departure": "07:03"
+    },
+    {
+      "station": "Ban Phachi Junction",
+      "arrival": "07:10",
+      "departure": "07:24"
+    },
+    {
+      "station": "Nong Kuai",
+      "arrival": "07:29",
+      "departure": "07:30"
+    },
+    {
+      "station": "Nong Saeng",
+      "arrival": "07:33",
+      "departure": "07:34"
+    },
+    {
+      "station": "Nong Sida",
+      "arrival": "07:39",
+      "departure": "07:40"
+    },
+    {
+      "station": "Ban Pokpaek",
+      "arrival": "07:44",
+      "departure": "07:45"
+    },
+    {
+      "station": "Saraburi",
+      "arrival": "07:51",
+      "departure": "07:52"
+    },
+    {
+      "station": "Nong Bua",
+      "arrival": "07:58",
+      "departure": "07:59"
+    },
+    {
+      "station": "Kaeng Khoi Junction",
+      "arrival": "08:05",
+      "departure": "-"
+    }
+  ]
+}

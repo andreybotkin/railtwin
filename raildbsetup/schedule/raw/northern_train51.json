@@ -1,0 +1,145 @@
+{
+  "name": "Express No. 51",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=51&lang=eng",
+  "badge": "sleeper",
+  "distance": "744",
+  "type": "Locomotive",
+  "prices": [
+    {
+      "class": "2nd",
+      "min": 728,
+      "max": 798
+    },
+    {
+      "class": "2nd",
+      "subtype": "fan",
+      "min": 428,
+      "max": 428
+    },
+    {
+      "class": "3rd",
+      "subtype": "fan",
+      "min": 270,
+      "max": 270
+    }
+  ],
+  "prices_note": "Prices are for the full route and vary by seat type.",
+  "prices_url": "../farecalculator.html",
+  "facilities": {
+    "classes": [
+      "2nd",
+      "3rd"
+    ],
+    "climate": "mixed",
+    "seating": [
+      "seats, sleeper-beds"
+    ],
+    "dining": true,
+    "luggage": true
+  },
+  "notes": [
+    "An Express overnight service with air-conditioned sleeping cars, running from Bangkok (Krung Thep Aphiwat Central Terminal) to Chiang Mai. This mixed train offers open-plan 2nd Class air-conditioned sleeper carriages with individual berths and privacy curtains, along with 2nd and 3rd Class seated cars with fans and open windows for budget travellers, and there are no 1st Class cabins on this service. Bedding is provided in the sleeper cars, though power outlets are limited and not guaranteed for each berth, so bringing a power bank is recommended. Toilets are typically a mix of Western and squat styles. A dining car serves hot meals and drinks during the journey. As the last sleeper train to depart Bangkok, it is popular with travellers who want to wake up to scenic morning views, as the train passes through some of the most beautiful sections of Northern Thailand at sunrise before arriving in Chiang Mai around midday. Advance booking is recommended, especially during busy travel periods."
+  ],
+  "timetable": [
+    {
+      "station": "Bangkok (Krung Thep Aphiwat)",
+      "arrival": "-",
+      "departure": "22:30"
+    },
+    {
+      "station": "Don Mueang",
+      "arrival": "22:45",
+      "departure": "22:47"
+    },
+    {
+      "station": "Rangsit",
+      "arrival": "22:58",
+      "departure": "22:59"
+    },
+    {
+      "station": "Ayutthaya",
+      "arrival": "23:36",
+      "departure": "23:38"
+    },
+    {
+      "station": "Lop Buri 2 (Tha Wung)",
+      "arrival": "00:36",
+      "departure": "00:38"
+    },
+    {
+      "station": "Nakhon Sawan",
+      "arrival": "02:17",
+      "departure": "02:20"
+    },
+    {
+      "station": "Taphan Hin",
+      "arrival": "03:29",
+      "departure": "03:30"
+    },
+    {
+      "station": "Phichit",
+      "arrival": "03:53",
+      "departure": "03:54"
+    },
+    {
+      "station": "Phitsanulok",
+      "arrival": "04:28",
+      "departure": "04:30"
+    },
+    {
+      "station": "Nong Tom",
+      "arrival": "04:58",
+      "departure": "04:59"
+    },
+    {
+      "station": "Phichai",
+      "arrival": "05:20",
+      "departure": "05:21"
+    },
+    {
+      "station": "Uttaradit",
+      "arrival": "05:51",
+      "departure": "05:54"
+    },
+    {
+      "station": "Sila At",
+      "arrival": "05:58",
+      "departure": "06:08"
+    },
+    {
+      "station": "Den Chai",
+      "arrival": "07:01",
+      "departure": "07:04"
+    },
+    {
+      "station": "Ban Pin",
+      "arrival": "07:37",
+      "departure": "07:38"
+    },
+    {
+      "station": "Mae Mo",
+      "arrival": "08:38",
+      "departure": "08:39"
+    },
+    {
+      "station": "Nakhon Lampang",
+      "arrival": "09:21",
+      "departure": "09:31"
+    },
+    {
+      "station": "Khun Tan",
+      "arrival": "10:28",
+      "departure": "10:29"
+    },
+    {
+      "station": "Lamphun",
+      "arrival": "11:15",
+      "departure": "11:16"
+    },
+    {
+      "station": "Chiang Mai",
+      "arrival": "11:40",
+      "departure": "-"
+    }
+  ]
+}
