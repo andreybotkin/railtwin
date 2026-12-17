@@ -33,6 +33,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ordinary and commuter trains use. Long-distance trains keep the bypass
   route via Lop Buri 2 (Tha Wung).
 
+- raildbsetup reads timetables from `SCHEDULE_LIVE_DIR` (ConfigMap
+  `railtwin-schedule-raw` in production) and falls back to the bundled copy.
+  `schedules`, `plans` and `all` log a `setup_report` line with the load
+  results.
+
 ### Fixed
 
 - The timetable tools found trains only inside fixed number ranges, so every
@@ -57,6 +62,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rejected as invalid, without aborting the run.
 
 ### Changed
+
+- The `timetable-updater` CronJob is ported to the 2.x layout and no longer
+  suspended. It reloads through a `raildbsetup` Job with the live ConfigMap
+  mounted, reads the `setup_report` from the Job log, keeps the last report
+  as the ConfigMap annotation `railtwin.io/load-report`, and on a regression
+  restores the previous data and reloads again. Simulation workers follow
+  the reference-data generation, so nothing is restarted. deploy.sh and
+  `apply.sh` create the ConfigMap when it is missing; `apply.sh --reseed`
+  replaces it with the repository copy.
 
 - Images are built only in GitHub Actions and deployed as `:latest` from GHCR
   with `imagePullPolicy: Always`; `deploy.sh --tag <sha>` remains the
