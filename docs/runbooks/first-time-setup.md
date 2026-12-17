@@ -60,7 +60,7 @@ In the GitHub repository:
 | Setting | Value |
 |---|---|
 | Environment `production` | add required reviewers if releases should be approved |
-| Secret `KUBECONFIG` | base64-encoded kubeconfig of a user allowed to manage the `railway` namespace |
+| Secret `KUBECONFIG` | base64-encoded kubeconfig of the `github-deployer` ServiceAccount (below); its server address is replaced by the tunnel |
 | Secret `DEPLOY_SSH_KEY` | private key of the tunnel-only SSH user (below) |
 | Secret `DEPLOY_SSH_KNOWN_HOSTS` | `ssh-keyscan -t ed25519` lines of every host in `DEPLOY_SSH_HOSTS` |
 | Secret `DEPLOY_SSH_HOSTS` | space-separated `user@host` control-plane nodes, tried in order, e.g. `kube-tunnel@<node-1> kube-tunnel@<node-2>`; a secret, so the node addresses stay out of logs and settings |
@@ -86,6 +86,27 @@ Generate the key once with `ssh-keygen -t ed25519 -N '' -C github-deploy -f depl
 store `deploy_key` as `DEPLOY_SSH_KEY`, and delete the local copy. sshd must
 allow TCP forwarding for the user (the Ubuntu default) and port 22 must stay
 reachable from GitHub's runners.
+
+The deploy job authenticates as ServiceAccount `github-deployer`
+([`k8s/ci/github-deployer.yaml`](../../k8s/ci/github-deployer.yaml)): the
+`admin` role in `railway`, Traefik middlewares, and get/patch on the
+namespace itself, nothing cluster-wide. As a cluster admin, on a node:
+
+```bash
+kubectl apply -f k8s/ci/github-deployer.yaml
+token="$(kubectl -n railway get secret github-deployer-token -o jsonpath='{.data.token}' | base64 -d)"
+ca="$(kubectl config view --raw -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')"
+cat > github-deployer.kubeconfig <<EOF
+apiVersion: v1
+kind: Config
+clusters: [{name: railtwin, cluster: {server: "https://127.0.0.1:16443", certificate-authority-data: "$ca"}}]
+users: [{name: github-deployer, user: {token: "$token"}}]
+contexts: [{name: railtwin, context: {cluster: railtwin, user: github-deployer, namespace: railway}}]
+current-context: railtwin
+EOF
+base64 -w0 github-deployer.kubeconfig | gh secret set KUBECONFIG
+shred -u github-deployer.kubeconfig
+```
 
 From then on every push to `main` runs CI, builds and scans the images, and
 deploys the commit.

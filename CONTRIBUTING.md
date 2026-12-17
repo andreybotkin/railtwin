@@ -22,14 +22,16 @@ Requirements: [uv](https://docs.astral.sh/uv/) ≥ 0.13 (it installs Python
    from behaviour changes.
 3. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/):
    `feat(gateway): send deltas per viewport`.
-4. Run `make check-all` locally, then open a pull request. CI must be
-   green; `main` deploys on merge.
+4. Run `make check-all` locally, then open a pull request. Pull requests
+   run no CI: the local run is the gate. On merge, `main` runs CI once more
+   and deploys only if it passes.
 
 ### Local first, CI second
 
-GitHub Actions minutes are a budget, so CI runs only the gate that protects
-`main` (`make check`, in two jobs). The slower checks are your
-responsibility before you open a pull request:
+GitHub Actions minutes are a budget, so CI runs only on `main`, as the
+first step of a release (`make check` and the frontend checks, in one job).
+Branches and pull requests run nothing; every check is your responsibility
+before you open a pull request, the slower ones included:
 
 | Check | Command | Why it is local |
 |---|---|---|
@@ -37,7 +39,8 @@ responsibility before you open a pull request:
 | Frontend production build | `make frontend-build` | `release.yml` builds it anyway, inside the image |
 | Image builds | `docker compose build` | images are built once, on `main`, and pushed to GHCR |
 
-Pull requests that change only documentation do not run CI.
+Pushes to `main` that change only documentation do not release. CodeQL runs
+weekly and on demand.
 
 ## Standards
 

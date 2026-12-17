@@ -1,41 +1,30 @@
-# Quality gate for every pull request; release.yml also calls it before any
-# image is built.
+# Quality gate of `main`: release.yml calls it before any image is built.
+# Branches and pull requests run no CI; contributors run `make check`
+# locally (see CONTRIBUTING.md).
 #
-# GitHub Actions minutes are a budget, so this workflow runs only the checks
-# that guard `main`. It uses two jobs (billing rounds each job up to a whole
-# minute), and every step calls the same `make` target a contributor runs
-# locally. Slower suites run locally before a pull request (see
-# CONTRIBUTING.md):
+# GitHub Actions minutes are a budget. Billing rounds each job up to a whole
+# minute, so everything runs in one job, each step calling the `make` target
+# a contributor runs locally. Slower suites stay local:
 #   make integration     PostGIS integration tests with their coverage gates
 #   make frontend-build  production build of the frontend
 # Images are built and scanned once, on `main`, by release.yml.
 name: CI
 
 on:
-  pull_request:
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-      - "LICENSE"
-      - ".github/ISSUE_TEMPLATE/**"
   workflow_call:
 
 permissions:
   contents: read
-
-concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
 
 env:
   UV_VERSION: "0.13.15"
   PYTHON_VERSION: "3.15"
 
 jobs:
-  python:
-    name: Python, manifests, secrets
+  check:
+    name: Python, frontend, manifests, secrets
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,19 +48,12 @@ jobs:
         run: make test
       - name: Kubernetes manifests, shell scripts, workflows
         run: make manifests
-
-  frontend:
-    name: Frontend
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: frontend/.nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
         working-directory: frontend
       - name: Generated API types match docs/api
         run: make frontend-types-check

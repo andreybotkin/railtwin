@@ -71,6 +71,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- GitHub Actions minutes: CI runs only on `main`, inside the release, as
+  one job instead of two; pull requests and branches run none. CodeQL runs
+  weekly and on demand instead of on every push.
+- The deploy SSH targets (`DEPLOY_SSH_HOSTS`) are a secret, masked host by
+  host and never printed by the workflow.
 - The release workflow reaches the Kubernetes API through an SSH tunnel to a
   control-plane node (`DEPLOY_SSH_KEY`, `DEPLOY_SSH_KNOWN_HOSTS`,
   `DEPLOY_SSH_HOSTS`), since the API listens only on the private network.

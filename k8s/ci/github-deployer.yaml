@@ -1,0 +1,85 @@
+# Identity of the release workflow's deploy job (deploy.sh), applied once by
+# a cluster admin; not part of k8s/kustomization.yaml. See
+# docs/runbooks/first-time-setup.md for turning its token into the
+# KUBECONFIG secret.
+#
+# deploy.sh only touches the railway namespace: the built-in `admin` role
+# there, Traefik middlewares, and get/patch on the namespace object itself
+# (`kubectl apply -f k8s/namespace.yaml`). Nothing cluster-wide.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: github-deployer
+  namespace: railway
+---
+# A long-lived token: the workflow has no way to mint short-lived ones.
+# Rotate it by deleting this Secret and applying the file again.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: github-deployer-token
+  namespace: railway
+  annotations:
+    kubernetes.io/service-account.name: github-deployer
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: github-deployer-admin
+  namespace: railway
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: admin
+subjects:
+  - kind: ServiceAccount
+    name: github-deployer
+    namespace: railway
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: github-deployer-traefik
+  namespace: railway
+rules:
+  - apiGroups: ["traefik.io"]
+    resources: ["middlewares"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: github-deployer-traefik
+  namespace: railway
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: github-deployer-traefik
+subjects:
+  - kind: ServiceAccount
+    name: github-deployer
+    namespace: railway
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: github-deployer-namespace
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    resourceNames: ["railway"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: github-deployer-namespace
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: github-deployer-namespace
+subjects:
+  - kind: ServiceAccount
+    name: github-deployer
+    namespace: railway

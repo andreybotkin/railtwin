@@ -1,6 +1,6 @@
 # RailTwin: Thailand Railway Digital Twin
 
-[![CI](https://github.com/andreybotkin/railtwin/actions/workflows/ci.yml/badge.svg)](https://github.com/andreybotkin/railtwin/actions/workflows/ci.yml)
+[![Release](https://github.com/andreybotkin/railtwin/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/andreybotkin/railtwin/actions/workflows/release.yml)
 [![Release](https://github.com/andreybotkin/railtwin/actions/workflows/release.yml/badge.svg)](https://github.com/andreybotkin/railtwin/actions/workflows/release.yml)
 [![CodeQL](https://github.com/andreybotkin/railtwin/actions/workflows/codeql.yml/badge.svg)](https://github.com/andreybotkin/railtwin/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)

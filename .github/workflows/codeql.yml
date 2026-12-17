@@ -1,15 +1,11 @@
 name: CodeQL
 
-# Runs on main and weekly rather than on every pull request, to save
-# GitHub Actions minutes; findings appear under Security > Code scanning.
+# Weekly (and on demand) rather than on every push, to save GitHub Actions
+# minutes; findings appear under Security > Code scanning.
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
   schedule:
     - cron: "17 4 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
