@@ -11,6 +11,7 @@ from app.api.v1.endpoints import (
     routes,
     schedules,
     stations,
+    timetables,
     trains,
 )
 
@@ -38,6 +39,12 @@ api_router.include_router(
     schedules.router,
     prefix="/schedules",
     tags=["Schedules"],
+)
+
+api_router.include_router(
+    timetables.router,
+    prefix="/timetables",
+    tags=["Timetables"],
 )
 
 api_router.include_router(

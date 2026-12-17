@@ -177,6 +177,12 @@ class RedisReferenceReader:
         page_ids = ids[(page - 1) * size : (page - 1) * size + size]
         return await self._get_hash_payloads(keys.trains_by_id, page_ids), total
 
+    async def list_all_trains(self) -> list[dict[str, Any]]:
+        """Every train of the active snapshot, in load order."""
+        keys = await self._active_keys()
+        ids = await self._get_ids(keys.train_ids)
+        return await self._get_hash_payloads(keys.trains_by_id, ids)
+
     async def get_schedule(self, schedule_id: int) -> dict[str, Any] | None:
         keys = await self._active_keys()
         raw = await self._redis.hget(keys.schedules_by_id, str(schedule_id))

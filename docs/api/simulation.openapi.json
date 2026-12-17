@@ -1357,6 +1357,558 @@
         "title": "StationSummary",
         "type": "object"
       },
+      "TimetableCatalogResponse": {
+        "description": "Every timetabled train, ordered by train number.",
+        "properties": {
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TimetableSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "generated_at",
+          "items"
+        ],
+        "title": "TimetableCatalogResponse",
+        "type": "object"
+      },
+      "TimetableDetailResponse": {
+        "description": "The planned movement of one train: stops, track and coming runs.",
+        "properties": {
+          "arrival_day_offset": {
+            "default": 0,
+            "description": "Days after the departure day the train arrives",
+            "minimum": 0.0,
+            "title": "Arrival Day Offset",
+            "type": "integer"
+          },
+          "arrival_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Arrival at the last stop, HH:MM Bangkok time",
+            "title": "Arrival Time"
+          },
+          "days_of_week": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Service weekdays, 0=Monday; null means daily",
+            "title": "Days Of Week"
+          },
+          "departure_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Departure from the first stop, HH:MM Bangkok time",
+            "title": "Departure Time"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimetableStation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "next_departure": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Next departure from the first stop (Bangkok time)",
+            "title": "Next Departure"
+          },
+          "next_departures": {
+            "description": "The coming departures, soonest first",
+            "items": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "title": "Next Departures",
+            "type": "array"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimetableStation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "route_coords": {
+            "description": "[lon, lat] polyline of the track; empty when unresolved",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Route Coords",
+            "type": "array"
+          },
+          "route_valid": {
+            "default": false,
+            "description": "The track was resolved through the rail network",
+            "title": "Route Valid",
+            "type": "boolean"
+          },
+          "running_now": {
+            "default": false,
+            "description": "A run of this train is under way by the timetable",
+            "title": "Running Now",
+            "type": "boolean"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "stop_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Stop Count",
+            "type": "integer"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/TimetableStop"
+            },
+            "title": "Stops",
+            "type": "array"
+          },
+          "train_id": {
+            "title": "Train Id",
+            "type": "integer"
+          },
+          "train_number": {
+            "title": "Train Number",
+            "type": "string"
+          },
+          "train_type": {
+            "title": "Train Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "train_id",
+          "train_number",
+          "train_type",
+          "name",
+          "origin",
+          "destination",
+          "departure_time",
+          "arrival_time",
+          "arrival_day_offset",
+          "duration_minutes",
+          "days_of_week",
+          "stop_count",
+          "distance_km",
+          "running_now",
+          "next_departure",
+          "stops",
+          "route_coords",
+          "route_valid",
+          "next_departures",
+          "source_url"
+        ],
+        "title": "TimetableDetailResponse",
+        "type": "object"
+      },
+      "TimetableStation": {
+        "description": "A station as the timetable names it, with the resolved station if any.",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "name_th": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Th"
+          },
+          "station_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Id"
+          }
+        },
+        "required": [
+          "station_id",
+          "name",
+          "name_th",
+          "code"
+        ],
+        "title": "TimetableStation",
+        "type": "object"
+      },
+      "TimetableStop": {
+        "description": "One stop of the planned run.",
+        "properties": {
+          "arrival_day_offset": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Arrival Day Offset",
+            "type": "integer"
+          },
+          "arrival_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrival Time"
+          },
+          "departure_day_offset": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Departure Day Offset",
+            "type": "integer"
+          },
+          "departure_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Departure Time"
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Distance along the route from the first stop",
+            "title": "Distance Km"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
+          "sequence": {
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "station": {
+            "$ref": "#/components/schemas/TimetableStation"
+          }
+        },
+        "required": [
+          "sequence",
+          "station",
+          "lon",
+          "lat",
+          "arrival_time",
+          "departure_time",
+          "arrival_day_offset",
+          "departure_day_offset",
+          "distance_km",
+          "platform"
+        ],
+        "title": "TimetableStop",
+        "type": "object"
+      },
+      "TimetableSummary": {
+        "description": "One train in the catalogue: enough to find it and see when it runs.",
+        "properties": {
+          "arrival_day_offset": {
+            "default": 0,
+            "description": "Days after the departure day the train arrives",
+            "minimum": 0.0,
+            "title": "Arrival Day Offset",
+            "type": "integer"
+          },
+          "arrival_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Arrival at the last stop, HH:MM Bangkok time",
+            "title": "Arrival Time"
+          },
+          "days_of_week": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Service weekdays, 0=Monday; null means daily",
+            "title": "Days Of Week"
+          },
+          "departure_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Departure from the first stop, HH:MM Bangkok time",
+            "title": "Departure Time"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimetableStation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "next_departure": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Next departure from the first stop (Bangkok time)",
+            "title": "Next Departure"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimetableStation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "running_now": {
+            "default": false,
+            "description": "A run of this train is under way by the timetable",
+            "title": "Running Now",
+            "type": "boolean"
+          },
+          "stop_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Stop Count",
+            "type": "integer"
+          },
+          "train_id": {
+            "title": "Train Id",
+            "type": "integer"
+          },
+          "train_number": {
+            "title": "Train Number",
+            "type": "string"
+          },
+          "train_type": {
+            "title": "Train Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "train_id",
+          "train_number",
+          "train_type",
+          "name",
+          "origin",
+          "destination",
+          "departure_time",
+          "arrival_time",
+          "arrival_day_offset",
+          "duration_minutes",
+          "days_of_week",
+          "stop_count",
+          "distance_km",
+          "running_now",
+          "next_departure"
+        ],
+        "title": "TimetableSummary",
+        "type": "object"
+      },
       "TrainListResponse": {
         "description": "Schema for paginated train list response.\n\nAttributes:\n    items: List of trains.\n    total: Total number of trains.\n    page: Current page number.\n    size: Page size.\n    pages: Total number of pages.",
         "properties": {
@@ -3110,6 +3662,71 @@
         "summary": "Get station details",
         "tags": [
           "Stations"
+        ]
+      }
+    },
+    "/api/v1/timetables": {
+      "get": {
+        "description": "All trains in the timetable with origin, destination, times, service days and the next departure, whether or not they run right now.",
+        "operationId": "list_timetables_api_v1_timetables_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimetableCatalogResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Every timetabled train",
+        "tags": [
+          "Timetables"
+        ]
+      }
+    },
+    "/api/v1/timetables/{train_id}": {
+      "get": {
+        "description": "Stops with times and positions, the track the train follows, and its coming departures.",
+        "operationId": "get_timetable_api_v1_timetables__train_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "train_id",
+            "required": true,
+            "schema": {
+              "title": "Train Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimetableDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Planned movement of one train",
+        "tags": [
+          "Timetables"
         ]
       }
     },

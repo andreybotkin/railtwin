@@ -5,11 +5,18 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { useQuery, UseQueryResult } from '@tanstack/react-query';
 
-import { gatewayApi, mapApi, scheduleApi } from '@/lib/api/client';
+import {
+  gatewayApi,
+  mapApi,
+  scheduleApi,
+  timetableApi,
+} from '@/lib/api/client';
 import type {
   MapSnapshot,
   Schedule,
   StationSchedule,
+  TimetableCatalog,
+  TimetableDetail,
   Trajectory,
   TrainRoute,
   TrainStopSequence,
@@ -86,6 +93,34 @@ export function useStopSequence(
     queryFn: () => (trainId ? gatewayApi.getStopSequence(trainId) : null),
     enabled: !!trainId,
     refetchInterval: 30_000,
+  });
+}
+
+/**
+ * Every timetabled train, for search: fetched when search first opens and
+ * kept a minute, since `next_departure` and `running_now` move with the clock.
+ */
+export function useTimetableCatalog(
+  enabled: boolean
+): UseQueryResult<TimetableCatalog> {
+  return useQuery({
+    queryKey: ['timetable-catalog'],
+    queryFn: () => timetableApi.getCatalog(),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+/** The planned movement of one train: stops, track and coming departures. */
+export function useTimetable(
+  trainId: number | null
+): UseQueryResult<TimetableDetail | null> {
+  return useQuery({
+    queryKey: ['timetable', trainId],
+    queryFn: () => (trainId ? timetableApi.getTimetable(trainId) : null),
+    enabled: !!trainId,
+    staleTime: 60_000,
+    retry: 1,
   });
 }
 

@@ -24,7 +24,11 @@ import { useTranslations } from 'next-intl';
 
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 import { SearchPanel } from '@/components/Search';
-import { StationInfoSheet, TrainInfoSheet } from '@/components/TrainInfo';
+import {
+  PlannedTrainSheet,
+  StationInfoSheet,
+  TrainInfoSheet,
+} from '@/components/TrainInfo';
 import { Button } from '@/components/ui';
 import { useTheme } from '@/lib/hooks';
 
@@ -397,6 +401,7 @@ export default function HomePage() {
       </div>
 
       <TrainInfoSheet />
+      <PlannedTrainSheet />
       <StationInfoSheet />
       <SearchPanel open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>

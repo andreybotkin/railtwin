@@ -81,6 +81,7 @@ OpenAPI: [`docs/api/simulation.openapi.json`](../docs/api/simulation.openapi.jso
 | `/api/v1/routes` | routes with geometry and station order |
 | `/api/v1/trains` | trains and consist data |
 | `/api/v1/schedules` | timetables by train or station, upcoming departures |
+| `/api/v1/timetables` | planned movement of every train, running now or not: catalogue with service days and next departure; per train its stops, track and coming departures |
 | `/api/v1/network` | topology graph: nodes, edges, metadata, route edge sequences |
 | `/api/v1/movement-plans` | diagnostics (summary, warnings, problems); internal only |
 | `/health`, `/ready`, `/metrics` | probes and Prometheus metrics |

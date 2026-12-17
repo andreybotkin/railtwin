@@ -246,7 +246,10 @@ async def get_stop_sequence(request: Request, train_id: int) -> Response:
 @api.get(
     "/{path:path}",
     tags=["Reference data"],
-    summary="Read-only reference data (stations, routes, trains, schedules, network)",
+    summary=(
+        "Read-only reference data "
+        "(stations, routes, trains, schedules, timetables, network)"
+    ),
 )
 async def proxy_reference_data(request: Request, path: str) -> Response:
     return await proxy_get(_state(request).upstream, path, request)

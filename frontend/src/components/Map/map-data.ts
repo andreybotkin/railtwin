@@ -13,6 +13,7 @@ import type {
   Station,
   TrainRoute,
   Trajectory,
+  TimetableDetail,
 } from '@/types';
 import { routeLineFor, windowDistanceAt, type LonLat } from '@/lib/route-line';
 import { formatClock } from '@/lib/time';
@@ -284,4 +285,53 @@ export function trainLabelFeatures(
     });
   }
   return { type: 'FeatureCollection', features };
+}
+
+/**
+ * The track of a train that is not on the line, from its timetable. Drawn
+ * in the same layer as a live train's route.
+ */
+export function plannedRouteFeatures(
+  planned: TimetableDetail | null
+): FeatureCollection<LineString> {
+  if (!planned || planned.route_coords.length < 2) return emptyCollection();
+  return {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: planned.route_coords },
+        properties: { color: getTrainTypeColor(planned.train_type) },
+      },
+    ],
+  };
+}
+
+/** The stops of a train that is not on the line, labelled with their times. */
+export function plannedStopFeatures(
+  planned: TimetableDetail | null
+): FeatureCollection<Point> {
+  if (!planned) return emptyCollection();
+  return {
+    type: 'FeatureCollection',
+    features: planned.stops.flatMap((stop) => {
+      if (stop.lon == null || stop.lat == null) return [];
+      const time = stop.departure_time ?? stop.arrival_time;
+      return [
+        {
+          type: 'Feature' as const,
+          geometry: {
+            type: 'Point' as const,
+            coordinates: [stop.lon, stop.lat],
+          },
+          properties: {
+            state: 'pending' as StopState,
+            name: stop.station.name,
+            label: time ?? '',
+            late: false,
+          },
+        },
+      ];
+    }),
+  };
 }

@@ -42,6 +42,7 @@ import type { Trajectory } from '@/types';
 import {
   useMapTopology,
   useTheme,
+  useTimetable,
   useTrainRoute,
   useTrajectoryStream,
 } from '@/lib/hooks';
@@ -53,6 +54,7 @@ import {
   type PlatformStation,
 } from '@/lib/platforms';
 import type { LonLat } from '@/lib/route-line';
+import { lineBounds } from '@/lib/timetable';
 import { getTrainTypeColor } from '@/lib/utils';
 
 import {
@@ -66,6 +68,8 @@ import {
   emptyCollection,
   MAJOR_STATIONS,
   networkFeatures,
+  plannedRouteFeatures,
+  plannedStopFeatures,
   selectedRouteFeatures,
   stationFeatures,
   stopFeatures,
@@ -342,16 +346,56 @@ export default function RailMap({ onLocateReady }: RailMapProps) {
     trainsLayerRef.current?.setSelected(selectedTrainId);
   }, [selectedTrainId, styleRevision]);
 
+  // A selected train that is not on the line: its route and stops come from
+  // the timetable instead of a trajectory.
+  const { data: planned } = useTimetable(
+    selectedTrajectory === null ? selectedTrainId : null
+  );
+  const plannedForSelection =
+    selectedTrajectory === null && planned?.train_id === selectedTrainId
+      ? planned
+      : null;
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || styleRevision === 0) return;
+    if (plannedForSelection) {
+      setSourceData(map, SRC.route, plannedRouteFeatures(plannedForSelection));
+      setSourceData(map, SRC.stops, plannedStopFeatures(plannedForSelection));
+      return;
+    }
     setSourceData(
       map,
       SRC.route,
       selectedRouteFeatures(selectedTrajectory, selectedRoute ?? null)
     );
     setSourceData(map, SRC.stops, stopFeatures(selectedTrajectory, Date.now()));
-  }, [selectedTrajectory, selectedRoute, styleRevision]);
+  }, [selectedTrajectory, selectedRoute, plannedForSelection, styleRevision]);
+
+  // Show the whole planned route once, when a train off the line is picked.
+  const framedPlan = useRef<number | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !plannedForSelection) return;
+    if (framedPlan.current === plannedForSelection.train_id) return;
+    const bounds = lineBounds(
+      plannedForSelection.route_coords.length >= 2
+        ? plannedForSelection.route_coords
+        : plannedForSelection.stops.flatMap((stop) =>
+            stop.lon != null && stop.lat != null ? [[stop.lon, stop.lat]] : []
+          )
+    );
+    if (!bounds) return;
+    framedPlan.current = plannedForSelection.train_id;
+    map.fitBounds(bounds, {
+      padding: { top: 80, bottom: 260, left: 40, right: 40 },
+      maxZoom: 12,
+      duration: 900,
+    });
+  }, [plannedForSelection]);
+  useEffect(() => {
+    if (selectedTrainId === null) framedPlan.current = null;
+  }, [selectedTrainId]);
 
   // ── Fly-to requests and locate-me ──────────────────────────────────────────
   useEffect(() => {
