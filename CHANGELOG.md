@@ -63,6 +63,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The release workflow reaches the Kubernetes API through an SSH tunnel to a
+  control-plane node (`DEPLOY_SSH_KEY`, `DEPLOY_SSH_KNOWN_HOSTS`,
+  `DEPLOY_SSH_HOSTS`), since the API listens only on the private network.
+  Deploys had failed since 2026-12-16 on the unreachable public endpoint in
+  the `KUBECONFIG` secret.
 - The `timetable-updater` CronJob is ported to the 2.x layout and no longer
   suspended. It reloads through a `raildbsetup` Job with the live ConfigMap
   mounted, reads the `setup_report` from the Job log, keeps the last report

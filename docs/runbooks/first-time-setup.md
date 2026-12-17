@@ -61,7 +61,31 @@ In the GitHub repository:
 |---|---|
 | Environment `production` | add required reviewers if releases should be approved |
 | Secret `KUBECONFIG` | base64-encoded kubeconfig of a user allowed to manage the `railway` namespace |
+| Secret `DEPLOY_SSH_KEY` | private key of the tunnel-only SSH user (below) |
+| Secret `DEPLOY_SSH_KNOWN_HOSTS` | `ssh-keyscan -t ed25519` lines of every host in `DEPLOY_SSH_HOSTS` |
+| Variable `DEPLOY_SSH_HOSTS` | space-separated `user@host` control-plane nodes, tried in order, e.g. `kube-tunnel@91.98.236.236 kube-tunnel@91.98.28.227` |
 | Secrets `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | release notifications (optional) |
+
+The Kubernetes API listens only on the private network, so the deploy job
+opens an SSH tunnel to a control-plane node and points the kubeconfig at
+`https://127.0.0.1:16443` (k3s certificates include `127.0.0.1`, so the
+server address in the `KUBECONFIG` secret does not matter). The SSH user
+can forward to the local API and do nothing else. On each node in
+`DEPLOY_SSH_HOSTS`:
+
+```bash
+useradd --system --create-home --shell /usr/sbin/nologin kube-tunnel
+install -d -m 700 -o kube-tunnel -g kube-tunnel ~kube-tunnel/.ssh
+echo 'restrict,port-forwarding,permitopen="127.0.0.1:6443",command="/bin/false" ssh-ed25519 AAAA… github-deploy' \
+  > ~kube-tunnel/.ssh/authorized_keys
+chown kube-tunnel: ~kube-tunnel/.ssh/authorized_keys
+chmod 600 ~kube-tunnel/.ssh/authorized_keys
+```
+
+Generate the key once with `ssh-keygen -t ed25519 -N '' -C github-deploy -f deploy_key`,
+store `deploy_key` as `DEPLOY_SSH_KEY`, and delete the local copy. sshd must
+allow TCP forwarding for the user (the Ubuntu default) and port 22 must stay
+reachable from GitHub's runners.
 
 From then on every push to `main` runs CI, builds and scans the images, and
 deploys the commit.
