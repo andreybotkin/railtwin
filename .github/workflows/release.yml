@@ -183,13 +183,61 @@ jobs:
       - uses: azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e # v5.2.0
         with:
           version: v1.37.4
+      # The Kubernetes API (6443) is reachable only on the cluster's private
+      # network, so the runner reaches it through an SSH tunnel to a
+      # control-plane node. The deploy key may forward to 127.0.0.1:6443 and
+      # nothing else (docs/runbooks/first-time-setup.md). DEPLOY_SSH_HOSTS
+      # lists user@host targets, tried in order.
+      - name: Open SSH tunnel to the Kubernetes API
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+          SSH_HOSTS: ${{ vars.DEPLOY_SSH_HOSTS }}
+          TUNNEL_PORT: "16443"
+        run: |
+          for v in SSH_KEY SSH_KNOWN_HOSTS SSH_HOSTS; do
+            [[ -n "${!v}" ]] || { echo "::error::deploy SSH setting ${v} is empty"; exit 1; }
+          done
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$SSH_KEY" > "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
+          socket="$RUNNER_TEMP/kube-tunnel.sock"
+          for target in $SSH_HOSTS; do
+            echo "trying $target"
+            if ssh -f -N -M -S "$socket" \
+                -i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes \
+                -o BatchMode=yes -o StrictHostKeyChecking=yes \
+                -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+                -o ConnectTimeout=15 -o ExitOnForwardFailure=yes \
+                -o ServerAliveInterval=30 -o ServerAliveCountMax=4 \
+                -L "127.0.0.1:${TUNNEL_PORT}:127.0.0.1:6443" "$target"; then
+              echo "tunnel open through $target"
+              echo "KUBE_TUNNEL_SOCKET=$socket" >> "$GITHUB_ENV"
+              echo "KUBE_TUNNEL_TARGET=$target" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          done
+          echo "::error::no SSH target in DEPLOY_SSH_HOSTS accepted the tunnel"
+          exit 1
       - name: Configure cluster access
         env:
           KUBECONFIG_B64: ${{ secrets.KUBECONFIG }}
+          TUNNEL_PORT: "16443"
         run: |
           install -m 700 -d "$HOME/.kube"
           printf '%s' "$KUBECONFIG_B64" | base64 -d > "$HOME/.kube/config"
           chmod 600 "$HOME/.kube/config"
+          # Point the current context at the tunnel. k3s serving certificates
+          # include 127.0.0.1, so TLS verification stays on.
+          cluster="$(kubectl config view --minify -o jsonpath='{.clusters[0].name}')"
+          kubectl config set-cluster "$cluster" --server="https://127.0.0.1:${TUNNEL_PORT}"
+          for _ in 1 2 3 4 5 6; do
+            kubectl version --request-timeout=10s >/dev/null && { echo "API reachable"; exit 0; }
+            sleep 5
+          done
+          echo "::error::the Kubernetes API did not answer through the tunnel"
+          exit 1
       - name: Deploy "latest" (${{ needs.promote.outputs.sha }})
         env:
           FORCE_RELOAD: ${{ inputs.force_reload && 'true' || 'false' }}
@@ -197,6 +245,9 @@ jobs:
           args=()
           if [[ "$FORCE_RELOAD" == "true" ]]; then args+=(--force-reload); fi
           ./deploy.sh "${args[@]}"
+      - name: Close SSH tunnel
+        if: always() && env.KUBE_TUNNEL_SOCKET != ''
+        run: ssh -S "$KUBE_TUNNEL_SOCKET" -O exit "$KUBE_TUNNEL_TARGET" || true
 
   notify:
     name: Notify
