@@ -1,5 +1,7 @@
 # Weekly timetable update: thaitrainguide.com -> ConfigMap railtwin-schedule-raw
-# -> raildbsetup reload -> simulation restart, with rollback on a regression.
+# -> a raildbsetup reload Job (the deploy Job's container), with rollback on a
+# regression. Simulation workers pick new data up through the reference-data
+# generation that raildbsetup bumps.
 # See raildbsetup/scripts/update_timetables.py. Failures are JSON log lines
 # with level=error:
 #   {namespace="railway", container="timetable-updater"} | json | level="error"
@@ -12,10 +14,7 @@ metadata:
     app.kubernetes.io/name: timetable-updater
     app.kubernetes.io/part-of: railtwin
 spec:
-  # Suspended: the updater drives the 1.x layout (deployment/raildbsetup),
-  # which the 2.x release replaces. Re-enable once it recreates the
-  # raildbsetup Job instead (see README.md, "Layout").
-  suspend: true
+  suspend: false
   schedule: "0 3 * * 1"          # Mondays 03:00, low traffic
   timeZone: Asia/Bangkok
   concurrencyPolicy: Forbid
@@ -24,8 +23,9 @@ spec:
   failedJobsHistoryLimit: 5
   jobTemplate:
     spec:
-      backoffLimit: 0              # a retry would restart services again
-      activeDeadlineSeconds: 3600
+      backoffLimit: 0              # a retry would reload the data again
+      # Up to three reloads (baseline, update, rollback) of STEP_TIMEOUT_S.
+      activeDeadlineSeconds: 7200
       template:
         metadata:
           labels:
@@ -57,16 +57,13 @@ spec:
               image: ghcr.io/andreybotkin/railtwin/raildbsetup:latest
               imagePullPolicy: Always
               command: ["python", "/opt/updater/update_timetables.py"]
-              workingDir: /app
+              workingDir: /app/raildbsetup
               env:
-                - name: PYTHONPATH
-                  value: /app
-                - name: PYTHONDONTWRITEBYTECODE
-                  value: "1"
-                - name: PYTHONUNBUFFERED
-                  value: "1"
                 - name: STEP_TIMEOUT_S
-                  value: "600"
+                  value: "1800"
+                # The image the reload Jobs run; keep it equal to this one.
+                - name: SETUP_IMAGE
+                  value: ghcr.io/andreybotkin/railtwin/raildbsetup:latest
               resources:
                 requests:
                   cpu: 50m

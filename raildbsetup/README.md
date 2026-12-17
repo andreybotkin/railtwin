@@ -49,9 +49,11 @@ rebuild.
 | `railroad/arc/thai_railway_stations_full.json` | timetable-name aliases for stations (no coordinates) |
 | `schedule/raw/*.json` | one timetable per train |
 
-In production, `schedule/raw` is overridden by ConfigMap
-`railtwin-schedule-raw`, which a weekly CronJob keeps current from
-thaitrainguide.com, with validation and rollback:
+In production the timetables come from ConfigMap `railtwin-schedule-raw`,
+mounted at `SCHEDULE_LIVE_DIR`; the bundled `schedule/raw` is used only
+while that directory holds no `*.json`. A weekly CronJob keeps the
+ConfigMap current from thaitrainguide.com, reloads through a raildbsetup
+Job, and rolls back on a regression:
 [`scripts/update_timetables.py`](scripts/update_timetables.py),
 [`k8s/timetable-updater/`](../k8s/timetable-updater/README.md). The station
 names in these files are curated, and a raw re-fetch with
@@ -126,6 +128,7 @@ uv run python -m app check      # what `make integration` runs against a fresh P
 | `TOPOLOGY_SNAP_DISTANCE_M` | `500` | station-to-track snapping radius |
 | `TOPOLOGY_ROUTE_MATCH_DISTANCE_M` | `25` | route-to-track matching tolerance |
 | `KML_LOCAL_PATH`, `STATIONS_KML_PATH`, `ROUTE_EXTENSIONS_KML_PATH`, `STATION_ALIASES_PATH`, `SCHEDULE_RAW_DIR` | bundled files | source data overrides |
+| `SCHEDULE_LIVE_DIR` | unset | live timetables (the mounted ConfigMap); used instead of `SCHEDULE_RAW_DIR` when it holds `*.json` |
 
 ## Running locally
 

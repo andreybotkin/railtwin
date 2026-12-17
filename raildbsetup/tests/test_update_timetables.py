@@ -175,16 +175,17 @@ def test_check_merge_rejects_mass_removal() -> None:
 def _status(
     *, loaded: int = 128, invalid: int = 0, degraded: int = 0, **sched: Any
 ) -> dict[str, Any]:
+    """A ``setup_report`` as raildbsetup logs it."""
     return {
-        "current_step": "done",
-        "failed": False,
+        "succeeded": True,
+        "failed_step": None,
         "results": {
             "schedules": {
                 "success": True,
                 "trains_loaded": loaded,
-                "validation_errors": [],
-                "unresolved_stations": [],
-                "failed_trains": [],
+                "validation_errors": 0,
+                "unresolved_stations": 0,
+                "failed_trains": 0,
                 **sched,
             },
             "movement_plans": {
@@ -351,71 +352,102 @@ def test_aliases_do_not_rename_stops_whose_name_is_unchanged() -> None:
 
 
 class FakeKube:
-    """In-memory stand-in for the Kubernetes API used by run_cluster."""
+    """In-memory stand-in for the Kubernetes API used by run_cluster.
 
-    def __init__(self, live: dict[str, str]) -> None:
+    Each reload Job created takes the next entry of ``loads`` as the
+    ``setup_report`` its pod logs; ``None`` leaves no report.
+    """
+
+    def __init__(
+        self, live: dict[str, str], loads: list[dict[str, Any] | None]
+    ) -> None:
         self.cms: dict[str, dict[str, Any]] = {
             "railtwin-schedule-raw": self._cm("railtwin-schedule-raw", live),
             "railtwin-schedule-raw-previous": self._cm(
                 "railtwin-schedule-raw-previous", {}
             ),
         }
-        self.restarts: list[str] = []
+        self.loads = list(loads)
+        self.jobs: dict[str, dict[str, Any]] = {}
+        self.logs: dict[str, str] = {}
+        self.data_at_reload: list[dict[str, str]] = []
 
     @staticmethod
-    def _cm(name: str, data: dict[str, str]) -> dict[str, Any]:
-        return {"metadata": {"name": name, "resourceVersion": "1"}, "data": data}
+    def _cm(
+        name: str, data: dict[str, str], annotations: dict[str, str] | None = None
+    ) -> dict[str, Any]:
+        return {
+            "metadata": {
+                "name": name,
+                "resourceVersion": "1",
+                "annotations": dict(annotations or {}),
+            },
+            "data": data,
+        }
 
     def get_configmap(self, name: str) -> dict[str, Any]:
         return json.loads(json.dumps(self.cms[name]))
 
     def replace_configmap_data(
-        self, configmap: dict[str, Any], data: dict[str, str]
+        self,
+        configmap: dict[str, Any],
+        data: dict[str, str],
+        annotations: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         name = configmap["metadata"]["name"]
-        self.cms[name] = self._cm(name, dict(data))
+        merged = {**configmap["metadata"].get("annotations", {}), **(annotations or {})}
+        self.cms[name] = self._cm(name, dict(data), merged)
         return self.get_configmap(name)
 
-    def restart_deployment(self, name: str) -> None:
-        self.restarts.append(name)
+    def get_job(self, name: str) -> dict[str, Any] | None:
+        return self.jobs.get(name)
 
-    def wait_rollout(self, name: str, timeout_s: int) -> None:
-        return None
+    def create_job(self, manifest: dict[str, Any]) -> None:
+        name = manifest["metadata"]["name"]
+        self.data_at_reload.append(dict(self.cms["railtwin-schedule-raw"]["data"]))
+        report = self.loads.pop(0)
+        self.jobs[name] = {"manifest": manifest, "status": {"succeeded": 1}}
+        line = {"event": "setup_report", "level": "info", "report": report}
+        self.logs[name] = "=== banner on stderr ===\n" + (
+            json.dumps(line) if report else ""
+        )
+
+    def job_log(self, job: str) -> str:
+        return self.logs.get(job, "")
+
+    @property
+    def reloads(self) -> list[str]:
+        return [name.split("-")[2] for name in self.jobs]
+
+
+RETIMED = _train(
+    ("Bangkok", "-", "06:05"),
+    ("Tha Chang", "07:05", "07:06"),
+    ("Surat Thani", "08:05", "-"),
+)
 
 
 def _cluster(
     monkeypatch: pytest.MonkeyPatch,
-    loads: list[dict[str, Any] | Exception],
+    loads: list[dict[str, Any] | None],
+    *,
+    baseline: dict[str, Any] | None = None,
 ) -> tuple[FakeKube, Any]:
     """Live data = OLD as train 1; upstream retimes it (a real change)."""
     live = {"southern_train1.json": _text(OLD)}
-    retimed = _train(
-        ("Bangkok", "-", "06:05"),
-        ("Tha Chang", "07:05", "07:06"),
-        ("Surat Thani", "08:05", "-"),
-    )
-    kube = FakeKube(live)
-    baseline = _status(loaded=1)
-    baseline["results"]["movement_plans"]["plan_version"] = "v1"
+    kube = FakeKube(live, loads)
+    if baseline is not None:
+        cm = kube.cms["railtwin-schedule-raw"]
+        cm["metadata"]["annotations"][upd.REPORT_ANNOTATION] = json.dumps(baseline)
     monkeypatch.setattr(upd, "Kube", lambda _ns: kube)
-    monkeypatch.setattr(upd, "get_setup_status", lambda _url: baseline)
     monkeypatch.setattr(
         upd,
         "fetch_upstream",
         lambda *_: upd.Upstream(
-            files={"southern_train1.json": _text(retimed)}, probed=1
+            files={"southern_train1.json": _text(RETIMED)}, probed=1
         ),
     )
     monkeypatch.setattr(upd, "importer_validator", lambda: _ok)
-    pending = list(loads)
-
-    def wait_setup_done(_url: str, _prev: Any, _timeout: int) -> dict[str, Any]:
-        nxt = pending.pop(0)
-        if isinstance(nxt, Exception):
-            raise nxt
-        return nxt
-
-    monkeypatch.setattr(upd, "wait_setup_done", wait_setup_done)
     return kube, live
 
 
@@ -423,55 +455,86 @@ def _events(capsys: pytest.CaptureFixture[str]) -> list[dict[str, Any]]:
     return [json.loads(line) for line in capsys.readouterr().out.splitlines()]
 
 
-def test_cluster_run_publishes_and_restarts_simulation(
+def test_cluster_run_publishes_and_reloads(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    kube, live = _cluster(monkeypatch, [_status(loaded=1)])
+    kube, live = _cluster(monkeypatch, [_status(loaded=1)], baseline=_status(loaded=1))
 
     assert upd.main([]) == 0
 
-    published = kube.cms["railtwin-schedule-raw"]["data"]["southern_train1.json"]
+    live_cm = kube.cms["railtwin-schedule-raw"]
+    published = live_cm["data"]["southern_train1.json"]
     assert json.loads(published)["timetable"][1]["station"] == "Tha Chang South"
     assert kube.cms["railtwin-schedule-raw-previous"]["data"] == live
-    assert kube.restarts == ["raildbsetup", "simulation"]
+    assert kube.reloads == ["update"]
+    # The reload saw the new data, and its report is stored for next time.
+    assert kube.data_at_reload == [live_cm["data"]]
+    stored = json.loads(live_cm["metadata"]["annotations"][upd.REPORT_ANNOTATION])
+    assert stored == _status(loaded=1)
     assert _events(capsys)[-1]["event"] == "timetable_update_succeeded"
+
+
+def test_cluster_run_measures_a_baseline_first_when_none_is_stored(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    kube, live = _cluster(
+        monkeypatch, [_status(loaded=1, invalid=2), _status(loaded=1, invalid=2)]
+    )
+
+    assert upd.main([]) == 0
+
+    assert kube.reloads == ["baseline", "update"]
+    assert kube.data_at_reload[0] == live  # the baseline ran on the old data
+    events = [e["event"] for e in _events(capsys)]
+    assert "timetable_baseline_measured" in events
 
 
 def test_cluster_run_rolls_back_a_regression(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     kube, live = _cluster(
-        monkeypatch, [_status(loaded=1, invalid=3), _status(loaded=1)]
+        monkeypatch,
+        [_status(loaded=1, invalid=3), _status(loaded=1)],
+        baseline=_status(loaded=1),
     )
 
     assert upd.main([]) == 1
 
-    assert kube.cms["railtwin-schedule-raw"]["data"] == live
-    assert kube.restarts == ["raildbsetup", "raildbsetup"]  # simulation untouched
+    live_cm = kube.cms["railtwin-schedule-raw"]
+    assert live_cm["data"] == live
+    assert kube.reloads == ["update", "rollback"]
+    assert kube.data_at_reload[1] == live
+    stored = json.loads(live_cm["metadata"]["annotations"][upd.REPORT_ANNOTATION])
+    assert stored == _status(loaded=1)  # the baseline, not the bad load
     events = _events(capsys)
     errors = [e["event"] for e in events if e["level"] == "error"]
     assert errors == ["timetable_update_regression", "timetable_update_rolled_back"]
     assert "plans_invalid rose from 0 to 3" in events[-1]["problems"]
 
 
-def test_cluster_run_rolls_back_when_the_reload_fails(
+def test_cluster_run_rolls_back_when_the_reload_leaves_no_report(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    failure = upd.UpdateError("raildbsetup load failed", status={"failed": True})
-    kube, live = _cluster(monkeypatch, [failure, _status(loaded=1)])
+    kube, live = _cluster(
+        monkeypatch, [None, _status(loaded=1)], baseline=_status(loaded=1)
+    )
 
     assert upd.main([]) == 1
 
     assert kube.cms["railtwin-schedule-raw"]["data"] == live
-    assert kube.restarts == ["raildbsetup", "raildbsetup"]
+    assert kube.reloads == ["update", "rollback"]
     assert _events(capsys)[-1]["event"] == "timetable_update_rolled_back"
 
 
 def test_cluster_run_reports_a_failed_rollback(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    timeout = upd.UpdateError("raildbsetup load did not finish in time")
-    _cluster(monkeypatch, [_status(loaded=1, invalid=3), timeout])
+    broken = {**_status(loaded=1), "succeeded": False, "failed_step": "schedules"}
+    _cluster(
+        monkeypatch,
+        [_status(loaded=1, invalid=3), broken],
+        baseline=_status(loaded=1),
+    )
 
     assert upd.main([]) == 1
 
@@ -480,7 +543,7 @@ def test_cluster_run_reports_a_failed_rollback(
     assert last["event"] == "timetable_update_rollback_failed"
 
 
-def test_cluster_run_without_changes_restarts_nothing(
+def test_cluster_run_without_changes_reloads_nothing(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     kube, live = _cluster(monkeypatch, [])
@@ -490,8 +553,55 @@ def test_cluster_run_without_changes_restarts_nothing(
 
     assert upd.main([]) == 0
 
-    assert kube.restarts == []
+    assert kube.reloads == []
     assert _events(capsys)[-1]["event"] == "timetable_update_no_changes"
+
+
+def test_cluster_run_waits_out_a_deploy(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    kube, live = _cluster(monkeypatch, [])
+    kube.jobs["raildbsetup"] = {"status": {"active": 1}}
+
+    assert upd.main([]) == 1
+
+    assert kube.cms["railtwin-schedule-raw"]["data"] == live
+    assert "deploy is running" in _events(capsys)[-1]["reason"]
+
+
+def test_setup_job_mounts_the_live_timetables() -> None:
+    job = upd.SetupJob(image="img:1", configmap="railtwin-schedule-raw")
+
+    manifest = upd.setup_job_manifest("timetable-reload-update-1", job, 600)
+
+    pod = manifest["spec"]["template"]["spec"]
+    container = pod["containers"][0]
+    assert container["args"] == ["all"]
+    assert {"name": "SCHEDULE_LIVE_DIR", "value": "/schedule-live"} in container["env"]
+    mount = next(m for m in container["volumeMounts"] if m["name"] == "schedule-live")
+    assert mount["mountPath"] == "/schedule-live"
+    volume = next(v for v in pod["volumes"] if v["name"] == "schedule-live")
+    assert volume["configMap"]["name"] == "railtwin-schedule-raw"
+    # Selected by the namespace's database-clients NetworkPolicy.
+    labels = manifest["spec"]["template"]["metadata"]["labels"]
+    assert labels["app.kubernetes.io/name"] == "raildbsetup"
+
+
+def test_parse_setup_report_takes_the_last_report_line() -> None:
+    first = {"event": "setup_report", "report": {"succeeded": False}}
+    last = {"event": "setup_report", "report": {"succeeded": True}}
+    log = "\n".join(
+        [
+            "not json",
+            json.dumps({"event": "other"}),
+            json.dumps(first),
+            "{broken",
+            json.dumps(last),
+        ]
+    )
+
+    assert upd.parse_setup_report(log) == {"succeeded": True}
+    assert upd.parse_setup_report("") is None
 
 
 LINE_PAGE = """

@@ -18,6 +18,50 @@ _MAX_ITEMS = 50
 _MAX_UNIQUE_NAMES = 80
 
 
+#: Unresolved station names quoted in the load report.
+_REPORT_SAMPLE = 20
+
+
+def load_report(
+    succeeded: bool,
+    failed_step: str | None,
+    schedules: dict[str, Any],
+    movement_plans: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """The machine-readable outcome of a load, for the ``setup_report`` log line.
+
+    The timetable-updater reads it from the Job's log to judge a reload, so
+    its shape is a contract: counts, not lists, apart from a sample of the
+    unresolved names.
+    """
+    plans = movement_plans or {}
+    unresolved = schedules.get("unresolved_stations") or []
+    names = sorted({str(u.get("station_name") or "") for u in unresolved})
+    return {
+        "succeeded": succeeded,
+        "failed_step": failed_step,
+        "results": {
+            "schedules": {
+                "success": bool(schedules.get("success")),
+                "error": schedules.get("error"),
+                "trains_loaded": int(schedules.get("trains_loaded") or 0),
+                "validation_errors": len(schedules.get("validation_errors") or []),
+                "unresolved_stations": len(unresolved),
+                "unresolved_names": names[:_REPORT_SAMPLE],
+                "failed_trains": len(schedules.get("failed_trains") or []),
+            },
+            "movement_plans": {
+                "success": bool(plans.get("success")),
+                "error": plans.get("error"),
+                "plans_ready": int(plans.get("plans_ready") or 0),
+                "plans_degraded": int(plans.get("plans_degraded") or 0),
+                "plans_invalid": int(plans.get("plans_invalid") or 0),
+                "plan_version": plans.get("plan_version"),
+            },
+        },
+    }
+
+
 def print_issue_summary(
     railroad: dict[str, Any],
     topology: dict[str, Any],

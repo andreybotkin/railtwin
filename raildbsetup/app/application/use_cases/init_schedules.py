@@ -70,9 +70,8 @@ class InitSchedulesUseCase:
         """Load all raw files into the database, replacing source-managed timetables."""
         trains = read_all_raw_schedules()
         if not trains:
-            return ScheduleInitResult(
-                error=f"No raw schedule data found in {get_settings().schedule_raw_dir}"
-            )
+            source = get_settings().schedule_source_dir
+            return ScheduleInitResult(error=f"No raw schedule data found in {source}")
 
         all_validation_errors: list[str] = []
         valid_trains: list[TrainData] = []
