@@ -564,9 +564,7 @@ def build_stop_sequence(
 
         if live_stop is not None and live_stop.departed:
             state = StopState.PASSED
-        elif live_stop is not None and live_stop.at_station:
-            state = StopState.BOARDING
-        elif (
+        elif (live_stop is not None and live_stop.at_station) or (
             adjusted_arrival is not None
             and adjusted_departure is not None
             and adjusted_departure > adjusted_arrival
@@ -597,7 +595,8 @@ def build_stop_sequence(
                 arrival_day_offset=schedule.arrival_day_offset,
                 departure_day_offset=schedule.departure_day_offset,
                 delay_minutes=stop_delay,
-                platform=(live_stop.platform if live_stop else None) or schedule.platform,
+                platform=(live_stop.platform if live_stop else None)
+                or schedule.platform,
                 gate=live_stop.gate if live_stop else None,
                 state=state,
             )

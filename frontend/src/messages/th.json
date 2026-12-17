@@ -4,8 +4,13 @@
     "station": "ข้อมูลที่สถานี {station}",
     "position": "ลำดับ {value}",
     "estimate": "ประมาณ {count} ตู้",
+    "curated": "รูปขบวน รฟท. · {count} ตู้",
     "plan": "แผน TTS · {count} ตู้",
     "tts": "TTS · {count} ตู้",
+    "front": "หัวขบวน",
+    "rear": "ท้ายขบวน",
+    "changed": "เปลี่ยนตู้",
+    "lengthMetres": "{count} ม.",
     "locomotive": "รถจักร",
     "seat": "นั่ง",
     "sleeper": "นอน",
@@ -156,7 +161,12 @@
     "commuter": "ชานเมือง",
     "routeProgress": "เส้นทาง",
     "stopTimeline": "สถานีจอด",
-    "timeline": "รายการสถานี"
+    "timeline": "รายการสถานี",
+    "diverted": "เปลี่ยนเส้นทางเดินรถ",
+    "shortTurnTo": "สิ้นสุดการให้บริการที่ {station}",
+    "shortTurnFrom": "เปลี่ยนต้นทางเป็น {station}",
+    "platformShort": "ชานชาลา {platform}",
+    "gateShort": "ประตู {gate}"
   },
   "schedule": {
     "title": "ตารางเดินรถ",

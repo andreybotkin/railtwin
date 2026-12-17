@@ -110,11 +110,14 @@ it('preserves TTS vehicle types and order without inventing a leading engine', (
     aircon: null,
     label_en: null,
     label_th: null,
+    changed: false,
   };
   const consist = {
     ...CONSIST,
     formation: {
       latest_station: null,
+      notice_en: null,
+      notice_th: null,
       runhash: 'abc',
       source: 'tts' as const,
       vehicles: [

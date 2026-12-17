@@ -16,7 +16,10 @@ from railtwin_core.delays import LiveTtsStore
 
 
 def test_clean_delay_cause() -> None:
-    assert clean_delay_cause(" due to  Waiting for passengers. ") == "Waiting for passengers"
+    assert (
+        clean_delay_cause(" due to  Waiting for passengers. ")
+        == "Waiting for passengers"
+    )
     assert clean_delay_cause("   ") is None
     assert clean_delay_cause(None) is None
 
@@ -105,7 +108,9 @@ def test_parse_subtrain_stops_and_network_cancellations() -> None:
 
 
 @pytest.mark.asyncio
-async def test_collect_live_tts_stores_snapshot(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_collect_live_tts_stores_snapshot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     redis = fakeredis.FakeAsyncRedis(decode_responses=True)
     socket = MagicMock()
     socket.connect = AsyncMock()
@@ -132,7 +137,12 @@ async def test_collect_live_tts_stores_snapshot(monkeypatch: pytest.MonkeyPatch)
     resp.json = AsyncMock(return_value={"zones": [{"cancel_trains": ["777"]}]})
 
     payload = [
-        {"train_code": "9", "runhash": "hash9", "act_dep_late": 5, "code_en": "Uttrawithi"},
+        {
+            "train_code": "9",
+            "runhash": "hash9",
+            "act_dep_late": 5,
+            "code_en": "Uttrawithi",
+        },
         {"train_code": "777", "runhash": "hash777", "act_dep_late": 0},
     ]
     snap = await collect_live_tts(redis, payload, Settings())

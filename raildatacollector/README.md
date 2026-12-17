@@ -55,6 +55,9 @@ Alert on `time() - collector_last_success_timestamp_seconds > 3600`.
 | `TTS_ORIGIN` | `https://ttsview.railway.co.th` | `Origin` header expected by TTS |
 | `TTS_VERIFY_TLS` | `true` | see above |
 | `TTS_CONNECT_TIMEOUT_SECONDS`, `TTS_RESPONSE_TIMEOUT_SECONDS` | `15`, `40` | |
+| `TTS_FETCH_SUBTRAIN_DETAILS`, `TTS_SUBTRAIN_CONCURRENCY` | `true`, `8` | `viewSubTrain` stop platforms & delays |
+| `TTS_CONSIST_TOKEN` / `TTS_API_TOKEN` | unset | optional authorized bearer token for `trainConsist` |
+| `TTS_CONSIST_DIR` | unset | optional directory of `<runhash>.json` exports |
 | `DELAYS_UPDATE_INTERVAL_SECONDS` | `300` | at least 30 |
 | `LOG_LEVEL`, `LOG_FORMAT` | `INFO`, `json` | |
 
@@ -88,12 +91,15 @@ Two optional inputs provide the ordered vehicles.
   only the JSON response body of `trainConsist` as `<runhash>.json` using the
   exact qParam from the active qType=21 URL. Do not include cookies, request
   headers or credentials. Remove the file to resume API updates for that run.
-- Set `TTS_CONSIST_TOKEN` via a secret only with authorized SRT API access.
+- Set `TTS_CONSIST_TOKEN` (or `TTS_API_TOKEN`) via a secret only with authorized SRT API access.
   Without it the collector makes no HTTP requests for formations. Requests
   are sequential, stop on authorization errors, throttling or server errors,
   and have a 90-second batch budget. A browser challenge may still prevent
   API access. The collector does not automate that challenge.
 
-Check the `tts_formations` log fields `runs` and `with_vehicles` separately.
-The API marks plans with `source=plan`. Other lists are attributed to TTS.
-Vehicle lengths remain catalogue estimates. The map uses category colours.
+Check the `tts_formations` log fields `runs` and `with_vehicles` separately,
+and `tts_live_snapshot_stored` (`trains`, `with_stops`, `cancelled`) for open
+TTS v3 state (`tts:live_snapshot:v1`). The API marks plans with `source=plan`.
+Other live lists are attributed to `tts`; without live consists, the simulation
+uses curated SRT formations (`source=curated`). Vehicle lengths remain catalogue
+estimates. The map uses category colours.

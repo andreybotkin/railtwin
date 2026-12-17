@@ -165,8 +165,20 @@ def test_parse_formation_with_changes_and_no_dining() -> None:
         "source": "tts",
         "cars": [
             {"is_loco": True, "position": 1},
-            {"car_number": "1", "pax_class": "2", "pax_berth": 2, "aircon_flag": 1, "position": 2},
-            {"car_number": "2", "pax_class": "2", "pax_berth": 2, "aircon_flag": 1, "position": 3},
+            {
+                "car_number": "1",
+                "pax_class": "2",
+                "pax_berth": 2,
+                "aircon_flag": 1,
+                "position": 2,
+            },
+            {
+                "car_number": "2",
+                "pax_class": "2",
+                "pax_berth": 2,
+                "aircon_flag": 1,
+                "position": 3,
+            },
         ],
         "changes": [
             {
@@ -183,8 +195,14 @@ def test_parse_formation_with_changes_and_no_dining() -> None:
     f = parse_formation("abc", payload)
     assert f.vehicles[1].changed is False
     assert f.vehicles[2].changed is True
-    assert f.notice_en == "Car 2: 2nd Class A/C Sleeper → 2nd Class Fan Seat; Dining car not in service on this trip"
-    assert f.notice_th == "คันที่ 2: เดิม รถนอนปรับอากาศชั้น 2 → รถนั่งพัดลมชั้น 2; ตู้เสบียง งดให้บริการเที่ยวนี้"
+    assert f.notice_en == (
+        "Car 2: 2nd Class A/C Sleeper → 2nd Class Fan Seat; "
+        "Dining car not in service on this trip"
+    )
+    assert (
+        f.notice_th
+        == "คันที่ 2: เดิม รถนอนปรับอากาศชั้น 2 → รถนั่งพัดลมชั้น 2; ตู้เสบียง งดให้บริการเที่ยวนี้"
+    )
 
 
 def test_tts_api_token_alias(monkeypatch: pytest.MonkeyPatch) -> None:

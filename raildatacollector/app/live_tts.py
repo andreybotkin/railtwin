@@ -1,4 +1,4 @@
-"""Open TTS v3 live state collection: ``ttsMain``, ``viewSubTrain`` and ``network-status``."""
+"""Open TTS v3 live state collection (``ttsMain``, ``viewSubTrain``, network status)."""
 
 from __future__ import annotations
 
@@ -222,7 +222,9 @@ async def _fetch_subtrain_stops_map(
 
 async def _fetch_network_cancellations(settings: Settings) -> set[str]:
     url = f"{settings.tts_origin.rstrip('/')}{_NETWORK_STATUS_PATH}"
-    timeout = aiohttp.ClientTimeout(total=min(15.0, settings.tts_response_timeout_seconds))
+    timeout = aiohttp.ClientTimeout(
+        total=min(15.0, settings.tts_response_timeout_seconds)
+    )
     connector = aiohttp.TCPConnector(ssl=settings.tts_verify_tls)
     try:
         async with (

@@ -54,7 +54,10 @@ def test_consist_total_length_is_derived() -> None:
 def test_curated_formation_keeps_vehicles_when_attaching_estimate_runhash() -> None:
     curated = Formation(
         source="curated",
-        vehicles=[Vehicle(kind="locomotive"), Vehicle(kind="sleeper", travel_class="1")],
+        vehicles=[
+            Vehicle(kind="locomotive"),
+            Vehicle(kind="sleeper", travel_class="1"),
+        ],
     )
     spec = ConsistSpec.build(
         locomotive_length_m=20, car_count=1, car_length_m=24

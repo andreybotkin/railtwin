@@ -4,8 +4,13 @@
     "station": "Reported at {station}",
     "position": "Position {value}",
     "estimate": "Estimated · {count} cars",
+    "curated": "SRT formation · {count} cars",
     "plan": "TTS plan · {count} cars",
     "tts": "TTS · {count} cars",
+    "front": "Front",
+    "rear": "Rear",
+    "changed": "Changed",
+    "lengthMetres": "{count} m",
     "locomotive": "Locomotive",
     "seat": "Seated",
     "sleeper": "Sleeper",
@@ -156,7 +161,12 @@
     "commuter": "Commuter",
     "routeProgress": "Route",
     "stopTimeline": "Stops",
-    "timeline": "Stop timeline"
+    "timeline": "Stop timeline",
+    "diverted": "Diverted route",
+    "shortTurnTo": "Service terminates at {station}",
+    "shortTurnFrom": "Origin changed to {station}",
+    "platformShort": "Plat. {platform}",
+    "gateShort": "Gate {gate}"
   },
   "schedule": {
     "title": "Schedule",
