@@ -259,7 +259,7 @@ def read_all_raw_schedules(raw_dir: Path | None = None) -> list[TrainData]:
     Returns list of successfully parsed TrainData objects sorted by train number.
     """
     if raw_dir is None:
-        raw_dir = get_settings().schedule_raw_dir
+        raw_dir = get_settings().schedule_source_dir
 
     if not raw_dir.exists():
         logger.warning("Raw schedule directory not found", path=str(raw_dir))

@@ -1,0 +1,226 @@
+{
+  "name": "Ordinary No. 208",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=208&lang=eng",
+  "notes": [
+    "Ordinary service.",
+    "No advance booking is necessary; tickets are available on the day of travel.",
+    "Runs Nakhon Sawan to Bangkok (Hua Lamphong)."
+  ],
+  "timetable": [
+    {
+      "station": "Nakhon Sawan",
+      "arrival": "-",
+      "departure": "05:00"
+    },
+    {
+      "station": "Khao Thong",
+      "arrival": "05:08",
+      "departure": "05:09"
+    },
+    {
+      "station": "Noen Makok",
+      "arrival": "05:18",
+      "departure": "05:19"
+    },
+    {
+      "station": "Hua Ngiu",
+      "arrival": "05:26",
+      "departure": "05:27"
+    },
+    {
+      "station": "Nong Pho",
+      "arrival": "05:32",
+      "departure": "05:33"
+    },
+    {
+      "station": "Hua Wai",
+      "arrival": "05:40",
+      "departure": "05:41"
+    },
+    {
+      "station": "Dong Maku",
+      "arrival": "05:46",
+      "departure": "05:47"
+    },
+    {
+      "station": "Ban Takhli",
+      "arrival": "05:52",
+      "departure": "05:53"
+    },
+    {
+      "station": "Phon Thong",
+      "arrival": "05:57",
+      "departure": "05:58"
+    },
+    {
+      "station": "Chong Khae",
+      "arrival": "06:05",
+      "departure": "06:06"
+    },
+    {
+      "station": "Ban Khok Kwaow",
+      "arrival": "06:10",
+      "departure": "06:11"
+    },
+    {
+      "station": "Chansen",
+      "arrival": "06:14",
+      "departure": "06:15"
+    },
+    {
+      "station": "Phai Yai",
+      "arrival": "06:20",
+      "departure": "06:21"
+    },
+    {
+      "station": "Huai Kaeo",
+      "arrival": "06:25",
+      "departure": "06:26"
+    },
+    {
+      "station": "Ban Mi",
+      "arrival": "06:31",
+      "departure": "06:32"
+    },
+    {
+      "station": "Nong Sai Khao",
+      "arrival": "06:38",
+      "departure": "06:39"
+    },
+    {
+      "station": "Nong Tao",
+      "arrival": "06:44",
+      "departure": "06:45"
+    },
+    {
+      "station": "Khok Kathiam Junction",
+      "arrival": "06:51",
+      "departure": "06:52"
+    },
+    {
+      "station": "Tha Khae",
+      "arrival": "06:58",
+      "departure": "06:59"
+    },
+    {
+      "station": "Lop Buri",
+      "arrival": "07:04",
+      "departure": "07:06"
+    },
+    {
+      "station": "Ban Pa Wai",
+      "arrival": "07:11",
+      "departure": "07:12"
+    },
+    {
+      "station": "Ban Klap Junction",
+      "arrival": "07:17",
+      "departure": "07:18"
+    },
+    {
+      "station": "Nong Don",
+      "arrival": "07:23",
+      "departure": "07:24"
+    },
+    {
+      "station": "Ban Mo",
+      "arrival": "07:31",
+      "departure": "07:32"
+    },
+    {
+      "station": "Tha Rua",
+      "arrival": "07:38",
+      "departure": "07:39"
+    },
+    {
+      "station": "Ban Plug Rad",
+      "arrival": "07:43",
+      "departure": "07:44"
+    },
+    {
+      "station": "Nong Wiwat",
+      "arrival": "07:47",
+      "departure": "07:48"
+    },
+    {
+      "station": "Don Yha Nang",
+      "arrival": "07:51",
+      "departure": "07:52"
+    },
+    {
+      "station": "Ban Phachi Junction",
+      "arrival": "07:56",
+      "departure": "07:57"
+    },
+    {
+      "station": "Phra Kaeo",
+      "arrival": "08:02",
+      "departure": "08:03"
+    },
+    {
+      "station": "Map Phra Chan",
+      "arrival": "08:09",
+      "departure": "08:10"
+    },
+    {
+      "station": "Ayutthaya",
+      "arrival": "08:17",
+      "departure": "08:18"
+    },
+    {
+      "station": "Ban Pho",
+      "arrival": "08:26",
+      "departure": "08:27"
+    },
+    {
+      "station": "Bang Pa-in",
+      "arrival": "08:32",
+      "departure": "08:33"
+    },
+    {
+      "station": "Khlong Phutsa",
+      "arrival": "08:39",
+      "departure": "08:40"
+    },
+    {
+      "station": "Chiang Rak Noi",
+      "arrival": "08:46",
+      "departure": "08:47"
+    },
+    {
+      "station": "Thammasat University",
+      "arrival": "08:54",
+      "departure": "08:55"
+    },
+    {
+      "station": "Chiang Rak",
+      "arrival": "08:59",
+      "departure": "09:00"
+    },
+    {
+      "station": "Rangsit",
+      "arrival": "09:07",
+      "departure": "09:10"
+    },
+    {
+      "station": "Don Mueang",
+      "arrival": "09:20",
+      "departure": "09:22"
+    },
+    {
+      "station": "Bang Sue Junction",
+      "arrival": "09:47",
+      "departure": "09:49"
+    },
+    {
+      "station": "Sam Sen",
+      "arrival": "09:56",
+      "departure": "09:57"
+    },
+    {
+      "station": "Bangkok (Hua Lamphong)",
+      "arrival": "10:10",
+      "departure": "-"
+    }
+  ]
+}

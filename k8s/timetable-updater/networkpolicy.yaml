@@ -1,6 +1,7 @@
-# The namespace policy allows egress to 443 (thaitrainguide.com, in-cluster
-# services). k3s serves the Kubernetes API on the nodes' port 6443, which the
-# updater also needs.
+# The namespace denies all traffic by default (k8s/network-policy.yaml). The
+# updater needs the Kubernetes API (k3s serves it on the nodes' port 6443)
+# and thaitrainguide.com over HTTPS. Its reload Jobs are labelled
+# raildbsetup and use that workload's database-clients policy.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -20,4 +21,12 @@ spec:
             cidr: 192.168.1.0/24
       ports:
         - port: 6443
+          protocol: TCP
+    # thaitrainguide.com
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - port: 443
           protocol: TCP

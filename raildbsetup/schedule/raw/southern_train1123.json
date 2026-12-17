@@ -1,0 +1,66 @@
+{
+  "name": "Commuter No. 1123",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=1123&lang=eng",
+  "notes": [
+    "Commuter service with non-air-conditioned cars.",
+    "Tickets can be purchased on the day of travel.",
+    "Runs Thon Buri to Nakhon Pathom."
+  ],
+  "timetable": [
+    {
+      "station": "Thon Buri",
+      "arrival": "-",
+      "departure": "06:15"
+    },
+    {
+      "station": "Jaran Sanitwong",
+      "arrival": "06:17",
+      "departure": "06:18"
+    },
+    {
+      "station": "Taling Chan Junction",
+      "arrival": "06:25",
+      "departure": "06:26"
+    },
+    {
+      "station": "Phuttamonthon Sai 2",
+      "arrival": "06:31",
+      "departure": "06:32"
+    },
+    {
+      "station": "Sala Thammasop",
+      "arrival": "06:37",
+      "departure": "06:38"
+    },
+    {
+      "station": "Sala Ya",
+      "arrival": "06:44",
+      "departure": "06:45"
+    },
+    {
+      "station": "Wat Suwan",
+      "arrival": "06:50",
+      "departure": "06:51"
+    },
+    {
+      "station": "Wat Ngiu Rai",
+      "arrival": "06:58",
+      "departure": "06:59"
+    },
+    {
+      "station": "Nakhon Chaisi",
+      "arrival": "07:04",
+      "departure": "07:05"
+    },
+    {
+      "station": "Ton Samrong",
+      "arrival": "07:14",
+      "departure": "07:15"
+    },
+    {
+      "station": "Nakhon Pathom",
+      "arrival": "07:20",
+      "departure": "-"
+    }
+  ]
+}

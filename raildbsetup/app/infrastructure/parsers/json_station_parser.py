@@ -67,9 +67,6 @@ def parse_stations_json(path: Path) -> ParsedStations:
 
     stations: list[StationData] = []
     skipped = 0
-    # Station names actually loaded into the DB (used to filter aliases whose
-    # targets no longer exist).
-    known_names: set[str] = set()
     per_station_aliases: dict[str, str] = {}
 
     for entry in raw_stations:
@@ -90,7 +87,6 @@ def parse_stations_json(path: Path) -> ParsedStations:
         if not name:
             skipped += 1
             continue
-        known_names.add(name)
 
         schedule_name = (entry.get("schedule_name") or "").strip()
         if schedule_name and schedule_name != name:
@@ -120,15 +116,13 @@ def parse_stations_json(path: Path) -> ParsedStations:
         raw_aliases.setdefault(key, value)
     raw_aliases.update(per_station_aliases)
 
-    aliases: dict[str, str] = {}
-    dropped = 0
-    for alias, target in raw_aliases.items():
-        if not alias or not target:
-            continue
-        if target not in known_names:
-            dropped += 1
-            continue
-        aliases[alias] = target
+    # Targets are not checked against this file's own station list: the
+    # station KML is the source of truth, and the caller keeps only aliases
+    # whose target is one of its stations. Checking here dropped aliases for
+    # stations added to the KML after this file was compiled.
+    aliases = {
+        alias: target for alias, target in raw_aliases.items() if alias and target
+    }
 
     logger.info(
         "Stations parsed from JSON",
@@ -136,7 +130,6 @@ def parse_stations_json(path: Path) -> ParsedStations:
         loaded=len(stations),
         skipped=skipped,
         aliases=len(aliases),
-        aliases_dropped=dropped,
         path=str(path),
     )
     return ParsedStations(stations=stations, aliases=aliases)

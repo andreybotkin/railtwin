@@ -1,0 +1,76 @@
+{
+  "name": "Excursion No. 911",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=911&lang=eng",
+  "notes": [
+    "Excursion service, typically available on weekends and public holidays.",
+    "Tickets should be booked in advance due to limited seating.",
+    "Runs Bangkok (Hua Lamphong) to Suan Soan Pradipat."
+  ],
+  "timetable": [
+    {
+      "station": "Bangkok (Hua Lamphong)",
+      "arrival": "-",
+      "departure": "06:30"
+    },
+    {
+      "station": "Sam Sen",
+      "arrival": "06:43",
+      "departure": "06:44"
+    },
+    {
+      "station": "Bang Sue Junction",
+      "arrival": "06:50",
+      "departure": "06:51"
+    },
+    {
+      "station": "Bang Bamru",
+      "arrival": "07:06",
+      "departure": "07:07"
+    },
+    {
+      "station": "Sala Ya",
+      "arrival": "07:24",
+      "departure": "07:25"
+    },
+    {
+      "station": "Nakhon Pathom",
+      "arrival": "07:45",
+      "departure": "08:30"
+    },
+    {
+      "station": "Nong Pla Duk Junction",
+      "arrival": "08:44",
+      "departure": "08:45"
+    },
+    {
+      "station": "Ratchaburi",
+      "arrival": "09:21",
+      "departure": "09:22"
+    },
+    {
+      "station": "Pak Tho",
+      "arrival": "09:38",
+      "departure": "09:39"
+    },
+    {
+      "station": "Phetchaburi",
+      "arrival": "10:03",
+      "departure": "10:04"
+    },
+    {
+      "station": "Cha-am",
+      "arrival": "10:32",
+      "departure": "10:33"
+    },
+    {
+      "station": "Hua Hin",
+      "arrival": "10:54",
+      "departure": "10:57"
+    },
+    {
+      "station": "Suan Soan Pradipat",
+      "arrival": "11:05",
+      "departure": "-"
+    }
+  ]
+}

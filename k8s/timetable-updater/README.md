@@ -5,27 +5,20 @@ at 03:00 Asia/Bangkok it downloads every timetable from thaitrainguide.com,
 merges the download into the live data, and reloads the data if anything
 changed. If the reload makes things worse, it rolls the data back.
 
-> **Suspended.** The CronJob ships with `suspend: true` until it is ported
-> to the 2.x layout described below.
->
-> **Layout.** This CronJob drives the 1.x production layout: a long-running
-> `deployment/raildbsetup` that reloads on start, and a single
-> `deployment/simulation`. That layout still runs in production. It is
-> applied with [`apply.sh`](apply.sh), not with `k8s/kustomization.yaml`, and
-> `deploy.sh` does not touch it. Rolling out the 2.x layout (the
-> `raildbsetup` Job, simulation API and worker) means porting steps 6 and 7
-> to recreating the Job; workers then pick up the new reference-data
-> generation without a restart.
-
 The code is [`raildbsetup/scripts/update_timetables.py`](../../raildbsetup/scripts/update_timetables.py).
 The job runs in the raildbsetup image, so a timetable passes validation here
 exactly when the importer would accept it.
 
 ## What one run does
 
-1. Read the live timetables from ConfigMap `railtwin-schedule-raw`. Read the
-   last load report from `raildbsetup` at `GET /api/v1/setup/status`.
-2. Download from thaitrainguide.com. Stop without changing anything if:
+1. Refuse to run while deploy.sh's `raildbsetup` Job is active. Read the
+   live timetables from ConfigMap `railtwin-schedule-raw`, and the load
+   report of that data from its `railtwin.io/load-report` annotation.
+2. Download from thaitrainguide.com every train that the line pages
+   (`northern.html`, … linked from the index) list, every train already live,
+   and the old fixed number ranges as a fallback. Times annotated with a
+   revision date (`08:05 (13-08-2025)`) are reduced to the time. Stop without
+   changing anything if:
    - upstream returns fewer than 90 % of the live trains;
    - more than 10 % of the requests fail;
    - more than 10 trains disappear.
@@ -40,24 +33,39 @@ exactly when the importer would accept it.
      publishes times that run backwards), the train keeps its previous
      version and the run logs a warning.
    - A train is removed only when upstream answers 404 for it.
-4. If nothing changed, stop.
-5. Copy the live data to `railtwin-schedule-raw-previous` and publish the
-   merge.
-6. Restart `raildbsetup`, which reloads schedules and movement plans on
-   start. Then compare its report with the report from before the update.
-7. Check the report:
-   - **Regression or failure:** put the previous data back and restart
-     `raildbsetup` again. Simulation is not touched. A regression is any of:
-     a train not loaded, a validation error, an unresolved station, or more
-     invalid or degraded plans than before.
-   - **Success:** restart `simulation`, which copies reference data to
-     Redis only on start.
+4. If nothing changed, stop. If the ConfigMap carries no load report yet
+   (first run, or after `apply.sh --reseed`), run a `baseline` reload of the
+   live data first to measure one.
+5. Copy the live data to `railtwin-schedule-raw-previous`, publish the merge
+   and run a reload: a Job `timetable-reload-update-<time>` that runs
+   `python -m app all` in the raildbsetup image with the ConfigMap mounted
+   at `/schedule-live`, exactly like deploy.sh's Job. raildbsetup prints a
+   `setup_report` log line; the updater reads it from the pod log.
+6. Compare the report with the baseline:
+   - **Regression or failure:** put the previous data (and its report) back
+     and run a `rollback` reload. A regression is any of: the load failed, a
+     train not loaded, or more validation errors, unresolved stations,
+     failed trains, invalid or degraded plans than before. A reload whose
+     log has no report counts as a failure.
+   - **Success:** store the new report on the ConfigMap.
 
-This flow targets the current production layout, where `raildbsetup` and
-`simulation` run as Deployments and the raildbsetup pod mounts
-`railtwin-schedule-raw` over `/app/schedule/raw`. The repository's 2.x layout
-(`k8s/raildbsetup/job.yaml`) mounts no ConfigMap. When production moves to
-2.x, the reload step has to change, and the job must mount the ConfigMap.
+Simulation is never restarted. raildbsetup bumps the reference-data
+generation in Redis after each load, and the workers rebuild from it.
+
+### Where raildbsetup reads timetables
+
+`SCHEDULE_LIVE_DIR` (set to `/schedule-live` in
+[`k8s/raildbsetup/job.yaml`](../raildbsetup/job.yaml)) points at the mounted
+ConfigMap. When that directory holds `*.json` files they are the timetables;
+otherwise raildbsetup falls back to the copy bundled in the image
+(`schedule/raw`). The ConfigMap is therefore authoritative once it exists:
+deploy.sh only creates it, from the repository, when it is missing, and a
+deploy reloads the data the updater last published.
+
+Reload Jobs carry `app.kubernetes.io/name=raildbsetup` (so the
+`database-clients` NetworkPolicy lets them reach PostGIS and Redis),
+`app.kubernetes.io/managed-by=timetable-updater`, the `tip.io/region=ger`
+node affinity, `backoffLimit: 0`, and are deleted 7 days after they finish.
 
 ## Monitoring (Loki / Grafana)
 
@@ -66,8 +74,13 @@ are logged at `level=error`, and the Job ends as failed.
 
 | Event | Level | Meaning |
 |---|---|---|
+| `timetable_update_started` / `timetable_merge_complete` / `timetable_configmap_updated` | info | progress |
+| `timetable_reload_started` / `timetable_reload_finished` | info | a reload Job (`purpose` = `baseline`, `update` or `rollback`) and its outcome |
+| `timetable_baseline_measured` | info | the live data had no stored report; one was measured |
 | `timetable_update_succeeded` | info | new data published and loaded |
 | `timetable_update_no_changes` | info | upstream had nothing new |
+| `timetable_fetch_complete` | info | counts: `indexed` (listed on the line pages), `found`, `errors`, `missing_pages` |
+| `timetable_index_unavailable` | warning | the line pages listed no trains; only known trains and the fixed ranges were fetched |
 | `timetable_upstream_invalid_kept_previous` | warning | upstream timetable invalid, previous version kept |
 | `timetable_upstream_invalid_new_skipped` / `timetable_removed_upstream` / `timetable_upstream_unreachable_kept_previous` | warning | see the event name |
 | `timetable_update_failed` | error | run aborted, nothing published (or an unexpected error) |
@@ -106,25 +119,29 @@ contact point; without it they follow the default notification policy.
 
 ## Install / update
 
-The live ConfigMap must already exist and be mounted into raildbsetup:
-
-```bash
-kubectl -n railway create configmap railtwin-schedule-raw \
-  --from-file=raildbsetup/schedule/raw
-# + volume `schedule-raw` (configMap railtwin-schedule-raw) mounted read-only
-#   at /app/schedule/raw in deployment/raildbsetup
-```
-
-Then, with a kubectl context for the cluster:
+With a kubectl context for the cluster:
 
 ```bash
 k8s/timetable-updater/apply.sh            # script ConfigMap, RBAC, policy, CronJob
 k8s/timetable-updater/apply.sh --run-now  # and start one run now
+k8s/timetable-updater/apply.sh --reseed   # replace the live timetables with the repository copy
 kubectl -n railway logs -f job/<job-name>
 ```
 
+`apply.sh` creates `railtwin-schedule-raw` from `raildbsetup/schedule/raw`
+when it is missing, and never overwrites it otherwise. `--reseed` copies the
+live ConfigMap to `-previous` and then replaces it with the repository copy,
+dropping the stored report, so the next run measures a new baseline. Use it
+when the repository gained trains or stations the live data lacks, then run
+a deploy or `--run-now` to load it.
+
 Run `apply.sh` again after every change to the script. The script is
 mounted from ConfigMap `timetable-updater-script`.
+
+The updater's ServiceAccount may get and update the two timetable
+ConfigMaps, create and get Jobs, list pods and read pod logs in `railway`.
+Its NetworkPolicy allows the Kubernetes API (6443) and HTTPS to the
+internet.
 
 ## Running it by hand
 
@@ -144,7 +161,8 @@ This is also how to refresh the repository's copy:
 kubectl -n railway get configmap railtwin-schedule-raw-previous -o json \
   | jq '.metadata = {name: "railtwin-schedule-raw"}' \
   | kubectl -n railway replace -f -
-kubectl -n railway rollout restart deployment/raildbsetup
-# after the reload finishes:
-kubectl -n railway rollout restart deployment/simulation
 ```
+
+Then load it by rerunning deploy.sh: its `raildbsetup` Job reads the
+ConfigMap. The `jq` step drops the stored report, so the next updater run
+measures a new baseline before it publishes anything.

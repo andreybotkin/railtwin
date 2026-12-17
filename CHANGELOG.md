@@ -22,8 +22,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Published images carry an SBOM and build provenance.
 - Frontend `/healthz` endpoint for the container and Kubernetes probes,
   which used to render the whole map page.
+- 51 timetables that the timetable tools never requested: northern
+  ordinary and commuter trains (51/52, 201–212, 301–318, 401–410),
+  northeastern 339–341 and southern 261/262, 351–356, 909–950 and
+  1115–1132. 179 trains in all, up from 128. 41 halts on the northern line
+  that these trains serve were added to the station KML, with coordinates
+  from OpenStreetMap, and four timetable spellings became aliases.
+- Route `Chiang Mai (via Lop Buri)` in `route_extensions.kml`: the Northern
+  main line through Lop Buri city (Ban Pa Wai, Lop Buri, Tha Khae), which
+  ordinary and commuter trains use. Long-distance trains keep the bypass
+  route via Lop Buri 2 (Tha Wung).
+
+- raildbsetup reads timetables from `SCHEDULE_LIVE_DIR` (ConfigMap
+  `railtwin-schedule-raw` in production) and falls back to the bundled copy.
+  `schedules`, `plans` and `all` log a `setup_report` line with the load
+  results.
+
+### Fixed
+
+- The timetable tools found trains only inside fixed number ranges, so every
+  train outside them was skipped without a warning, train 201 among them.
+  `update_timetables.py` and `fetch_timetables.py` now read the trains listed
+  on thaitrainguide.com's line pages. They also ask for every train already
+  loaded, and keep the old ranges as a fallback. When the line pages list no
+  trains, the updater logs `timetable_index_unavailable`.
+- Station `Lopburi` sat on the bypass, on top of Lop Buri 2 (Tha Wung), 6 km
+  from the real station in the city. It now has the city station's
+  OpenStreetMap coordinates.
+- Fuzzy station matching accepted namesakes hundreds of kilometres away when
+  the timetable named a halt missing from the station KML (`Mae Thiap` became
+  `Mae Tha`). A fuzzy match, or an alias learned from one, must now be within
+  reach of the previous stop in the time the timetable gives. Names that
+  share only a common place-name prefix are compared on the rest of the name.
+- Curated aliases whose target was missing from
+  `thai_railway_stations_full.json`'s own station list were dropped without
+  a warning, even when the target was in the station KML.
+- The updater strips revision dates that upstream appends to some times
+  (`08:05 (13-08-2025)`). A file that crashes the importer's parser is now
+  rejected as invalid, without aborting the run.
 
 ### Changed
+
+- The `timetable-updater` CronJob is ported to the 2.x layout and no longer
+  suspended. It reloads through a `raildbsetup` Job with the live ConfigMap
+  mounted, reads the `setup_report` from the Job log, keeps the last report
+  as the ConfigMap annotation `railtwin.io/load-report`, and on a regression
+  restores the previous data and reloads again. Simulation workers follow
+  the reference-data generation, so nothing is restarted. deploy.sh and
+  `apply.sh` create the ConfigMap when it is missing; `apply.sh --reseed`
+  replaces it with the repository copy.
 
 - Images are built only in GitHub Actions and deployed as `:latest` from GHCR
   with `imagePullPolicy: Always`; `deploy.sh --tag <sha>` remains the

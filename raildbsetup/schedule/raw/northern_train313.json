@@ -1,0 +1,105 @@
+{
+  "name": "Commuter No. 313",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=313&lang=eng",
+  "frequency": "weekdays",
+  "notes": [
+    "This is a weekday commuter service that runs between Bangkok (Hua Lamphong) and Ban Phachi Junction. It doesn't run on public holidays or weekends. It is a diesel railcar with 3rd Class seats. You cannot buy tickets online or in advance. You can only buy at the station shortly before departure."
+  ],
+  "timetable": [
+    {
+      "station": "Bangkok (Hua Lamphong)",
+      "arrival": "-",
+      "departure": "18:20"
+    },
+    {
+      "station": "Yommaraj",
+      "arrival": "18:25",
+      "departure": "18:26"
+    },
+    {
+      "station": "Ramathibodi Hospital",
+      "arrival": "18:29",
+      "departure": "18:30"
+    },
+    {
+      "station": "Sam Sen",
+      "arrival": "18:33",
+      "departure": "18:34"
+    },
+    {
+      "station": "Bang Sue Junction",
+      "arrival": "18:41",
+      "departure": "18:43"
+    },
+    {
+      "station": "Don Mueang",
+      "arrival": "19:08",
+      "departure": "19:10"
+    },
+    {
+      "station": "Rangsit",
+      "arrival": "19:19",
+      "departure": "19:20"
+    },
+    {
+      "station": "Khlong Nhung",
+      "arrival": "19:24",
+      "departure": "19:25"
+    },
+    {
+      "station": "Chiang Rak",
+      "arrival": "19:29",
+      "departure": "19:30"
+    },
+    {
+      "station": "Nava Nakhon",
+      "arrival": "19:36",
+      "departure": "19:37"
+    },
+    {
+      "station": "Chiang Rak Noi",
+      "arrival": "19:40",
+      "departure": "19:41"
+    },
+    {
+      "station": "Khlong Phutsa",
+      "arrival": "19:47",
+      "departure": "19:48"
+    },
+    {
+      "station": "Bang Pa-in",
+      "arrival": "19:54",
+      "departure": "19:55"
+    },
+    {
+      "station": "Ban Pho",
+      "arrival": "20:00",
+      "departure": "20:01"
+    },
+    {
+      "station": "Ayutthaya",
+      "arrival": "20:08",
+      "departure": "20:09"
+    },
+    {
+      "station": "Ban Ma",
+      "arrival": "20:13",
+      "departure": "20:14"
+    },
+    {
+      "station": "Map Phra Chan",
+      "arrival": "20:18",
+      "departure": "20:19"
+    },
+    {
+      "station": "Phra Kaeo",
+      "arrival": "20:25",
+      "departure": "20:26"
+    },
+    {
+      "station": "Ban Phachi Junction",
+      "arrival": "20:30",
+      "departure": "-"
+    }
+  ]
+}

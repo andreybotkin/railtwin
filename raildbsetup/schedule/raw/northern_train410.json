@@ -1,0 +1,91 @@
+{
+  "name": "Local No. 410",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=410&lang=eng",
+  "notes": [
+    "Local service with frequent stops.",
+    "Tickets available on the day of travel.",
+    "Runs Sila At to Phitsanulok."
+  ],
+  "timetable": [
+    {
+      "station": "Sila At",
+      "arrival": "-",
+      "departure": "16:30"
+    },
+    {
+      "station": "Uttaradit",
+      "arrival": "16:32",
+      "departure": "16:33"
+    },
+    {
+      "station": "Wang Kaphi",
+      "arrival": "16:40",
+      "departure": "16:41"
+    },
+    {
+      "station": "Tron",
+      "arrival": "16:47",
+      "departure": "16:48"
+    },
+    {
+      "station": "Tha Sak",
+      "arrival": "16:54",
+      "departure": "16:55"
+    },
+    {
+      "station": "Ban Dara Junction",
+      "arrival": "16:59",
+      "departure": "17:02"
+    },
+    {
+      "station": "Rai Oi",
+      "arrival": "17:07",
+      "departure": "17:08"
+    },
+    {
+      "station": "Phichai",
+      "arrival": "17:13",
+      "departure": "17:14"
+    },
+    {
+      "station": "Ban Khon",
+      "arrival": "17:22",
+      "departure": "17:23"
+    },
+    {
+      "station": "Ban Bung",
+      "arrival": "17:28",
+      "departure": "17:29"
+    },
+    {
+      "station": "Nong Tom",
+      "arrival": "17:36",
+      "departure": "17:37"
+    },
+    {
+      "station": "Phrom Phiram",
+      "arrival": "17:44",
+      "departure": "17:45"
+    },
+    {
+      "station": "Khwae Noi",
+      "arrival": "17:53",
+      "departure": "17:54"
+    },
+    {
+      "station": "Ban Tum",
+      "arrival": "17:59",
+      "departure": "18:00"
+    },
+    {
+      "station": "Ban Teng Nam",
+      "arrival": "18:05",
+      "departure": "18:06"
+    },
+    {
+      "station": "Phitsanulok",
+      "arrival": "18:10",
+      "departure": "-"
+    }
+  ]
+}

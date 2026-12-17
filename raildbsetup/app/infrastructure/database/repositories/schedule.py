@@ -18,7 +18,11 @@ from app.domain.schedule.route_binding import (
     TimetableStopRef,
     bind_stops_to_route,
 )
-from app.domain.schedule.station_matching import StationCandidate, StationCatalog
+from app.domain.schedule.station_matching import (
+    StationCandidate,
+    StationCatalog,
+    max_hop_km,
+)
 from railtwin_core.db.tables import (
     t_route_stations,
     t_routes,
@@ -124,11 +128,21 @@ class SqlScheduleRepository(ScheduleRepository):
         )
         count = 0
         prev_station_id: int | None = None
+        prev_left: int | None = None  # absolute minutes the previous stop was left
         for stop in train.stops:
+            reached = stop.arrival_minutes()
+            if reached is None:
+                reached = stop.departure_minutes()
+            elapsed = (
+                reached - prev_left
+                if reached is not None and prev_left is not None
+                else None
+            )
             station_id = await self._resolve_station_id(
                 stop.station_name,
                 route_type_hint=train.route_type,
                 prev_station_id=prev_station_id,
+                max_distance_km=max_hop_km(elapsed),
             )
             await self._s.execute(
                 pg_insert(t_schedules).values(
@@ -147,6 +161,8 @@ class SqlScheduleRepository(ScheduleRepository):
             )
             if station_id is not None:
                 prev_station_id = station_id
+                left = stop.departure_minutes()
+                prev_left = left if left is not None else reached
             count += 1
         return count
 
@@ -351,12 +367,14 @@ class SqlScheduleRepository(ScheduleRepository):
         station_name: str,
         route_type_hint: str | None,
         prev_station_id: int | None,
+        max_distance_km: float | None = None,
     ) -> int | None:
         catalog = await self._station_catalog()
         resolution = catalog.resolve(
             station_name,
             route_type_hint=route_type_hint,
             prev_station_id=prev_station_id,
+            max_distance_km=max_distance_km,
         )
         if resolution.learned_alias is not None:
             key, station_id = resolution.learned_alias

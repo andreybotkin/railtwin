@@ -10,7 +10,8 @@
 # --tag takes a full SHA, or any commit name git can resolve here (a short
 # SHA, a tag). The preferred rollback is the Release workflow's `rollback_to`
 # input, which also moves "latest" (docs/runbooks/rollback.md). Steps:
-#   1. check prerequisites (namespace, pre-provisioned secrets);
+#   1. check prerequisites (namespace, pre-provisioned secrets) and seed the
+#      live timetables (ConfigMap railtwin-schedule-raw) if they are missing;
 #   2. remove objects that earlier versions created and this one replaces;
 #   3. render k8s/ with kustomize (tag "latest", or every image pinned to --tag);
 #   4. replace the raildbsetup Job (Jobs are immutable) and apply everything;
@@ -41,7 +42,7 @@ readonly LEGACY_OBJECTS=(
 tag="latest"
 force_reload=false
 
-usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; }
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
@@ -115,6 +116,15 @@ for secret in "${REQUIRED_SECRETS[@]}"; do
   kube get "secret/$secret" >/dev/null 2>&1 \
     || die "secret $NAMESPACE/$secret is missing (see k8s/*/secrets.yaml.example)"
 done
+
+# The setup Job loads the timetables from this ConfigMap, which the weekly
+# timetable-updater owns (k8s/timetable-updater/). Seed it on a first deploy;
+# never overwrite it here, or a deploy would undo the latest update.
+if ! kube get configmap/railtwin-schedule-raw >/dev/null 2>&1; then
+  log "Seeding ConfigMap railtwin-schedule-raw from the repository"
+  kube create configmap railtwin-schedule-raw \
+    --from-file="$ROOT/raildbsetup/schedule/raw"
+fi
 
 log "Removing objects replaced by this release"
 kube delete --ignore-not-found "${LEGACY_OBJECTS[@]}"

@@ -23,7 +23,7 @@ from app.repositories.reference_snapshot import (
     RedisReferenceDataLoader,
     RedisReferenceReader,
 )
-from railtwin_core.db import Schedule, Station, Train, create_engine
+from railtwin_core.db import PlannedTrainRun, Schedule, Station, Train, create_engine
 
 DATABASE_URL = os.environ.get("DATABASE_URL")
 NAMESPACE = "it:full"
@@ -43,6 +43,10 @@ class Snapshot:
     stations: int
     trains: int
     schedules: int
+    #: Trains with a ready or degraded plan in PostgreSQL. A plan is invalid
+    #: when the source timetable is (upstream train 401 runs 4.7 km in a
+    #: minute); raildbsetup reports those, the snapshot only skips them.
+    planned_trains: int
 
 
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
@@ -57,8 +61,15 @@ async def snapshot() -> AsyncIterator[Snapshot]:
         ]
         if counts[1] < MIN_TRAINS:
             pytest.skip("load the full reference data first (raildbsetup all)")
+        planned = (
+            await session.execute(
+                select(func.count(func.distinct(PlannedTrainRun.train_id))).where(
+                    PlannedTrainRun.status.in_(["ready", "degraded"])
+                )
+            )
+        ).scalar_one()
         await RedisReferenceDataLoader(session, redis, namespace=NAMESPACE).load()
-    yield Snapshot(RedisReferenceReader(redis, namespace=NAMESPACE), *counts)
+    yield Snapshot(RedisReferenceReader(redis, namespace=NAMESPACE), *counts, planned)
     await redis.aclose()
     await engine.dispose()
 
@@ -162,7 +173,9 @@ async def test_every_train_has_geometry_and_a_movement_plan(
         assert distances == sorted(distances)
 
     plans = await reader.get_movement_plans_bulk(ids)
-    assert sum(plan is not None for plan in plans.values()) == len(ids)
+    assert sum(plan is not None for plan in plans.values()) == snapshot.planned_trains
+    # Almost every timetable must yield a usable plan.
+    assert snapshot.planned_trains >= 0.98 * len(ids)
 
 
 async def test_network_is_connected_to_itself(snapshot: Snapshot) -> None:

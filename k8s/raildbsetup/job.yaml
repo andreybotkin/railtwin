@@ -3,6 +3,12 @@
 # Every step is idempotent, so the Job runs on every deploy. Jobs are
 # immutable: deploy.sh deletes the previous run before applying this one, and
 # `./deploy.sh --tag <sha> --force-reload` reruns it with `all --force`.
+#
+# Timetables come from ConfigMap railtwin-schedule-raw, which the weekly
+# timetable-updater keeps current (k8s/timetable-updater/), so a deploy does
+# not undo an update. While that ConfigMap is missing or empty, the
+# timetables bundled in the image are loaded. The updater's reload Jobs use
+# the same container (update_timetables.py, setup_job_manifest).
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -44,6 +50,9 @@ spec:
                 name: raildbsetup-config
             - secretRef:
                 name: raildbsetup-secrets
+          env:
+            - name: SCHEDULE_LIVE_DIR
+              value: /schedule-live
           resources:
             requests:
               cpu: 250m
@@ -58,6 +67,13 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: schedule-live
+              mountPath: /schedule-live
+              readOnly: true
       volumes:
         - name: tmp
           emptyDir: {}
+        - name: schedule-live
+          configMap:
+            name: railtwin-schedule-raw
+            optional: true

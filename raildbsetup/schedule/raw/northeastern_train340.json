@@ -1,0 +1,84 @@
+{
+  "name": "Commuter No. 340",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=340&lang=eng",
+  "notes": [
+    "Commuter service from Kaeng Khoi Junction to Bangkok (Hua Lamphong). This train only operates from Mondays to Fridays."
+  ],
+  "timetable": [
+    {
+      "station": "Kaeng Khoi Junction",
+      "arrival": "-",
+      "departure": "08:45"
+    },
+    {
+      "station": "Nong Bua Junction",
+      "arrival": "08:52",
+      "departure": "08:53"
+    },
+    {
+      "station": "Saraburi",
+      "arrival": "08:58",
+      "departure": "08:59"
+    },
+    {
+      "station": "Ban Pokpaek",
+      "arrival": "09:04",
+      "departure": "09:05"
+    },
+    {
+      "station": "Nong Sida",
+      "arrival": "09:09",
+      "departure": "09:10"
+    },
+    {
+      "station": "Nong Saeng",
+      "arrival": "09:14",
+      "departure": "09:15"
+    },
+    {
+      "station": "Nong Kuai",
+      "arrival": "09:17",
+      "departure": "09:18"
+    },
+    {
+      "station": "Ban Phachi Junction",
+      "arrival": "09:23",
+      "departure": "09:24"
+    },
+    {
+      "station": "Ayutthaya",
+      "arrival": "09:40",
+      "departure": "09:41"
+    },
+    {
+      "station": "Bang Pa-in",
+      "arrival": "09:51",
+      "departure": "09:52"
+    },
+    {
+      "station": "Rangsit",
+      "arrival": "10:13",
+      "departure": "10:16"
+    },
+    {
+      "station": "Don Mueang",
+      "arrival": "10:25",
+      "departure": "10:27"
+    },
+    {
+      "station": "Bang Sue Junction",
+      "arrival": "10:50",
+      "departure": "10:52"
+    },
+    {
+      "station": "Sam Sen",
+      "arrival": "10:58",
+      "departure": "10:59"
+    },
+    {
+      "station": "Bangkok (Hua Lamphong)",
+      "arrival": "11:10",
+      "departure": "-"
+    }
+  ]
+}

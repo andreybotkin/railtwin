@@ -1,0 +1,51 @@
+{
+  "name": "Local No. 406",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=406&lang=eng",
+  "notes": [
+    "Local service with frequent stops.",
+    "Tickets available on the day of travel.",
+    "Runs from Sawankhalok to Sila At."
+  ],
+  "timetable": [
+    {
+      "station": "Sawankhalok",
+      "arrival": "-",
+      "departure": "13:00"
+    },
+    {
+      "station": "Khlong Maphlap",
+      "arrival": "13:13",
+      "departure": "13:14"
+    },
+    {
+      "station": "Ban Dara Junction",
+      "arrival": "13:24",
+      "departure": "13:29"
+    },
+    {
+      "station": "Tha Sak",
+      "arrival": "13:33",
+      "departure": "13:34"
+    },
+    {
+      "station": "Tron",
+      "arrival": "13:40",
+      "departure": "13:43"
+    },
+    {
+      "station": "Wang Kaphi",
+      "arrival": "13:50",
+      "departure": "13:51"
+    },
+    {
+      "station": "Uttaradit",
+      "arrival": "13:58",
+      "departure": "14:01"
+    },
+    {
+      "station": "Sila At",
+      "arrival": "14:05",
+      "departure": "-"
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "name": "Commuter No. 352",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=352&lang=eng",
+  "timetable": [
+    {
+      "station": "Ratchaburi",
+      "arrival": "-",
+      "departure": "05:00"
+    },
+    {
+      "station": "Ban Kluai",
+      "arrival": "05:08",
+      "departure": "05:09"
+    },
+    {
+      "station": "Chet Samian",
+      "arrival": "05:14",
+      "departure": "05:15"
+    },
+    {
+      "station": "Photharam",
+      "arrival": "05:21",
+      "departure": "05:22"
+    },
+    {
+      "station": "Khlong Ta Khot",
+      "arrival": "05:26",
+      "departure": "05:27"
+    },
+    {
+      "station": "Nakhon Chum",
+      "arrival": "05:31",
+      "departure": "05:32"
+    },
+    {
+      "station": "Ban Pong",
+      "arrival": "05:37",
+      "departure": "05:38"
+    },
+    {
+      "station": "Nong Pla Duk Junction",
+      "arrival": "05:43",
+      "departure": "05:44"
+    },
+    {
+      "station": "Khlong Bang Tan",
+      "arrival": "05:49",
+      "departure": "05:50"
+    },
+    {
+      "station": "Phrong Madua",
+      "arrival": "05:54",
+      "departure": "05:55"
+    },
+    {
+      "station": "Sanam Chandra Palace",
+      "arrival": "06:00",
+      "departure": "06:01"
+    },
+    {
+      "station": "Nakhon Pathom",
+      "arrival": "06:03",
+      "departure": "06:04"
+    },
+    {
+      "station": "Ton Samrong",
+      "arrival": "06:08",
+      "departure": "06:09"
+    },
+    {
+      "station": "Tha Chalaep",
+      "arrival": "06:13",
+      "departure": "06:14"
+    },
+    {
+      "station": "Nakhon Chaisi",
+      "arrival": "06:19",
+      "departure": "06:20"
+    },
+    {
+      "station": "Wat Ngiu Rai",
+      "arrival": "06:24",
+      "departure": "06:25"
+    },
+    {
+      "station": "Khlong Maha Sawat",
+      "arrival": "06:28",
+      "departure": "06:29"
+    },
+    {
+      "station": "Wat Suwan",
+      "arrival": "06:32",
+      "departure": "06:33"
+    },
+    {
+      "station": "Sala Ya",
+      "arrival": "06:38",
+      "departure": "06:39"
+    },
+    {
+      "station": "Sala Thammasop",
+      "arrival": "06:44",
+      "departure": "06:45"
+    },
+    {
+      "station": "Phuttamonthon Sai 2",
+      "arrival": "06:47",
+      "departure": "06:48"
+    },
+    {
+      "station": "Banchimphli",
+      "arrival": "06:50",
+      "departure": "06:51"
+    },
+    {
+      "station": "Taling Chan Junction",
+      "arrival": "06:54",
+      "departure": "06:56"
+    },
+    {
+      "station": "Bang Ramat",
+      "arrival": "07:00",
+      "departure": "07:01"
+    },
+    {
+      "station": "Jaran Sanitwong",
+      "arrival": "07:06",
+      "departure": "07:07"
+    },
+    {
+      "station": "Thon Buri",
+      "arrival": "07:10",
+      "departure": "-"
+    }
+  ]
+}

@@ -1,0 +1,196 @@
+{
+  "name": "Ordinary No. 209",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=209&lang=eng",
+  "notes": [
+    "Ordinary service.",
+    "No advance booking is necessary; tickets are available on the day of travel.",
+    "Runs Bangkok (Hua Lamphong) to Ban Takhli."
+  ],
+  "timetable": [
+    {
+      "station": "Bangkok (Hua Lamphong)",
+      "arrival": "-",
+      "departure": "11:15"
+    },
+    {
+      "station": "Sam Sen",
+      "arrival": "11:26",
+      "departure": "11:27"
+    },
+    {
+      "station": "Bang Sue Junction",
+      "arrival": "11:33",
+      "departure": "11:35"
+    },
+    {
+      "station": "Don Mueang",
+      "arrival": "11:58",
+      "departure": "12:00"
+    },
+    {
+      "station": "Rangsit",
+      "arrival": "12:10",
+      "departure": "12:11"
+    },
+    {
+      "station": "Chiang Rak",
+      "arrival": "12:18",
+      "departure": "12:19"
+    },
+    {
+      "station": "Thammasat University",
+      "arrival": "12:22",
+      "departure": "12:23"
+    },
+    {
+      "station": "Chiang Rak Noi",
+      "arrival": "12:29",
+      "departure": "12:30"
+    },
+    {
+      "station": "Khlong Phutsa",
+      "arrival": "12:36",
+      "departure": "12:37"
+    },
+    {
+      "station": "Bang Pa-in",
+      "arrival": "12:43",
+      "departure": "12:44"
+    },
+    {
+      "station": "Ban Pho",
+      "arrival": "12:49",
+      "departure": "12:50"
+    },
+    {
+      "station": "Ayutthaya",
+      "arrival": "12:57",
+      "departure": "12:58"
+    },
+    {
+      "station": "Ban Ma",
+      "arrival": "13:02",
+      "departure": "13:03"
+    },
+    {
+      "station": "Map Phra Chan",
+      "arrival": "13:08",
+      "departure": "13:09"
+    },
+    {
+      "station": "Phra Kaeo",
+      "arrival": "13:15",
+      "departure": "13:16"
+    },
+    {
+      "station": "Ban Phachi Junction",
+      "arrival": "13:21",
+      "departure": "13:22"
+    },
+    {
+      "station": "Don Yha Nang",
+      "arrival": "13:26",
+      "departure": "13:27"
+    },
+    {
+      "station": "Nong Wiwat",
+      "arrival": "13:31",
+      "departure": "13:32"
+    },
+    {
+      "station": "Ban Plug Rad",
+      "arrival": "13:35",
+      "departure": "13:36"
+    },
+    {
+      "station": "Tha Rua",
+      "arrival": "13:40",
+      "departure": "13:41"
+    },
+    {
+      "station": "Ban Mo",
+      "arrival": "13:47",
+      "departure": "13:48"
+    },
+    {
+      "station": "Nong Don",
+      "arrival": "13:55",
+      "departure": "13:56"
+    },
+    {
+      "station": "Ban Klap Junction",
+      "arrival": "14:01",
+      "departure": "14:02"
+    },
+    {
+      "station": "Ban Pa Wai",
+      "arrival": "14:08",
+      "departure": "14:09"
+    },
+    {
+      "station": "Lop Buri",
+      "arrival": "14:15",
+      "departure": "14:17"
+    },
+    {
+      "station": "Tha Khae",
+      "arrival": "14:22",
+      "departure": "14:23"
+    },
+    {
+      "station": "Khok Kathiam Junction",
+      "arrival": "14:29",
+      "departure": "14:30"
+    },
+    {
+      "station": "Nong Tao",
+      "arrival": "14:36",
+      "departure": "14:37"
+    },
+    {
+      "station": "Nong Sai Khao",
+      "arrival": "14:42",
+      "departure": "14:43"
+    },
+    {
+      "station": "Ban Mi",
+      "arrival": "14:49",
+      "departure": "14:50"
+    },
+    {
+      "station": "Huai Kaeo",
+      "arrival": "14:55",
+      "departure": "14:56"
+    },
+    {
+      "station": "Phai Yai",
+      "arrival": "15:01",
+      "departure": "15:02"
+    },
+    {
+      "station": "Chansen",
+      "arrival": "15:06",
+      "departure": "15:07"
+    },
+    {
+      "station": "Ban Khok Kwaow",
+      "arrival": "15:10",
+      "departure": "15:11"
+    },
+    {
+      "station": "Chong Khae",
+      "arrival": "15:15",
+      "departure": "15:16"
+    },
+    {
+      "station": "Phon Thong",
+      "arrival": "15:24",
+      "departure": "15:25"
+    },
+    {
+      "station": "Ban Takhli",
+      "arrival": "15:30",
+      "departure": "-"
+    }
+  ]
+}

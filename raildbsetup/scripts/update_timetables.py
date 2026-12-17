@@ -7,20 +7,25 @@ import would accept it). Standard library only, apart from ``app``.
 One run:
 
 1. read the timetables live in production from ConfigMap ``railtwin-schedule-raw``
-   and the last load report from raildbsetup (``/api/v1/setup/status``);
-2. download every timetable from thaitrainguide.com;
+   and the load report of that data from its ``railtwin.io/load-report``
+   annotation; refuse to run while deploy.sh's ``raildbsetup`` Job runs;
+2. download every timetable from thaitrainguide.com: every train listed on
+   the upstream line pages, every train we already have, and the fixed
+   number ranges as a fallback should the line pages change;
 3. merge: take times and new stops from upstream but keep our station names
    (the repository disambiguates names such as ``Tha Chang South`` that
    upstream publishes ambiguously); keep the previous version of any train
    whose new timetable fails validation; drop a train only when upstream
    answers 404 for it;
-4. if nothing changed, stop. Otherwise save the live data to
-   ``railtwin-schedule-raw-previous``, publish the merge, restart raildbsetup
-   (it reloads schedules and movement plans on start) and compare its report
-   with the one before the update;
-5. on a regression restore the previous data and restart raildbsetup again;
-   on success restart simulation, which copies reference data to Redis only
-   on start.
+4. if nothing changed, stop. Without a stored report, first run a
+   ``baseline`` reload of the live data to get one;
+5. save the live data to ``railtwin-schedule-raw-previous``, publish the
+   merge and run a reload Job (raildbsetup ``all`` with the ConfigMap
+   mounted, like the deploy Job). It prints a ``setup_report`` log line,
+   which is compared with the baseline;
+6. on a regression restore the previous data and reload again; on success
+   store the new report on the ConfigMap. Simulation workers pick the new
+   data up by themselves: raildbsetup bumps the reference-data generation.
 
 Every line on stdout is one JSON object with ``level`` and ``event``; failures
 are ``level=error`` and the process exits 1. In Grafana (Loki)::
@@ -28,7 +33,7 @@ are ``level=error`` and the process exits 1. In Grafana (Loki)::
     {namespace="railway", container="timetable-updater"} | json | level="error"
 
 Without Kubernetes, ``--local-dir`` merges against a directory and writes the
-result to ``--output-dir`` (nothing is restarted)::
+result to ``--output-dir`` (nothing is reloaded)::
 
     uv run python scripts/update_timetables.py \\
         --local-dir schedule/raw --output-dir /tmp/merged
@@ -40,24 +45,35 @@ import argparse
 import difflib
 import json
 import os
+import re
 import ssl
 import sys
 import tempfile
 import time
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from urllib import error, request
+from urllib import error, parse, request
 
 SERVICE = "timetable-updater"
 BASE_URL = "https://www.thaitrainguide.com/timetable"
 USER_AGENT = "railtwin-timetable-updater/1.0 (+https://rthfi.com)"
 
-# Train numbers probed per line; wide on purpose (same as fetch_timetables.py).
+# The index page lists the line pages (``<option value="northern.html">``);
+# each line page lists its trains (``file: "northern/train201.json"``).
+_LINE_PAGE_RE = re.compile(r"""value=["']([a-z]+(?:_[a-z]+)*)\.html["']""")
+_TRAIN_FILE_RE = re.compile(r"""["']([a-z]+(?:_[a-z]+)*)/train(\d+)\.json["']""")
+_FILENAME_RE = re.compile(r"^([a-z]+(?:_[a-z]+)*)_train(\d+)\.json$")
+# Upstream sometimes annotates a time with the date it was revised:
+# "08:05 (13-08-2025)". The importer accepts only the time.
+_ANNOTATED_TIME_RE = re.compile(r"^\s*(\d{1,2}:\d{2})\s*\([^)]*\)\s*$")
+
+# Fallback only: trains are discovered from the line pages. These ranges keep
+# the update working, for the trains they cover, if the pages change format.
 PROBE_RANGES: dict[str, list[tuple[int, int]]] = {
     "northern": [(1, 50), (101, 170)],
     "northeastern": [(1, 90), (101, 250), (400, 460)],
@@ -74,6 +90,7 @@ MIN_UPSTREAM_FRACTION = 0.9
 MAX_FETCH_ERROR_FRACTION = 0.1
 MAX_REMOVED_TRAINS = 10
 CONFIGMAP_MAX_BYTES = 1_000_000
+JOB_POLL_S = 10
 
 Validator = Callable[[str, str], list[str]]
 
@@ -104,45 +121,137 @@ def log(level: str, event: str, **fields: Any) -> None:
 # ──────────────────────────────────────────────────────────────────────────── #
 
 
+Target = tuple[str, int]  # (line, train number)
+
+
+@dataclass
+class Index:
+    """Trains listed on the upstream line pages."""
+
+    trains: set[Target] = field(default_factory=set)
+    lines: list[str] = field(default_factory=list)  # line pages read
+    missing: list[str] = field(default_factory=list)  # line pages answering 404
+    errors: dict[str, str] = field(default_factory=dict)  # page -> reason
+
+    def summary(self) -> dict[str, Any]:
+        return {
+            "indexed": len(self.trains),
+            "lines": self.lines,
+            "missing_pages": self.missing,
+            "page_errors": self.errors,
+        }
+
+
 @dataclass
 class Upstream:
     files: dict[str, str] = field(default_factory=dict)  # filename -> JSON text
     errors: dict[str, str] = field(default_factory=dict)  # filename -> reason
     probed: int = 0
+    index: Index = field(default_factory=Index)
 
 
-def _fetch_one(line: str, number: int) -> tuple[str, str | None, str | None]:
-    """Return (filename, text or None if absent, error or None)."""
-    filename = f"{line}_train{number}.json"
-    url = f"{BASE_URL}/{line}/train{number}.json"
+def _get(url: str) -> tuple[str | None, str | None]:
+    """Return (body or None if 404, error or None), retrying transient failures."""
     last_error = ""
     for attempt in range(FETCH_ATTEMPTS):
         req = request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310
         try:
             with request.urlopen(req, timeout=FETCH_TIMEOUT_S) as resp:  # noqa: S310
-                raw = json.loads(resp.read().decode("utf-8"))
+                return resp.read().decode("utf-8"), None
         except error.HTTPError as exc:
             if exc.code == 404:
-                return filename, None, None
+                return None, None
             last_error = f"HTTP {exc.code}"
         except (OSError, ValueError) as exc:
             last_error = f"{type(exc).__name__}: {exc}"
-        else:
-            if not isinstance(raw, dict) or not raw.get("timetable"):
-                return filename, None, None
-            return filename, json.dumps(raw, ensure_ascii=False, indent=2) + "\n", None
         time.sleep(2**attempt)
-    return filename, None, last_error
+    return None, last_error
 
 
-def fetch_upstream() -> Upstream:
-    targets = [
+def _fetch_one(line: str, number: int) -> tuple[str, str | None, str | None]:
+    """Return (filename, text or None if absent, error or None)."""
+    filename = f"{line}_train{number}.json"
+    body, err = _get(f"{BASE_URL}/{line}/train{number}.json")
+    if body is None:
+        return filename, None, err
+    try:
+        raw = json.loads(body)
+    except ValueError as exc:
+        return filename, None, f"{type(exc).__name__}: {exc}"
+    if not isinstance(raw, dict) or not raw.get("timetable"):
+        return filename, None, None
+    normalize_times(raw)
+    return filename, json.dumps(raw, ensure_ascii=False, indent=2) + "\n", None
+
+
+def normalize_times(train: dict[str, Any]) -> None:
+    """Strip revision-date notes from stop times, in place."""
+    for stop in train.get("timetable", []):
+        if not isinstance(stop, dict):
+            continue
+        for key in ("arrival", "departure"):
+            value = stop.get(key)
+            if isinstance(value, str) and (m := _ANNOTATED_TIME_RE.match(value)):
+                stop[key] = m.group(1)
+
+
+def parse_line_pages(index_html: str) -> list[str]:
+    """Line page names (``northern``) linked from the upstream index page."""
+    return list(dict.fromkeys(_LINE_PAGE_RE.findall(index_html)))
+
+
+def parse_train_files(line_html: str) -> set[Target]:
+    """Trains a line page lists, as (line, number)."""
+    return {(line, int(n)) for line, n in _TRAIN_FILE_RE.findall(line_html)}
+
+
+def discover_index() -> Index:
+    """Read the upstream line pages; a failure here is logged, not fatal."""
+    index = Index()
+    body, err = _get(f"{BASE_URL}/")
+    if err is not None:
+        index.errors["index"] = err
+    pages = list(dict.fromkeys([*parse_line_pages(body or ""), *PROBE_RANGES]))
+    for page in pages:
+        body, err = _get(f"{BASE_URL}/{page}.html")
+        if err is not None:
+            index.errors[page] = err
+        elif body is None:
+            index.missing.append(page)
+        else:
+            index.lines.append(page)
+            index.trains |= parse_train_files(body)
+    return index
+
+
+def _probe_targets() -> set[Target]:
+    return {
         (line, n)
         for line, ranges in PROBE_RANGES.items()
         for lo, hi in ranges
         for n in range(lo, hi + 1)
-    ]
-    result = Upstream(probed=len(targets))
+    }
+
+
+def _known_targets(filenames: Iterable[str]) -> set[Target]:
+    targets: set[Target] = set()
+    for name in filenames:
+        m = _FILENAME_RE.match(name)
+        if m:
+            targets.add((m.group(1), int(m.group(2))))
+    return targets
+
+
+def fetch_upstream(known: Iterable[str] = ()) -> Upstream:
+    """Download every train upstream lists, every ``known`` file and the ranges.
+
+    ``known`` are the filenames we already have: a train is dropped only when
+    upstream answers 404 for it, so every one of them must be asked for even
+    when the line pages no longer list it.
+    """
+    index = discover_index()
+    targets = sorted(index.trains | _probe_targets() | _known_targets(known))
+    result = Upstream(probed=len(targets), index=index)
     with ThreadPoolExecutor(max_workers=FETCH_WORKERS) as pool:
         for filename, text, err in pool.map(lambda t: _fetch_one(*t), targets):
             if text is not None:
@@ -150,6 +259,26 @@ def fetch_upstream() -> Upstream:
             elif err is not None:
                 result.errors[filename] = err
     return result
+
+
+def log_fetch(upstream: Upstream) -> None:
+    index = upstream.index
+    if not index.trains:
+        log(
+            "warning",
+            "timetable_index_unavailable",
+            reason="no trains found on the upstream line pages; "
+            "new trains outside the fixed ranges will be missed",
+            **index.summary(),
+        )
+    log(
+        "info",
+        "timetable_fetch_complete",
+        found=len(upstream.files),
+        errors=len(upstream.errors),
+        probed=upstream.probed,
+        **index.summary(),
+    )
 
 
 # ──────────────────────────────────────────────────────────────────────────── #
@@ -339,7 +468,10 @@ def importer_validator() -> Validator:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / filename
             path.write_text(text, encoding="utf-8")
-            train = _parse_raw_file(path)
+            try:
+                train = _parse_raw_file(path)
+            except Exception as exc:  # one malformed file must not end the run
+                return [f"importer failed: {type(exc).__name__}: {exc}"]
         if train is None:
             return ["importer could not parse the file"]
         return train.validate()
@@ -352,6 +484,8 @@ def importer_validator() -> Validator:
 # ──────────────────────────────────────────────────────────────────────────── #
 
 _SA_DIR = Path("/var/run/secrets/kubernetes.io/serviceaccount")
+#: Annotation on the live ConfigMap holding the load report of its data.
+REPORT_ANNOTATION = "railtwin.io/load-report"
 
 
 class Kube:
@@ -363,13 +497,13 @@ class Kube:
         self._ctx = ssl.create_default_context(cafile=str(_SA_DIR / "ca.crt"))
         self.namespace = namespace
 
-    def _call(
+    def _request(
         self,
         method: str,
         path: str,
         body: dict[str, Any] | None = None,
-        content_type: str = "application/json",
-    ) -> dict[str, Any]:
+        accept: str = "application/json",
+    ) -> bytes:
         data = json.dumps(body).encode() if body is not None else None
         req = request.Request(  # noqa: S310 - fixed in-cluster API URL
             f"{self._base}{path}",
@@ -377,14 +511,14 @@ class Kube:
             method=method,
             headers={
                 "Authorization": f"Bearer {self._token}",
-                "Content-Type": content_type,
-                "Accept": "application/json",
+                "Content-Type": "application/json",
+                "Accept": accept,
             },
         )
         try:
             with request.urlopen(req, context=self._ctx, timeout=30) as resp:  # noqa: S310
-                result: dict[str, Any] = json.loads(resp.read() or b"{}")
-                return result
+                payload: bytes = resp.read()
+                return payload
         except error.HTTPError as exc:
             detail = exc.read().decode("utf-8", "replace")[:500]
             raise UpdateError(
@@ -395,17 +529,23 @@ class Kube:
                 detail=detail,
             ) from exc
 
-    def _cm_path(self, name: str) -> str:
-        return f"/api/v1/namespaces/{self.namespace}/configmaps/{name}"
+    def _call(
+        self, method: str, path: str, body: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = json.loads(self._request(method, path, body) or b"{}")
+        return result
 
-    def _deploy_path(self, name: str) -> str:
-        return f"/apis/apps/v1/namespaces/{self.namespace}/deployments/{name}"
+    def _ns(self, group: str, resource: str) -> str:
+        return f"{group}/namespaces/{self.namespace}/{resource}"
 
     def get_configmap(self, name: str) -> dict[str, Any]:
-        return self._call("GET", self._cm_path(name))
+        return self._call("GET", f"{self._ns('/api/v1', 'configmaps')}/{name}")
 
     def replace_configmap_data(
-        self, configmap: dict[str, Any], data: dict[str, str]
+        self,
+        configmap: dict[str, Any],
+        data: dict[str, str],
+        annotations: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         name = str(configmap["metadata"]["name"])
         body: dict[str, Any] = {
@@ -417,115 +557,251 @@ class Kube:
                 "resourceVersion": configmap["metadata"]["resourceVersion"],
                 "labels": configmap["metadata"].get("labels", {}),
                 "annotations": {
-                    **configmap["metadata"].get("annotations", {}),
+                    **(configmap["metadata"].get("annotations") or {}),
+                    **(annotations or {}),
                     "railtwin.io/updated-at": datetime.now(tz=UTC).isoformat(),
                 },
             },
             "data": data,
         }
-        return self._call("PUT", self._cm_path(name), body)
+        return self._call("PUT", f"{self._ns('/api/v1', 'configmaps')}/{name}", body)
 
-    def restart_deployment(self, name: str) -> None:
-        stamp = datetime.now(tz=UTC).isoformat()
-        patch = {
-            "spec": {
-                "template": {
-                    "metadata": {
-                        "annotations": {"kubectl.kubernetes.io/restartedAt": stamp}
-                    }
-                }
-            }
-        }
-        self._call(
-            "PATCH",
-            self._deploy_path(name),
-            patch,
-            "application/strategic-merge-patch+json",
-        )
-
-    def wait_rollout(self, name: str, timeout_s: int) -> None:
-        deadline = time.monotonic() + timeout_s
-        while time.monotonic() < deadline:
-            dep = self._call("GET", self._deploy_path(name))
-            spec_replicas = dep["spec"].get("replicas", 1)
-            st = dep.get("status", {})
-            if (
-                st.get("observedGeneration", 0) >= dep["metadata"]["generation"]
-                and st.get("updatedReplicas", 0) == spec_replicas
-                and st.get("replicas", 0) == spec_replicas
-                and st.get("availableReplicas", 0) == spec_replicas
-            ):
-                return
-            time.sleep(5)
-        raise UpdateError("deployment rollout timed out", deployment=name)
-
-
-# ──────────────────────────────────────────────────────────────────────────── #
-# raildbsetup load report                                                       #
-# ──────────────────────────────────────────────────────────────────────────── #
-
-
-def get_setup_status(url: str) -> dict[str, Any]:
-    with request.urlopen(url, timeout=15) as resp:  # noqa: S310 - in-cluster URL
-        status: dict[str, Any] = json.loads(resp.read())
-        return status
-
-
-def wait_setup_done(
-    url: str, previous_plan: str | None, timeout_s: int
-) -> dict[str, Any]:
-    """Wait for a finished load whose plan version differs from ``previous_plan``."""
-    deadline = time.monotonic() + timeout_s
-    last: dict[str, Any] = {}
-    while time.monotonic() < deadline:
+    def get_job(self, name: str) -> dict[str, Any] | None:
         try:
-            last = get_setup_status(url)
-        except OSError, ValueError:
-            time.sleep(5)
+            return self._call("GET", f"{self._ns('/apis/batch/v1', 'jobs')}/{name}")
+        except UpdateError as exc:
+            if exc.context.get("status") == 404:
+                return None
+            raise
+
+    def create_job(self, manifest: dict[str, Any]) -> None:
+        self._call("POST", self._ns("/apis/batch/v1", "jobs"), manifest)
+
+    def job_log(self, job: str) -> str:
+        """The log of the Job's most recent pod ("" when it has none)."""
+        selector = parse.quote(f"job-name={job}")
+        pods = self._call(
+            "GET", f"{self._ns('/api/v1', 'pods')}?labelSelector={selector}"
+        ).get("items", [])
+        if not pods:
+            return ""
+        pod = max(pods, key=lambda p: p["metadata"].get("creationTimestamp", ""))
+        name = pod["metadata"]["name"]
+        raw = self._request(
+            "GET", f"{self._ns('/api/v1', 'pods')}/{name}/log", accept="*/*"
+        )
+        return raw.decode("utf-8", "replace")
+
+
+# ──────────────────────────────────────────────────────────────────────────── #
+# raildbsetup reload Job and its load report                                    #
+# ──────────────────────────────────────────────────────────────────────────── #
+
+
+@dataclass(frozen=True)
+class SetupJob:
+    """How to run raildbsetup against the live timetables (mirrors job.yaml)."""
+
+    image: str
+    configmap: str
+    live_dir: str = "/schedule-live"
+    config_configmap: str = "raildbsetup-config"
+    secret: str = "raildbsetup-secrets"  # noqa: S105 - a Secret's name
+    pull_secret: str = "ghcr-registry-secret"  # noqa: S105 - a Secret's name
+    region: str = "ger"
+
+
+def setup_job_manifest(name: str, job: SetupJob, timeout_s: int) -> dict[str, Any]:
+    labels = {
+        "app.kubernetes.io/name": "raildbsetup",
+        "app.kubernetes.io/component": "setup",
+        "app.kubernetes.io/part-of": "railtwin",
+        "app.kubernetes.io/managed-by": SERVICE,
+    }
+    return {
+        "apiVersion": "batch/v1",
+        "kind": "Job",
+        "metadata": {"name": name, "labels": labels},
+        "spec": {
+            "backoffLimit": 0,
+            "activeDeadlineSeconds": timeout_s,
+            "ttlSecondsAfterFinished": 7 * 86400,
+            "template": {
+                "metadata": {"labels": labels},
+                "spec": {
+                    "restartPolicy": "Never",
+                    "imagePullSecrets": [{"name": job.pull_secret}],
+                    "automountServiceAccountToken": False,
+                    "securityContext": {
+                        "runAsNonRoot": True,
+                        "runAsUser": 10001,
+                        "runAsGroup": 10001,
+                        "seccompProfile": {"type": "RuntimeDefault"},
+                    },
+                    "affinity": {
+                        "nodeAffinity": {
+                            "requiredDuringSchedulingIgnoredDuringExecution": {
+                                "nodeSelectorTerms": [
+                                    {
+                                        "matchExpressions": [
+                                            {
+                                                "key": "tip.io/region",
+                                                "operator": "In",
+                                                "values": [job.region],
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "containers": [
+                        {
+                            "name": "raildbsetup",
+                            "image": job.image,
+                            "imagePullPolicy": "Always",
+                            "command": ["python", "-m", "app"],
+                            "args": ["all"],
+                            "envFrom": [
+                                {"configMapRef": {"name": job.config_configmap}},
+                                {"secretRef": {"name": job.secret}},
+                            ],
+                            "env": [
+                                {"name": "SCHEDULE_LIVE_DIR", "value": job.live_dir}
+                            ],
+                            "resources": {
+                                "requests": {"cpu": "250m", "memory": "512Mi"},
+                                "limits": {"memory": "2Gi"},
+                            },
+                            "securityContext": {
+                                "allowPrivilegeEscalation": False,
+                                "readOnlyRootFilesystem": True,
+                                "capabilities": {"drop": ["ALL"]},
+                            },
+                            "volumeMounts": [
+                                {"name": "tmp", "mountPath": "/tmp"},  # noqa: S108
+                                {
+                                    "name": "schedule-live",
+                                    "mountPath": job.live_dir,
+                                    "readOnly": True,
+                                },
+                            ],
+                        }
+                    ],
+                    "volumes": [
+                        {"name": "tmp", "emptyDir": {}},
+                        {
+                            "name": "schedule-live",
+                            "configMap": {"name": job.configmap},
+                        },
+                    ],
+                },
+            },
+        },
+    }
+
+
+def parse_setup_report(log_text: str) -> dict[str, Any] | None:
+    """The last ``setup_report`` in a raildbsetup log (JSON lines), if any."""
+    report: dict[str, Any] | None = None
+    for raw_line in log_text.splitlines():
+        line = raw_line.strip()
+        if not line.startswith("{"):
             continue
-        if last.get("failed"):
-            raise UpdateError(
-                "raildbsetup load failed", error=last.get("error"), status=last
-            )
-        plan = _plan_version(last)
-        if last.get("current_step") == "done" and plan != previous_plan:
-            return last
-        time.sleep(5)
-    raise UpdateError("raildbsetup load did not finish in time", status=last)
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(record, dict) and record.get("event") == "setup_report":
+            found = record.get("report")
+            if isinstance(found, dict):
+                report = found
+    return report
 
 
-def _plan_version(status: dict[str, Any]) -> str | None:
-    plans = (status.get("results") or {}).get("movement_plans") or {}
-    version = plans.get("plan_version")
-    return str(version) if version else None
+def run_setup_job(
+    kube: Kube, job: SetupJob, purpose: str, timeout_s: int
+) -> dict[str, Any]:
+    """Run raildbsetup ``all`` on the live ConfigMap; return its load report."""
+    stamp = datetime.now(tz=UTC).strftime("%Y%m%d%H%M%S")
+    name = f"timetable-reload-{purpose}-{stamp}"
+    kube.create_job(setup_job_manifest(name, job, timeout_s))
+    log("info", "timetable_reload_started", job=name, purpose=purpose)
+    deadline = time.monotonic() + timeout_s + 60
+    finished = False
+    while time.monotonic() < deadline:
+        status = (kube.get_job(name) or {}).get("status") or {}
+        if status.get("succeeded") or status.get("failed"):
+            finished = True
+            break
+        time.sleep(JOB_POLL_S)
+    report = parse_setup_report(kube.job_log(name))
+    if report is None:
+        raise UpdateError(
+            "raildbsetup reload left no load report",
+            job=name,
+            finished=finished,
+        )
+    log(
+        "info",
+        "timetable_reload_finished",
+        job=name,
+        purpose=purpose,
+        succeeded=report.get("succeeded"),
+    )
+    return report
+
+
+def setup_job_active(kube: Kube, name: str) -> bool:
+    found = kube.get_job(name)
+    return bool(found and (found.get("status") or {}).get("active"))
 
 
 def load_problems(
     status: dict[str, Any], baseline: dict[str, Any], expected_trains: int
 ) -> list[str]:
-    """What is worse in ``status`` than an acceptable load; empty means good."""
+    """What is worse in ``status`` than ``baseline``; empty means good.
+
+    Every train must load; any other count may stay as it was but not rise,
+    so a problem the live data already has does not block later updates.
+    """
     results = status.get("results") or {}
     sched = results.get("schedules") or {}
     plans = results.get("movement_plans") or {}
-    base_plans = (baseline.get("results") or {}).get("movement_plans") or {}
+    base = baseline.get("results") or {}
+    base_sched = base.get("schedules") or {}
+    base_plans = base.get("movement_plans") or {}
     problems: list[str] = []
+    if not status.get("succeeded", True):
+        problems.append(f"raildbsetup failed at step {status.get('failed_step')}")
     if not sched.get("success"):
         problems.append("schedule import did not succeed")
     if sched.get("trains_loaded") != expected_trains:
         problems.append(
             f"loaded {sched.get('trains_loaded')} trains, expected {expected_trains}"
         )
-    for key in ("validation_errors", "unresolved_stations", "failed_trains"):
-        if sched.get(key):
-            problems.append(f"{key}: {sched[key]}")
+    for key, now, before in (
+        *(
+            (key, sched.get(key), base_sched.get(key))
+            for key in ("validation_errors", "unresolved_stations", "failed_trains")
+        ),
+        *(
+            (key, plans.get(key), base_plans.get(key))
+            for key in ("plans_invalid", "plans_degraded")
+        ),
+    ):
+        if _count(now) > _count(before):
+            problems.append(f"{key} rose from {_count(before)} to {_count(now)}")
     if not plans.get("success"):
         problems.append("movement plan build did not succeed")
-    for key in ("plans_invalid", "plans_degraded"):
-        if int(plans.get(key) or 0) > int(base_plans.get(key) or 0):
-            problems.append(
-                f"{key} rose from {base_plans.get(key, 0)} to {plans.get(key)}"
-            )
     return problems
+
+
+def _count(value: Any) -> int:
+    """A report value as a count (older reports carried lists)."""
+    if isinstance(value, list | tuple | set | dict):
+        return len(value)
+    return int(value or 0)
 
 
 # ──────────────────────────────────────────────────────────────────────────── #
@@ -559,13 +835,8 @@ def run_local(args: argparse.Namespace) -> int:
     current = {
         p.name: p.read_text(encoding="utf-8") for p in args.local_dir.glob("*.json")
     }
-    upstream = fetch_upstream()
-    log(
-        "info",
-        "timetable_fetch_complete",
-        found=len(upstream.files),
-        errors=len(upstream.errors),
-    )
+    upstream = fetch_upstream(current)
+    log_fetch(upstream)
     check_upstream(current, upstream)
     result = merge(current, upstream, importer_validator())
     check_merge(result)
@@ -578,24 +849,18 @@ def run_local(args: argparse.Namespace) -> int:
 
 def run_cluster(args: argparse.Namespace) -> int:
     kube = Kube(args.namespace)
+    job = SetupJob(image=args.setup_image, configmap=args.configmap)
     live_cm = kube.get_configmap(args.configmap)
     current: dict[str, str] = live_cm.get("data") or {}
     if not current:
         raise UpdateError("live ConfigMap has no timetables", configmap=args.configmap)
-
-    baseline = get_setup_status(args.setup_status_url)
-    if baseline.get("current_step") != "done" or baseline.get("failed"):
+    if setup_job_active(kube, args.deploy_job):
         raise UpdateError(
-            "raildbsetup is not idle, refusing to update", status=baseline
+            "a raildbsetup deploy is running, refusing to update", job=args.deploy_job
         )
 
-    upstream = fetch_upstream()
-    log(
-        "info",
-        "timetable_fetch_complete",
-        found=len(upstream.files),
-        errors=len(upstream.errors),
-    )
+    upstream = fetch_upstream(current)
+    log_fetch(upstream)
     check_upstream(current, upstream)
     result = merge(current, upstream, importer_validator())
     check_merge(result)
@@ -605,33 +870,40 @@ def run_cluster(args: argparse.Namespace) -> int:
         log("info", "timetable_update_no_changes", trains=len(current))
         return 0
 
+    annotations = live_cm["metadata"].get("annotations") or {}
+    try:
+        baseline: dict[str, Any] = json.loads(annotations[REPORT_ANNOTATION])
+    except KeyError, ValueError:
+        # First run (or a hand-edited ConfigMap): measure the live data first.
+        baseline = run_setup_job(kube, job, "baseline", args.timeout)
+        if not baseline.get("succeeded"):
+            raise UpdateError(
+                "raildbsetup fails on the live timetables, refusing to update",
+                report=baseline,
+            ) from None
+        log("info", "timetable_baseline_measured", report=baseline)
+
     previous_cm = kube.get_configmap(args.previous_configmap)
     kube.replace_configmap_data(previous_cm, current)
     live_cm = kube.replace_configmap_data(live_cm, result.files)
     log("info", "timetable_configmap_updated", trains=len(result.files))
 
-    plan_before = _plan_version(baseline)
     status: dict[str, Any] = {}
     try:
-        kube.restart_deployment(args.setup_deployment)
-        kube.wait_rollout(args.setup_deployment, args.timeout)
-        status = wait_setup_done(args.setup_status_url, plan_before, args.timeout)
+        status = run_setup_job(kube, job, "update", args.timeout)
         problems = load_problems(status, baseline, len(result.files))
     except UpdateError as exc:
         problems = [exc.reason]
-        status = exc.context.get("status") or status
 
     if problems:
-        log("error", "timetable_update_regression", problems=problems)
+        log("error", "timetable_update_regression", problems=problems, report=status)
         try:
-            kube.replace_configmap_data(live_cm, current)
-            kube.restart_deployment(args.setup_deployment)
-            kube.wait_rollout(args.setup_deployment, args.timeout)
-            wait_setup_done(
-                args.setup_status_url,
-                _plan_version(status) if status.get("current_step") == "done" else None,
-                args.timeout,
+            kube.replace_configmap_data(
+                live_cm, current, {REPORT_ANNOTATION: json.dumps(baseline)}
             )
+            restored = run_setup_job(kube, job, "rollback", args.timeout)
+            if not restored.get("succeeded"):
+                raise UpdateError("raildbsetup failed on the restored timetables")
         except UpdateError as exc:
             log(
                 "error",
@@ -648,13 +920,15 @@ def run_cluster(args: argparse.Namespace) -> int:
         )
         return 1
 
-    for deployment in args.restart_after:
-        kube.restart_deployment(deployment)
-        kube.wait_rollout(deployment, args.timeout)
+    kube.replace_configmap_data(
+        live_cm, result.files, {REPORT_ANNOTATION: json.dumps(status)}
+    )
     log(
         "info",
         "timetable_update_succeeded",
-        plan_version=_plan_version(status),
+        plan_version=(status["results"].get("movement_plans") or {}).get(
+            "plan_version"
+        ),
         **result.summary(),
     )
     return 0
@@ -671,20 +945,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--previous-configmap",
         default=env("SCHEDULE_PREVIOUS_CONFIGMAP", "railtwin-schedule-raw-previous"),
     )
-    p.add_argument("--setup-deployment", default=env("SETUP_DEPLOYMENT", "raildbsetup"))
     p.add_argument(
-        "--setup-status-url",
-        default=env(
-            "SETUP_STATUS_URL", "http://raildbsetup-service:8003/api/v1/setup/status"
-        ),
+        "--setup-image",
+        default=env("SETUP_IMAGE", "ghcr.io/andreybotkin/railtwin/raildbsetup:latest"),
+        help="raildbsetup image the reload Job runs",
     )
     p.add_argument(
-        "--restart-after",
-        nargs="*",
-        default=env("RESTART_AFTER", "simulation").split(),
-        help="deployments restarted after a successful load",
+        "--deploy-job",
+        default=env("DEPLOY_JOB", "raildbsetup"),
+        help="deploy.sh's setup Job; no update while it runs",
     )
-    p.add_argument("--timeout", type=int, default=int(env("STEP_TIMEOUT_S", "900")))
+    p.add_argument("--timeout", type=int, default=int(env("STEP_TIMEOUT_S", "1800")))
     p.add_argument("--local-dir", type=Path, help="merge against a directory instead")
     p.add_argument("--output-dir", type=Path, help="where --local-dir writes the merge")
     args = p.parse_args(argv)

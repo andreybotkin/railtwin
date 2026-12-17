@@ -1,0 +1,76 @@
+{
+  "name": "Excursion No. 909",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=909&lang=eng",
+  "notes": [
+    "Excursion service, typically available on weekends and public holidays.",
+    "Tickets should be booked in advance due to limited seating.",
+    "Runs Bangkok (Hua Lamphong) to Nam Tok."
+  ],
+  "timetable": [
+    {
+      "station": "Bangkok (Hua Lamphong)",
+      "arrival": "-",
+      "departure": "06:30"
+    },
+    {
+      "station": "Sam Sen",
+      "arrival": "06:43",
+      "departure": "06:44"
+    },
+    {
+      "station": "Bang Sue Junction",
+      "arrival": "06:50",
+      "departure": "06:51"
+    },
+    {
+      "station": "Bang Bamru",
+      "arrival": "07:06",
+      "departure": "07:07"
+    },
+    {
+      "station": "Sala Ya",
+      "arrival": "07:24",
+      "departure": "07:25"
+    },
+    {
+      "station": "Nakhon Pathom",
+      "arrival": "07:45",
+      "departure": "08:30"
+    },
+    {
+      "station": "Nong Pla Duk Junction",
+      "arrival": "08:44",
+      "departure": "08:47"
+    },
+    {
+      "station": "Kanchanaburi",
+      "arrival": "09:35",
+      "departure": "09:38"
+    },
+    {
+      "station": "Saphan Kwae Yai",
+      "arrival": "09:43",
+      "departure": "10:08"
+    },
+    {
+      "station": "Tha Kilen",
+      "arrival": "10:47",
+      "departure": "10:48"
+    },
+    {
+      "station": "Saphan Tam Krasae",
+      "arrival": "11:01",
+      "departure": "11:02"
+    },
+    {
+      "station": "Wang Pho",
+      "arrival": "11:09",
+      "departure": "11:10"
+    },
+    {
+      "station": "Nam Tok",
+      "arrival": "11:30",
+      "departure": "-"
+    }
+  ]
+}

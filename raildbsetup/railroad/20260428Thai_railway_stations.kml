@@ -5746,7 +5746,7 @@
       </Placemark>
       <Placemark>
         <name>Lopburi</name>
-        <description>&lt;b&gt;Lopburi / ลพบุรี&lt;/b&gt;&lt;br/&gt;Code:ลบ. Class:1 Line:Northern&lt;br/&gt;District:Mueang Province:Lopburi&lt;br/&gt;Source:google_places </description>
+        <description>&lt;b&gt;Lopburi / ลพบุรี&lt;/b&gt;&lt;br/&gt;Code:ลบ. Class:1 Line:Northern&lt;br/&gt;District:Mueang Province:Lopburi&lt;br/&gt;Source:osm_node_249364994 </description>
         <styleUrl>#style_class_1</styleUrl>
         <ExtendedData>
           <Data name="name_en"><value>Lopburi</value></Data>
@@ -5756,13 +5756,13 @@
           <Data name="line"><value>Northern</value></Data>
           <Data name="district"><value>Mueang</value></Data>
           <Data name="province"><value>Lopburi</value></Data>
-          <Data name="lat"><value>14.794</value></Data>
-          <Data name="lon"><value>100.5577</value></Data>
-          <Data name="coord_source"><value>google_places</value></Data>
+          <Data name="lat"><value>14.7985255</value></Data>
+          <Data name="lon"><value>100.6153786</value></Data>
+          <Data name="coord_source"><value>osm_node_249364994</value></Data>
           <Data name="ttg_url"><value></value></Data>
           <Data name="is_new"><value>False</value></Data>
         </ExtendedData>
-        <Point><coordinates>100.5577,14.794,0</coordinates></Point>
+        <Point><coordinates>100.6153786,14.7985255,0</coordinates></Point>
       </Placemark>
       <Placemark>
         <name>Mae Mo</name>
@@ -6284,6 +6284,746 @@
         </ExtendedData>
         <Point><coordinates>100.3894937,16.3989514,0</coordinates></Point>
       </Placemark>
+      <Placemark>
+        <name>Kaeng Luang</name>
+        <description>&lt;b&gt;Kaeng Luang / แก่งหลวง&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_node_7969800858 </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Kaeng Luang</value></Data>
+          <Data name="name_th"><value>แก่งหลวง</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>18.0247871</value></Data>
+          <Data name="lon"><value>99.9468702</value></Data>
+          <Data name="coord_source"><value>osm_node_7969800858</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>99.9468702,18.0247871,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Khao Phlung</name>
+        <description>&lt;b&gt;Khao Phlung / เขาพลึง&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_node_7949322096 </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Khao Phlung</value></Data>
+          <Data name="name_th"><value>เขาพลึง</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>17.8501421</value></Data>
+          <Data name="lon"><value>100.0431232</value></Data>
+          <Data name="coord_source"><value>osm_node_7949322096</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.0431232,17.8501421,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Khao Thong</name>
+        <description>&lt;b&gt;Khao Thong / เขาทอง&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Khao Thong</value></Data>
+          <Data name="name_th"><value>เขาทอง</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>15.5719859</value></Data>
+          <Data name="lon"><value>100.1762107</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.1762107,15.5719859,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Khlong Maphlap</name>
+        <description>&lt;b&gt;Khlong Maphlap / คลองมะพลับ&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Khlong Maphlap</value></Data>
+          <Data name="name_th"><value>คลองมะพลับ</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>17.3473567</value></Data>
+          <Data name="lon"><value>99.9833591</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>99.9833591,17.3473567,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Khlong Pla Kot</name>
+        <description>&lt;b&gt;Khlong Pla Kot / คลองปลากด&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Khlong Pla Kot</value></Data>
+          <Data name="name_th"><value>คลองปลากด</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>15.8149571</value></Data>
+          <Data name="lon"><value>100.2835451</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.2835451,15.8149571,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Khok Kathiam</name>
+        <description>&lt;b&gt;Khok Kathiam / โคกกะเทียม&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Khok Kathiam</value></Data>
+          <Data name="name_th"><value>โคกกะเทียม</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>14.8998347</value></Data>
+          <Data name="lon"><value>100.5936300</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.5936300,14.8998347,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Mae Tan Noi</name>
+        <description>&lt;b&gt;Mae Tan Noi / แม่ตานน้อย&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Mae Tan Noi</value></Data>
+          <Data name="name_th"><value>แม่ตานน้อย</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>18.4039410</value></Data>
+          <Data name="lon"><value>99.2630044</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>99.2630044,18.4039410,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Noen Makok</name>
+        <description>&lt;b&gt;Noen Makok / เนินมะกอก&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Noen Makok</value></Data>
+          <Data name="name_th"><value>เนินมะกอก</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>15.4757962</value></Data>
+          <Data name="lon"><value>100.1730726</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.1730726,15.4757962,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Nong Sai Khao</name>
+        <description>&lt;b&gt;Nong Sai Khao / หนองทรายขาว&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Nong Sai Khao</value></Data>
+          <Data name="name_th"><value>หนองทรายขาว</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>14.9936156</value></Data>
+          <Data name="lon"><value>100.5731995</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.5731995,14.9936156,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Nong Wua Thao</name>
+        <description>&lt;b&gt;Nong Wua Thao / หนองวัวเฒ่า&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Nong Wua Thao</value></Data>
+          <Data name="name_th"><value>หนองวัวเฒ่า</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>18.2442127</value></Data>
+          <Data name="lon"><value>99.5005291</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>99.5005291,18.2442127,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Pa Sao</name>
+        <description>&lt;b&gt;Pa Sao / ป่าเส้า&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Pa Sao</value></Data>
+          <Data name="name_th"><value>ป่าเส้า</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>18.6375979</value></Data>
+          <Data name="lon"><value>99.0422493</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>99.0422493,18.6375979,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Pak Pan</name>
+        <description>&lt;b&gt;Pak Pan / ปากปาน&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_node_7969800857 </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Pak Pan</value></Data>
+          <Data name="name_th"><value>ปากปาน</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>17.9948521</value></Data>
+          <Data name="lon"><value>100.0066924</value></Data>
+          <Data name="coord_source"><value>osm_node_7969800857</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.0066924,17.9948521,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Pang Muang</name>
+        <description>&lt;b&gt;Pang Muang / ปางม่วง&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Pang Muang</value></Data>
+          <Data name="name_th"><value>ปางม่วง</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>18.3700146</value></Data>
+          <Data name="lon"><value>99.3249786</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>99.3249786,18.3700146,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Pang Puai</name>
+        <description>&lt;b&gt;Pang Puai / ปางป๋วย&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Pang Puai</value></Data>
+          <Data name="name_th"><value>ปางป๋วย</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>18.2989284</value></Data>
+          <Data name="lon"><value>99.8583276</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>99.8583276,18.2989284,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Pha Khan</name>
+        <description>&lt;b&gt;Pha Khan / ผาคัน&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Pha Khan</value></Data>
+          <Data name="name_th"><value>ผาคัน</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>18.2072368</value></Data>
+          <Data name="lon"><value>99.8707507</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>99.8707507,18.2072368,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Phon Thong</name>
+        <description>&lt;b&gt;Phon Thong / โพนทอง&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Phon Thong</value></Data>
+          <Data name="name_th"><value>โพนทอง</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>15.2204313</value></Data>
+          <Data name="lon"><value>100.3666748</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.3666748,15.2204313,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Rai Kled Dao</name>
+        <description>&lt;b&gt;Rai Kled Dao / ไร่เกล็ดดาว&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_node_7949303818 </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Rai Kled Dao</value></Data>
+          <Data name="name_th"><value>ไร่เกล็ดดาว</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>17.9111902</value></Data>
+          <Data name="lon"><value>100.0631376</value></Data>
+          <Data name="coord_source"><value>osm_node_7949303818</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.0631376,17.9111902,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Rai Oi</name>
+        <description>&lt;b&gt;Rai Oi / ไร่อ้อย&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Rai Oi</value></Data>
+          <Data name="name_th"><value>ไร่อ้อย</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>17.3463315</value></Data>
+          <Data name="lon"><value>100.0779733</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.0779733,17.3463315,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Rong Rien Chansen</name>
+        <description>&lt;b&gt;Rong Rien Chansen / โรงเรียนจันเสน&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_node_9207427059 </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Rong Rien Chansen</value></Data>
+          <Data name="name_th"><value>โรงเรียนจันเสน</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>15.1159330</value></Data>
+          <Data name="lon"><value>100.4659827</value></Data>
+          <Data name="coord_source"><value>osm_node_9207427059</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.4659827,15.1159330,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Sala Pha Lat</name>
+        <description>&lt;b&gt;Sala Pha Lat / ศาลาผาลาด&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Sala Pha Lat</value></Data>
+          <Data name="name_th"><value>ศาลาผาลาด</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>18.2387197</value></Data>
+          <Data name="lon"><value>99.5959430</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>99.5959430,18.2387197,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Tha Chomphu</name>
+        <description>&lt;b&gt;Tha Chomphu / ทาชมภู&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Tha Chomphu</value></Data>
+          <Data name="name_th"><value>ทาชมภู</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>18.5064871</value></Data>
+          <Data name="lon"><value>99.2054630</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>99.2054630,18.5064871,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Tha Khae</name>
+        <description>&lt;b&gt;Tha Khae / ท่าแค&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Tha Khae</value></Data>
+          <Data name="name_th"><value>ท่าแค</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>14.8401762</value></Data>
+          <Data name="lon"><value>100.6063253</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.6063253,14.8401762,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Tha Lo</name>
+        <description>&lt;b&gt;Tha Lo / ท่าฬ่อ&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Tha Lo</value></Data>
+          <Data name="name_th"><value>ท่าฬ่อ</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>16.5121501</value></Data>
+          <Data name="lon"><value>100.3300883</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.3300883,16.5121501,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Wang Kaphi</name>
+        <description>&lt;b&gt;Wang Kaphi / วังกะพี้&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Wang Kaphi</value></Data>
+          <Data name="name_th"><value>วังกะพี้</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>17.5444627</value></Data>
+          <Data name="lon"><value>100.1001621</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.1001621,17.5444627,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Wang Krang</name>
+        <description>&lt;b&gt;Wang Krang / วังกร่าง&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Wang Krang</value></Data>
+          <Data name="name_th"><value>วังกร่าง</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>15.9768864</value></Data>
+          <Data name="lon"><value>100.3477844</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.3477844,15.9768864,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Huai Mae Ta</name>
+        <description>&lt;b&gt;Huai Mae Ta / ห้วยแม่ต้า&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_node_7969800859 </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Huai Mae Ta</value></Data>
+          <Data name="name_th"><value>ห้วยแม่ต้า</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>18.0662278</value></Data>
+          <Data name="lon"><value>99.9211534</value></Data>
+          <Data name="coord_source"><value>osm_node_7969800859</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>99.9211534,18.0662278,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Huai Rak Mai</name>
+        <description>&lt;b&gt;Huai Rak Mai / ห้วยรากไม้&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_node_7969770408 </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Huai Rak Mai</value></Data>
+          <Data name="name_th"><value>ห้วยรากไม้</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>18.2558995</value></Data>
+          <Data name="lon"><value>99.6574720</value></Data>
+          <Data name="coord_source"><value>osm_node_7969770408</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>99.6574720,18.2558995,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Huai Rian</name>
+        <description>&lt;b&gt;Huai Rian / ห้วยเรียน&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_node_8714540352 </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Huai Rian</value></Data>
+          <Data name="name_th"><value>ห้วยเรียน</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>18.3707941</value></Data>
+          <Data name="lon"><value>99.2954971</value></Data>
+          <Data name="coord_source"><value>osm_node_8714540352</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>99.2954971,18.3707941,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Mae Chang</name>
+        <description>&lt;b&gt;Mae Chang / แม่จาง&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Mae Chang</value></Data>
+          <Data name="name_th"><value>แม่จาง</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>18.2728984</value></Data>
+          <Data name="lon"><value>99.7865146</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>99.7865146,18.2728984,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Mae Phuak</name>
+        <description>&lt;b&gt;Mae Phuak / แม่พวก&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_node_7949303819 </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Mae Phuak</value></Data>
+          <Data name="name_th"><value>แม่พวก</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>17.9359413</value></Data>
+          <Data name="lon"><value>100.0576619</value></Data>
+          <Data name="coord_source"><value>osm_node_7949303819</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.0576619,17.9359413,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Mae Thiap</name>
+        <description>&lt;b&gt;Mae Thiap / แม่เทียบ&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Mae Thiap</value></Data>
+          <Data name="name_th"><value>แม่เทียบ</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>16.6097579</value></Data>
+          <Data name="lon"><value>100.2841875</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.2841875,16.6097579,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Nong Lom</name>
+        <description>&lt;b&gt;Nong Lom / หนองหล่ม&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Nong Lom</value></Data>
+          <Data name="name_th"><value>หนองหล่ม</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>18.4622152</value></Data>
+          <Data name="lon"><value>99.0571137</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>99.0571137,18.4622152,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Nong Tao</name>
+        <description>&lt;b&gt;Nong Tao / หนองเต่า&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Nong Tao</value></Data>
+          <Data name="name_th"><value>หนองเต่า</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>14.9511896</value></Data>
+          <Data name="lon"><value>100.5823779</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.5823779,14.9511896,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Pha Kho</name>
+        <description>&lt;b&gt;Pha Kho / ผาคอ&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_node_980062330 </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Pha Kho</value></Data>
+          <Data name="name_th"><value>ผาคอ</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>18.2277432</value></Data>
+          <Data name="lon"><value>99.8767611</value></Data>
+          <Data name="coord_source"><value>osm_node_980062330</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>99.8767611,18.2277432,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Phai Yai</name>
+        <description>&lt;b&gt;Phai Yai / ไผ่ใหญ่&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_node_6342990286 </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Phai Yai</value></Data>
+          <Data name="name_th"><value>ไผ่ใหญ่</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>15.0978182</value></Data>
+          <Data name="lon"><value>100.4837310</value></Data>
+          <Data name="coord_source"><value>osm_node_6342990286</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.4837310,15.0978182,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Sala Mae Tha</name>
+        <description>&lt;b&gt;Sala Mae Tha / ศาลาแม่ทา&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Sala Mae Tha</value></Data>
+          <Data name="name_th"><value>ศาลาแม่ทา</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>18.4617297</value></Data>
+          <Data name="lon"><value>99.1390165</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>99.1390165,18.4617297,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Tha Sao</name>
+        <description>&lt;b&gt;Tha Sao / ท่าเสา&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_node_7949347018 </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Tha Sao</value></Data>
+          <Data name="name_th"><value>ท่าเสา</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>17.6465119</value></Data>
+          <Data name="lon"><value>100.1189096</value></Data>
+          <Data name="coord_source"><value>osm_node_7949347018</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.1189096,17.6465119,0</coordinates></Point>
+      </Placemark>
     </Folder>
     <Folder>
       <name>Northern, Northeastern Line</name>
@@ -6487,6 +7227,86 @@
           <Data name="is_new"><value>False</value></Data>
         </ExtendedData>
         <Point><coordinates>100.6023001,13.990554,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Khlong Nhung</name>
+        <description>&lt;b&gt;Khlong Nhung / คลองหนึ่ง&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern, Northeastern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_node_7892607490 </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Khlong Nhung</value></Data>
+          <Data name="name_th"><value>คลองหนึ่ง</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern, Northeastern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>14.0231677</value></Data>
+          <Data name="lon"><value>100.5980653</value></Data>
+          <Data name="coord_source"><value>osm_node_7892607490</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.5980653,14.0231677,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Nava Nakhon</name>
+        <description>&lt;b&gt;Nava Nakhon / นวนคร&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern, Northeastern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_node_7892607492 </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Nava Nakhon</value></Data>
+          <Data name="name_th"><value>นวนคร</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern, Northeastern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>14.1146525</value></Data>
+          <Data name="lon"><value>100.5840022</value></Data>
+          <Data name="coord_source"><value>osm_node_7892607492</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.5840022,14.1146525,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Thammasat University</name>
+        <description>&lt;b&gt;Thammasat University / มหาวิทยาลัยธรรมศาสตร์&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern, Northeastern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_node_7892607491 </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Thammasat University</value></Data>
+          <Data name="name_th"><value>มหาวิทยาลัยธรรมศาสตร์</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern, Northeastern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>14.0793792</value></Data>
+          <Data name="lon"><value>100.5885381</value></Data>
+          <Data name="coord_source"><value>osm_node_7892607491</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.5885381,14.0793792,0</coordinates></Point>
+      </Placemark>
+      <Placemark>
+        <name>Khlong Phutsa</name>
+        <description>&lt;b&gt;Khlong Phutsa / คลองพุทรา&lt;/b&gt;&lt;br/&gt;Code: Class:Halt Line:Northern, Northeastern&lt;br/&gt;District: Province:&lt;br/&gt;Source:osm_th_raw </description>
+        <styleUrl>#style_class_Halt</styleUrl>
+        <ExtendedData>
+          <Data name="name_en"><value>Khlong Phutsa</value></Data>
+          <Data name="name_th"><value>คลองพุทรา</value></Data>
+          <Data name="code"><value></value></Data>
+          <Data name="class"><value>Halt</value></Data>
+          <Data name="line"><value>Northern, Northeastern</value></Data>
+          <Data name="district"><value></value></Data>
+          <Data name="province"><value></value></Data>
+          <Data name="lat"><value>14.1858735</value></Data>
+          <Data name="lon"><value>100.5782980</value></Data>
+          <Data name="coord_source"><value>osm_th_raw</value></Data>
+          <Data name="ttg_url"><value></value></Data>
+          <Data name="is_new"><value>True</value></Data>
+        </ExtendedData>
+        <Point><coordinates>100.5782980,14.1858735,0</coordinates></Point>
       </Placemark>
     </Folder>
     <Folder>

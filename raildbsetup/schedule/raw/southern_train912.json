@@ -1,0 +1,66 @@
+{
+  "name": "Excursion No. 912",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=912&lang=eng",
+  "timetable": [
+    {
+      "station": "Suan Soan Pradipat",
+      "arrival": "-",
+      "departure": "16:30"
+    },
+    {
+      "station": "Hua Hin",
+      "arrival": "16:36",
+      "departure": "16:38"
+    },
+    {
+      "station": "Cha-am",
+      "arrival": "16:58",
+      "departure": "16:59"
+    },
+    {
+      "station": "Phetchaburi",
+      "arrival": "17:26",
+      "departure": "17:27"
+    },
+    {
+      "station": "Pak Tho",
+      "arrival": "17:52",
+      "departure": "17:53"
+    },
+    {
+      "station": "Ratchaburi",
+      "arrival": "18:08",
+      "departure": "18:09"
+    },
+    {
+      "station": "Nakhon Pathom",
+      "arrival": "18:54",
+      "departure": "18:55"
+    },
+    {
+      "station": "Sala Ya",
+      "arrival": "19:18",
+      "departure": "19:19"
+    },
+    {
+      "station": "Bang Bamru",
+      "arrival": "19:36",
+      "departure": "19:37"
+    },
+    {
+      "station": "Bang Sue Junction",
+      "arrival": "19:52",
+      "departure": "19:54"
+    },
+    {
+      "station": "Sam Sen",
+      "arrival": "20:00",
+      "departure": "20:02"
+    },
+    {
+      "station": "Bangkok (Hua Lamphong)",
+      "arrival": "20:15",
+      "departure": "-"
+    }
+  ]
+}

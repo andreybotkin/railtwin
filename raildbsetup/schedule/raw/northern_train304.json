@@ -1,0 +1,96 @@
+{
+  "name": "Commuter No. 304",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=304&lang=eng",
+  "notes": [
+    "Commuter service.",
+    "No advance booking is necessary; tickets are available on the day of travel.",
+    "Runs Lop Buri to Bangkok (Hua Lamphong)."
+  ],
+  "timetable": [
+    {
+      "station": "Lop Buri",
+      "arrival": "-",
+      "departure": "08:00"
+    },
+    {
+      "station": "Ban Pa Wai",
+      "arrival": "08:05",
+      "departure": "08:06"
+    },
+    {
+      "station": "Ban Klap Junction",
+      "arrival": "08:10",
+      "departure": "08:11"
+    },
+    {
+      "station": "Nong Don",
+      "arrival": "08:16",
+      "departure": "08:17"
+    },
+    {
+      "station": "Ban Mo",
+      "arrival": "08:22",
+      "departure": "08:23"
+    },
+    {
+      "station": "Tha Rua",
+      "arrival": "08:28",
+      "departure": "08:29"
+    },
+    {
+      "station": "Ban Plug Rad",
+      "arrival": "08:33",
+      "departure": "08:34"
+    },
+    {
+      "station": "Nong Wiwat",
+      "arrival": "08:36",
+      "departure": "08:37"
+    },
+    {
+      "station": "Ban Phachi Junction",
+      "arrival": "08:42",
+      "departure": "08:43"
+    },
+    {
+      "station": "Ayutthaya",
+      "arrival": "08:58",
+      "departure": "09:00"
+    },
+    {
+      "station": "Bang Pa-in",
+      "arrival": "09:10",
+      "departure": "09:11"
+    },
+    {
+      "station": "Khlong Nhung",
+      "arrival": "09:28",
+      "departure": "09:29"
+    },
+    {
+      "station": "Rangsit",
+      "arrival": "09:33",
+      "departure": "09:36"
+    },
+    {
+      "station": "Don Mueang",
+      "arrival": "09:45",
+      "departure": "09:47"
+    },
+    {
+      "station": "Bang Sue Junction",
+      "arrival": "10:10",
+      "departure": "10:12"
+    },
+    {
+      "station": "Sam Sen",
+      "arrival": "10:18",
+      "departure": "10:19"
+    },
+    {
+      "station": "Bangkok (Hua Lamphong)",
+      "arrival": "10:30",
+      "departure": "-"
+    }
+  ]
+}

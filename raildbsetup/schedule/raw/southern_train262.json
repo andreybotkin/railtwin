@@ -1,0 +1,208 @@
+{
+  "name": "Ordinary No. 262",
+  "link": "https://ttsview.railway.co.th/searchresult_2023.php?trainno=262&lang=eng",
+  "distance": "237",
+  "type": "DMU / Locomotive",
+  "prices": [
+    {
+      "class": "3rd",
+      "min": 46,
+      "max": 46
+    }
+  ],
+  "prices_note": "Prices are for the full route and vary by seat type.",
+  "prices_url": "../farecalculator.html",
+  "facilities": {
+    "classes": [
+      "3rd"
+    ],
+    "climate": "fan",
+    "seating": [
+      "seats"
+    ],
+    "dining": false,
+    "luggage": true,
+    "toilet": true,
+    "carriages": [
+      "3rd-class-seat-fan"
+    ],
+    "photos": {
+      "3rd-class-seat-fan": "../photos/3rd-class-seat-fan/"
+    }
+  },
+  "notes": [
+    "This is the slow ordinary train that runs from Suan Son Pradipat, a beach resort just south of Hua Hin, to Bangkok (Hua Lamphong). Tickets can only be bought at the station and only up to two hours before departure. You cannot buy on DTicket. There is no reserved seating, so tickets never sell out. The train uses a diesel railcar on weekdays and a diesel locomotive at weekends. It only has 3rd Class seating with fans and open windows. The reverse journey is done by <a href=\"https://www.thaitracks.com/timetable/trains.html?id=261\">Ordinary No. 261</a> train."
+  ],
+  "timetable": [
+    {
+      "station": "Suan Soan Pradipat",
+      "arrival": "-",
+      "departure": "14:45"
+    },
+    {
+      "station": "Nong Kae",
+      "arrival": "14:49",
+      "departure": "14:50"
+    },
+    {
+      "station": "Hua Hin",
+      "arrival": "14:53",
+      "departure": "14:56"
+    },
+    {
+      "station": "Cha-am",
+      "arrival": "15:15",
+      "departure": "15:16"
+    },
+    {
+      "station": "Nong Sala",
+      "arrival": "15:25",
+      "departure": "15:26"
+    },
+    {
+      "station": "Nong Chok",
+      "arrival": "15:31",
+      "departure": "15:32"
+    },
+    {
+      "station": "Nong Mai Luang",
+      "arrival": "15:37",
+      "departure": "15:38"
+    },
+    {
+      "station": "Khao Thamon",
+      "arrival": "15:42",
+      "departure": "15:43"
+    },
+    {
+      "station": "Phetchaburi",
+      "arrival": "15:51",
+      "departure": "15:52"
+    },
+    {
+      "station": "Nong Pla Lai",
+      "arrival": "16:00",
+      "departure": "16:01"
+    },
+    {
+      "station": "Pak Tho",
+      "arrival": "16:15",
+      "departure": "16:16"
+    },
+    {
+      "station": "Ratchaburi",
+      "arrival": "16:30",
+      "departure": "16:31"
+    },
+    {
+      "station": "Chet Samian",
+      "arrival": "16:44",
+      "departure": "16:47"
+    },
+    {
+      "station": "Photharam",
+      "arrival": "16:53",
+      "departure": "16:54"
+    },
+    {
+      "station": "Khlong Ta Khot",
+      "arrival": "16:58",
+      "departure": "16:59"
+    },
+    {
+      "station": "Nakhon Chum",
+      "arrival": "17:02",
+      "departure": "17:03"
+    },
+    {
+      "station": "Ban Pong",
+      "arrival": "17:08",
+      "departure": "17:09"
+    },
+    {
+      "station": "Nong Pla Duk Junction",
+      "arrival": "17:14",
+      "departure": "17:15"
+    },
+    {
+      "station": "Khlong Bang Tan",
+      "arrival": "17:20",
+      "departure": "17:23"
+    },
+    {
+      "station": "Phrong Madua",
+      "arrival": "17:27",
+      "departure": "17:28"
+    },
+    {
+      "station": "Sanam Chandra Palace",
+      "arrival": "17:33",
+      "departure": "17:34"
+    },
+    {
+      "station": "Nakhon Pathom",
+      "arrival": "17:37",
+      "departure": "17:39"
+    },
+    {
+      "station": "Ton Samrong",
+      "arrival": "17:43",
+      "departure": "17:44"
+    },
+    {
+      "station": "Nakhon Chaisi",
+      "arrival": "17:52",
+      "departure": "17:53"
+    },
+    {
+      "station": "Wat Ngiu Rai",
+      "arrival": "17:58",
+      "departure": "17:59"
+    },
+    {
+      "station": "Khlong Maha Sawat",
+      "arrival": "18:03",
+      "departure": "18:04"
+    },
+    {
+      "station": "Wat Suwan",
+      "arrival": "18:08",
+      "departure": "18:09"
+    },
+    {
+      "station": "Sala Ya",
+      "arrival": "18:14",
+      "departure": "18:15"
+    },
+    {
+      "station": "Sala Thammasop",
+      "arrival": "18:20",
+      "departure": "18:21"
+    },
+    {
+      "station": "Taling Chan Junction",
+      "arrival": "18:31",
+      "departure": "18:32"
+    },
+    {
+      "station": "Bang Bamru",
+      "arrival": "18:37",
+      "departure": "18:38"
+    },
+    {
+      "station": "Bang Sue Junction",
+      "arrival": "18:55",
+      "departure": "18:57"
+    },
+    {
+      "station": "Sam Sen",
+      "arrival": "19:03",
+      "departure": "19:04"
+    },
+    {
+      "station": "Bangkok (Hua Lamphong)",
+      "arrival": "19:20",
+      "departure": "-"
+    }
+  ]
+}
