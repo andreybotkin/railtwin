@@ -1984,7 +1984,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Read-only reference data (stations, routes, trains, schedules, network)",
+        "summary": "Read-only reference data (stations, routes, trains, schedules, timetables, network)",
         "tags": [
           "Reference data"
         ]

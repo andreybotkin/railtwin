@@ -73,7 +73,7 @@ flowchart TB
 |---|---|---|---|
 | `frontend` | Server-rendered shell, client-side map; interpolates train positions at 60 fps between frames | horizontally | gateway (browser side) |
 | `gateway` | The only public API. Serves the Redis read model, fans out live trajectories over WebSocket, proxies an allow-list of reference GETs | horizontally | Redis, simulation-api |
-| `simulation-api` | Read-only REST over stations, routes, trains, schedules, network and movement-plan diagnostics | horizontally (HPA 1–3) | Redis, PostgreSQL |
+| `simulation-api` | Read-only REST over stations, routes, trains, schedules, timetables, network and movement-plan diagnostics | horizontally (HPA 1–3) | Redis, PostgreSQL |
 | `simulation-worker` | Recomputes every active trajectory each `PUBLISH_INTERVAL_SECONDS` and publishes it | 1 active (leader lease) | PostgreSQL, Redis |
 | `raildatacollector` | Polls the SRT tracking service for delays every 5 min | 1 (`Recreate`) | SRT, Redis |
 | `raildbsetup` | Idempotent job: Alembic migrations, KML import, topology graph, timetables, precomputed movement plans | run to completion | PostgreSQL, Redis |
@@ -124,7 +124,7 @@ sequenceDiagram
   [`docs/api/asyncapi.yaml`](docs/api/asyncapi.yaml).
 - **Map topology.** `GET /api/v1/map/topology` returns stations, the track
   network and metadata in one payload (`Cache-Control: max-age=300`, gzip).
-- **Reference data.** `GET /api/v1/{stations|routes|trains|schedules|network}/…`
+- **Reference data.** `GET /api/v1/{stations|routes|trains|schedules|timetables|network}/…`
   on the gateway is proxied to `simulation-api`, which answers from the
   Redis snapshot. Movement-plan diagnostics are deliberately *not* on the
   allow-list.

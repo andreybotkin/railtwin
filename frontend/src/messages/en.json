@@ -356,5 +356,20 @@
         "body": "We may revise these terms from time to time. Continued use of the service after an update means you accept the revised version as of its published date."
       }
     }
+  },
+  "planned": {
+    "notRunning": "Not on the line now",
+    "noLivePosition": "Due by timetable, no live position",
+    "journey": "Journey",
+    "stops": "{count} stops",
+    "daily": "Daily",
+    "nextDepartures": "Next departures",
+    "noDepartures": "No departures in the next two weeks.",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "routeUnavailable": "The route could not be traced on the rail network; stops are shown without the track.",
+    "source": "Timetable source",
+    "searchNext": "next {when}",
+    "searchOff": "not running"
   }
 }

@@ -1,24 +1,33 @@
 /**
  * Unified search panel for stations and train numbers.
  *
- * Opens from the header; shows a single input that matches against both the
- * topology's station list (by name, city, code) and the live trajectory map
- * (by train_number, name, operator). Selecting a result flies the map to the
- * target and opens the corresponding info sheet — exactly as if the user had
- * clicked the feature on the map.
+ * Opens from the header; shows a single input that matches against the
+ * topology's station list (by name, city, code), the live trajectory map
+ * (by train_number, name) and the timetable catalogue, so a train is found
+ * even when it is not on the line. Selecting a live train or a station flies
+ * the map to it and opens its info sheet, exactly as if it had been clicked;
+ * a train off the line opens its planned movement and the map frames its
+ * route. A number with no live train also shows its last saved formation.
  */
 
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Building2, Search, Train, X } from 'lucide-react';
 
 import { TrainFormation } from '@/components/TrainInfo/TrainFormation';
 import { API_BASE_URL } from '@/lib/endpoints';
+import { useTimetableCatalog } from '@/lib/hooks';
 import { useRailwayStore } from '@/lib/stores/railway-store';
+import { describeDeparture, matchTimetable } from '@/lib/timetable';
 import { getTrainTypeColor, getTrainTypeName } from '@/lib/utils';
-import type { ConsistSpec, Station, Trajectory } from '@/types';
+import type {
+  ConsistSpec,
+  Station,
+  TimetableSummary,
+  Trajectory,
+} from '@/types';
 
 interface StationResult {
   kind: 'station';
@@ -37,8 +46,10 @@ interface TrainResult {
   subtitle: string;
   number: string;
   type: string;
-  lon: number;
-  lat: number;
+  /** Where the train is; null for a train off the line. */
+  lon: number | null;
+  lat: number | null;
+  live: boolean;
 }
 
 type Result = StationResult | TrainResult;
@@ -116,6 +127,31 @@ function trainToResult(t: Trajectory): TrainResult | null {
     type: t.meta.train_type ?? '',
     lon,
     lat,
+    live: true,
+  };
+}
+
+function plannedToResult(
+  train: TimetableSummary,
+  offLine: string,
+  nextText: string | null
+): TrainResult {
+  const route =
+    train.origin && train.destination
+      ? `${train.origin.name} → ${train.destination.name}`
+      : null;
+  return {
+    kind: 'train',
+    id: train.train_id,
+    name: train.name ?? `Train #${train.train_number}`,
+    subtitle: [getTrainTypeName(train.train_type), route, nextText ?? offLine]
+      .filter(Boolean)
+      .join(' · '),
+    number: train.train_number,
+    type: train.train_type,
+    lon: null,
+    lat: null,
+    live: false,
   };
 }
 
@@ -165,6 +201,8 @@ function SavedTrain({ number }: { number: string }) {
 
 function SearchPanelImpl({ onClose }: { onClose: () => void }) {
   const t = useTranslations();
+  const locale = useLocale();
+  const { data: catalog } = useTimetableCatalog(true);
   const topology = useRailwayStore((s) => s.topology);
   const trajectories = useRailwayStore((s) => s.trajectories);
   const selectTrain = useRailwayStore((s) => s.selectTrain);
@@ -200,27 +238,64 @@ function SearchPanelImpl({ onClose }: { onClose: () => void }) {
       .slice(0, MAX_RESULTS)
       .map((r) => stationToResult(r.item));
 
-    const scoredTrains = trajList
-      .map((t) => ({ score: matchTrain(t, q), item: t }))
-      .filter((r) => r.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, MAX_RESULTS)
-      .map((r) => trainToResult(r.item))
-      .filter((r): r is TrainResult => r !== null);
+    const liveTrains = trajList
+      .map((tr) => ({ score: matchTrain(tr, q), result: trainToResult(tr) }))
+      .filter(
+        (r): r is { score: number; result: TrainResult } =>
+          r.score > 0 && r.result !== null
+      );
 
     if (!q) {
-      return [...scoredTrains.slice(0, 6), ...scoredStations.slice(0, 12)];
+      const live = liveTrains
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 6)
+        .map((r) => r.result);
+      return [...live, ...scoredStations.slice(0, 12)];
     }
+
+    // Trains off the line come from the timetable; live ones win a tie.
+    // "Today" is the day the server computed the departures for.
+    const nowMs = catalog ? Date.parse(catalog.generated_at) : 0;
+    const offLine = t('planned.searchOff');
+    const plannedTrains = (catalog?.items ?? [])
+      .filter((train) => !trajectories.has(train.train_id))
+      .map((train) => {
+        const next = train.next_departure
+          ? describeDeparture(train.next_departure, nowMs, locale)
+          : null;
+        const nextText = next
+          ? t('planned.searchNext', {
+              when: `${next.day === 'later' ? next.date : t(`planned.${next.day}`)} ${next.time}`,
+            })
+          : null;
+        return {
+          score: matchTimetable(train, q),
+          result: plannedToResult(train, offLine, nextText),
+        };
+      })
+      .filter((r) => r.score > 0);
+
+    const scoredTrains = [...liveTrains, ...plannedTrains]
+      .sort(
+        (a, b) =>
+          b.score - a.score || Number(b.result.live) - Number(a.result.live)
+      )
+      .slice(0, MAX_RESULTS)
+      .map((r) => r.result);
+
     return [...scoredTrains, ...scoredStations].slice(0, MAX_RESULTS);
-  }, [query, topology, trajectories]);
+  }, [query, topology, trajectories, catalog, locale, t]);
 
   const number = query.trim();
   const showSaved =
     /^[0-9]{1,8}$/.test(number) &&
-    !results.some((r) => r.kind === 'train' && r.number === number);
+    !results.some((r) => r.kind === 'train' && r.live && r.number === number);
 
   const handleSelect = (result: Result) => {
-    requestFlyTo({ lon: result.lon, lat: result.lat, zoom: 12 });
+    // A train off the line has no position; the map frames its route instead.
+    if (result.lon !== null && result.lat !== null) {
+      requestFlyTo({ lon: result.lon, lat: result.lat, zoom: 12 });
+    }
     if (result.kind === 'station') {
       selectStation(result.id);
     } else {
@@ -326,7 +401,10 @@ function SearchPanelImpl({ onClose }: { onClose: () => void }) {
                       {r.kind === 'train' ? (
                         <span
                           className="flex h-8 min-w-[2.5rem] items-center justify-center rounded-full px-2 text-[11px] font-semibold text-white shadow-sm"
-                          style={{ backgroundColor: getTrainTypeColor(r.type) }}
+                          style={{
+                            backgroundColor: getTrainTypeColor(r.type),
+                            opacity: r.live ? 1 : 0.55,
+                          }}
                         >
                           #{r.number}
                         </span>

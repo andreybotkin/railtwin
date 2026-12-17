@@ -444,6 +444,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/timetables': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Every timetabled train
+     * @description All trains in the timetable with origin, destination, times, service days and the next departure, whether or not they run right now.
+     */
+    get: operations['list_timetables_api_v1_timetables_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/timetables/{train_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Planned movement of one train
+     * @description Stops with times and positions, the track the train follows, and its coming departures.
+     */
+    get: operations['get_timetable_api_v1_timetables__train_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/trains': {
     parameters: {
       query?: never;
@@ -1065,6 +1105,201 @@ export interface components {
       name: string;
       /** Name Th */
       name_th: string | null;
+    };
+    /**
+     * TimetableCatalogResponse
+     * @description Every timetabled train, ordered by train number.
+     */
+    TimetableCatalogResponse: {
+      /**
+       * Generated At
+       * Format: date-time
+       */
+      generated_at: string;
+      /** Items */
+      items: components['schemas']['TimetableSummary'][];
+    };
+    /**
+     * TimetableDetailResponse
+     * @description The planned movement of one train: stops, track and coming runs.
+     */
+    TimetableDetailResponse: {
+      /**
+       * Arrival Day Offset
+       * @description Days after the departure day the train arrives
+       * @default 0
+       */
+      arrival_day_offset: number;
+      /**
+       * Arrival Time
+       * @description Arrival at the last stop, HH:MM Bangkok time
+       */
+      arrival_time: string | null;
+      /**
+       * Days Of Week
+       * @description Service weekdays, 0=Monday; null means daily
+       */
+      days_of_week: number[] | null;
+      /**
+       * Departure Time
+       * @description Departure from the first stop, HH:MM Bangkok time
+       */
+      departure_time: string | null;
+      destination: components['schemas']['TimetableStation'] | null;
+      /** Distance Km */
+      distance_km: number | null;
+      /** Duration Minutes */
+      duration_minutes: number | null;
+      /** Name */
+      name: string | null;
+      /**
+       * Next Departure
+       * @description Next departure from the first stop (Bangkok time)
+       */
+      next_departure: string | null;
+      /**
+       * Next Departures
+       * @description The coming departures, soonest first
+       */
+      next_departures: string[];
+      origin: components['schemas']['TimetableStation'] | null;
+      /**
+       * Route Coords
+       * @description [lon, lat] polyline of the track; empty when unresolved
+       */
+      route_coords: number[][];
+      /**
+       * Route Valid
+       * @description The track was resolved through the rail network
+       * @default false
+       */
+      route_valid: boolean;
+      /**
+       * Running Now
+       * @description A run of this train is under way by the timetable
+       * @default false
+       */
+      running_now: boolean;
+      /** Source Url */
+      source_url: string | null;
+      /**
+       * Stop Count
+       * @default 0
+       */
+      stop_count: number;
+      /** Stops */
+      stops: components['schemas']['TimetableStop'][];
+      /** Train Id */
+      train_id: number;
+      /** Train Number */
+      train_number: string;
+      /** Train Type */
+      train_type: string;
+    };
+    /**
+     * TimetableStation
+     * @description A station as the timetable names it, with the resolved station if any.
+     */
+    TimetableStation: {
+      /** Code */
+      code: string | null;
+      /** Name */
+      name: string;
+      /** Name Th */
+      name_th: string | null;
+      /** Station Id */
+      station_id: number | null;
+    };
+    /**
+     * TimetableStop
+     * @description One stop of the planned run.
+     */
+    TimetableStop: {
+      /**
+       * Arrival Day Offset
+       * @default 0
+       */
+      arrival_day_offset: number;
+      /** Arrival Time */
+      arrival_time: string | null;
+      /**
+       * Departure Day Offset
+       * @default 0
+       */
+      departure_day_offset: number;
+      /** Departure Time */
+      departure_time: string | null;
+      /**
+       * Distance Km
+       * @description Distance along the route from the first stop
+       */
+      distance_km: number | null;
+      /** Lat */
+      lat: number | null;
+      /** Lon */
+      lon: number | null;
+      /** Platform */
+      platform: string | null;
+      /** Sequence */
+      sequence: number;
+      station: components['schemas']['TimetableStation'];
+    };
+    /**
+     * TimetableSummary
+     * @description One train in the catalogue: enough to find it and see when it runs.
+     */
+    TimetableSummary: {
+      /**
+       * Arrival Day Offset
+       * @description Days after the departure day the train arrives
+       * @default 0
+       */
+      arrival_day_offset: number;
+      /**
+       * Arrival Time
+       * @description Arrival at the last stop, HH:MM Bangkok time
+       */
+      arrival_time: string | null;
+      /**
+       * Days Of Week
+       * @description Service weekdays, 0=Monday; null means daily
+       */
+      days_of_week: number[] | null;
+      /**
+       * Departure Time
+       * @description Departure from the first stop, HH:MM Bangkok time
+       */
+      departure_time: string | null;
+      destination: components['schemas']['TimetableStation'] | null;
+      /** Distance Km */
+      distance_km: number | null;
+      /** Duration Minutes */
+      duration_minutes: number | null;
+      /** Name */
+      name: string | null;
+      /**
+       * Next Departure
+       * @description Next departure from the first stop (Bangkok time)
+       */
+      next_departure: string | null;
+      origin: components['schemas']['TimetableStation'] | null;
+      /**
+       * Running Now
+       * @description A run of this train is under way by the timetable
+       * @default false
+       */
+      running_now: boolean;
+      /**
+       * Stop Count
+       * @default 0
+       */
+      stop_count: number;
+      /** Train Id */
+      train_id: number;
+      /** Train Number */
+      train_number: string;
+      /** Train Type */
+      train_type: string;
     };
     /**
      * TrainListResponse
@@ -1910,6 +2145,57 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['StationResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_timetables_api_v1_timetables_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TimetableCatalogResponse'];
+        };
+      };
+    };
+  };
+  get_timetable_api_v1_timetables__train_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        train_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TimetableDetailResponse'];
         };
       };
       /** @description Validation Error */

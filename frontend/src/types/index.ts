@@ -17,6 +17,10 @@ type SimulationSchemas = SimulationComponents['schemas'];
 // Reference data (simulation API, proxied by the gateway).
 export type Schedule = SimulationSchemas['ScheduleResponse'];
 export type StationSchedule = SimulationSchemas['StationScheduleResponse'];
+export type TimetableSummary = SimulationSchemas['TimetableSummary'];
+export type TimetableCatalog = SimulationSchemas['TimetableCatalogResponse'];
+export type TimetableDetail = SimulationSchemas['TimetableDetailResponse'];
+export type TimetableStop = SimulationSchemas['TimetableStop'];
 
 // Live data (gateway).
 export type Trajectory = GatewaySchemas['Trajectory'];

@@ -10,6 +10,8 @@ import axios, { AxiosInstance, AxiosError } from 'axios';
 import type {
   MapSnapshot,
   StationSchedule,
+  TimetableCatalog,
+  TimetableDetail,
   TrainRoute,
   TrainStopSequence,
   Trajectory,
@@ -45,6 +47,18 @@ export const scheduleApi = {
       `/schedules/station/${stationId}`,
       { params: { day_of_week: dayOfWeek } }
     );
+    return response.data;
+  },
+};
+
+/** Planned movement of every timetabled train, running now or not. */
+export const timetableApi = {
+  getCatalog: async (): Promise<TimetableCatalog> => {
+    const response = await api.get<TimetableCatalog>('/timetables');
+    return response.data;
+  },
+  getTimetable: async (trainId: number): Promise<TimetableDetail> => {
+    const response = await api.get<TimetableDetail>(`/timetables/${trainId}`);
     return response.data;
   },
 };
