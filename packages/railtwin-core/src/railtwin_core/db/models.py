@@ -212,6 +212,17 @@ class RouteStation(Base):
     station: Mapped[Station] = relationship(lazy="raise")
 
 
+class TrainFormation(Base):
+    """One saved composition per public number, including unscheduled services."""
+
+    __tablename__ = "train_formations"
+
+    train_number: Mapped[str] = mapped_column(String(32), primary_key=True)
+    consist: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    source_data: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    imported_at: Mapped[datetime] = _created_at()
+
+
 class Train(Base):
     """A scheduled train service with optional physical parameters."""
 

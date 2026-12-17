@@ -33,6 +33,7 @@ from app.repositories.reference_snapshot import (
     schedule_payloads_to_domain,
     train_payload_to_domain,
 )
+from railtwin_core.contracts import ConsistSpec
 from railtwin_core.observability.logging import get_logger
 
 if TYPE_CHECKING:
@@ -115,6 +116,7 @@ class _TrainContext:
     plan: PlannedTrainRun | None
     delay: int
     current_minutes: float
+    saved_consist: ConsistSpec | None = None
     live_state: LiveTrainState | None = None
 
 
@@ -229,6 +231,9 @@ class TrajectoryEngine:
                 plan=plans.get(train.id),
                 delay=delay,
                 current_minutes=current_minutes,
+                saved_consist=ConsistSpec.model_validate(saved)
+                if (saved := payload.get("saved_consist"))
+                else None,
                 live_state=live_state,
             )
 
@@ -247,10 +252,18 @@ class TrajectoryEngine:
                 days=int(ctx.current_minutes // clock.MINUTES_PER_DAY)
             )
             formation = formations.get(f"{ctx.train.train_number}:{day}")
-            if formation:
-                trajectory = trajectory.model_copy(
-                    update={"consist": trajectory.consist.with_formation(formation)}
-                )
+            # An empty live run only identifies a train. Never attach its
+            # runhash to a saved formation from another day.
+            if formation and formation.vehicles:
+                spec = trajectory.consist.with_formation(formation)
+            elif ctx.saved_consist:
+                spec = ctx.saved_consist
+            elif formation:
+                spec = trajectory.consist.with_formation(formation)
+            else:
+                spec = None
+            if spec:
+                trajectory = trajectory.model_copy(update={"consist": spec})
             snapshot.routes[ctx.train.id] = full_route(trajectory)
             snapshot.trajectories.append(window_trajectory(trajectory, line))
         stops = build_stop_sequence(

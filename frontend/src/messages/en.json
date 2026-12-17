@@ -1,5 +1,6 @@
 {
   "formation": {
+    "noLive": "No live train or station matches in this view.",
     "seats": "{count} seats",
     "station": "Reported at {station}",
     "position": "Position {value}",
@@ -10,7 +11,9 @@
     "front": "Front",
     "rear": "Rear",
     "changed": "Changed",
-    "lengthMetres": "{count} m",
+    "saved": "Saved {date}",
+    "departure": "Service date {date}",
+    "lengthMetres": "≈ {count} m",
     "locomotive": "Locomotive",
     "seat": "Seated",
     "sleeper": "Sleeper",

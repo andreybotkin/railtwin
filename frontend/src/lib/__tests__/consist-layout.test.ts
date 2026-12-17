@@ -117,6 +117,7 @@ it('preserves TTS vehicle types and order without inventing a leading engine', (
     formation: {
       latest_station: null,
       notice_en: null,
+      snapshot: null,
       notice_th: null,
       runhash: 'abc',
       source: 'tts' as const,

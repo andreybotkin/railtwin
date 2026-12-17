@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+  '/api/v1/formations/{number}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Saved Formation
+     * @description Saved TTS report by public number, including trains outside the viewport.
+     */
+    get: operations['saved_formation_api_v1_formations__number__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/map/topology': {
     parameters: {
       query?: never;
@@ -213,6 +233,7 @@ export interface components {
       notice_th: string | null;
       /** Runhash */
       runhash: string | null;
+      snapshot: components['schemas']['FormationSnapshot'] | null;
       /**
        * Source
        * @default estimate
@@ -221,6 +242,26 @@ export interface components {
       source: 'estimate' | 'curated' | 'plan' | 'tts';
       /** Vehicles */
       vehicles: components['schemas']['Vehicle'][];
+    };
+    /**
+     * FormationSnapshot
+     * @description Provenance of a saved report. The service date may be unknown.
+     */
+    FormationSnapshot: {
+      /**
+       * Catalog
+       * @enum {string}
+       */
+      catalog: 'current' | 'history' | 'schedule';
+      /**
+       * Collected At
+       * Format: date-time
+       */
+      collected_at: string;
+      /** Route */
+      route: string | null;
+      /** Service Date */
+      service_date: string | null;
     };
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -693,6 +734,44 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  saved_formation_api_v1_formations__number__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        number: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ConsistSpec'];
+        };
+      };
+      /** @description No saved formation */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   get_map_snapshot_api_v1_map_topology_get: {
     parameters: {
       query?: never;

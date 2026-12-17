@@ -17,6 +17,7 @@ export function TrainFormation({ consist }: { consist: ConsistSpec }) {
   const locale = useLocale();
   const t = useTranslations();
   const formation = consist.formation;
+  const snapshot = formation?.snapshot;
   const vehicles = formation?.vehicles ?? [];
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
@@ -87,6 +88,21 @@ export function TrainFormation({ consist }: { consist: ConsistSpec }) {
           .filter(Boolean)
           .join(' · ')}
       </div>
+      {snapshot && (
+        <div
+          className="mt-1 text-[11px]"
+          style={{ color: 'var(--panel-subtext)' }}
+        >
+          {t('formation.saved', {
+            date: new Intl.DateTimeFormat(locale, {
+              timeZone: 'Asia/Bangkok',
+              dateStyle: 'medium',
+            }).format(new Date(snapshot.collected_at)),
+          })}
+          {snapshot.service_date &&
+            ' · ' + t('formation.departure', { date: snapshot.service_date })}
+        </div>
+      )}
       {notice && (
         <div
           className="mt-2 rounded-lg border px-2.5 py-1.5 text-[11px]"

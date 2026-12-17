@@ -405,3 +405,36 @@ async def test_engine_skips_cancelled_trains_and_uses_live_tts_snapshot(
     assert snapshot.trajectories[0].train_id == 1
     assert snapshot.skipped_cancelled == 1
     assert recorded_delays == [14]
+
+
+async def test_saved_consist_survives_empty_live_run(redis, monkeypatch):
+    from app.domain.timetable import clock
+    from railtwin_core.contracts.trajectory import Formation, Vehicle
+    from railtwin_core.formations import FormationStore
+
+    saved = make_trajectory(1).consist.with_formation(
+        Formation(
+            runhash="old",
+            source="tts",
+            vehicles=[Vehicle(kind="crew"), Vehicle(kind="seat")],
+        )
+    )
+    reader = FakeReader()
+
+    async def trains(**kwargs):
+        return [{**_train_payload(1), "saved_consist": saved.model_dump(mode="json")}]
+
+    monkeypatch.setattr(reader, "get_all_trains_for_simulation", trains)
+    monkeypatch.setattr(
+        engine_module, "build_trajectory", lambda *a, **kw: make_trajectory(1)
+    )
+    store = FormationStore(redis)
+    key = f"1:{clock.bangkok_now().date()}"
+    engine = TrajectoryEngine(reader, FakeDelays(), clock=lambda: 660, formations=store)
+    await store.replace({key: Formation(runhash="new")})
+    snapshot = await engine.compute(topology_version=None)
+    assert snapshot.trajectories[0].consist == saved
+    live = Formation(runhash="new", source="tts", vehicles=[Vehicle(kind="seat")])
+    await store.replace({key: live})
+    snapshot = await engine.compute(topology_version=None)
+    assert snapshot.trajectories[0].consist.formation == live

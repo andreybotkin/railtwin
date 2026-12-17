@@ -77,6 +77,7 @@ function makeTrajectory(): Trajectory {
         source: 'curated',
         latest_station: null,
         notice_en: null,
+        snapshot: null,
         notice_th: null,
         runhash: 'lyMHo7e9OZlgDc7G',
         vehicles: [

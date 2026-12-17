@@ -12,6 +12,7 @@ types in ``frontend/src/types/api.generated.ts`` are generated from them.
 
 from __future__ import annotations
 
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Literal, Self
 
@@ -54,7 +55,17 @@ class Vehicle(WireModel):
 ConsistCar = Vehicle
 
 
+class FormationSnapshot(WireModel):
+    """Provenance of a saved report. The service date may be unknown."""
+
+    collected_at: datetime
+    service_date: date | None = None
+    catalog: Literal["current", "history", "schedule"]
+    route: str | None = None
+
+
 class Formation(WireModel):
+    snapshot: FormationSnapshot | None = None
     runhash: str | None = Field(None, pattern=r"^[a-zA-Z0-9_-]{1,80}$")
     source: ConsistSource = "estimate"
     latest_station: str | None = Field(None, max_length=160)

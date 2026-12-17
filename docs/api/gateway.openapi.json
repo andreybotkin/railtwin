@@ -154,6 +154,16 @@
             ],
             "title": "Runhash"
           },
+          "snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FormationSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "source": {
             "default": "estimate",
             "enum": [
@@ -175,6 +185,7 @@
           }
         },
         "required": [
+          "snapshot",
           "runhash",
           "source",
           "latest_station",
@@ -183,6 +194,56 @@
           "notice_th"
         ],
         "title": "Formation",
+        "type": "object"
+      },
+      "FormationSnapshot": {
+        "description": "Provenance of a saved report. The service date may be unknown.",
+        "properties": {
+          "catalog": {
+            "enum": [
+              "current",
+              "history",
+              "schedule"
+            ],
+            "title": "Catalog",
+            "type": "string"
+          },
+          "collected_at": {
+            "format": "date-time",
+            "title": "Collected At",
+            "type": "string"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route"
+          },
+          "service_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Date"
+          }
+        },
+        "required": [
+          "collected_at",
+          "service_date",
+          "catalog",
+          "route"
+        ],
+        "title": "FormationSnapshot",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -1600,6 +1661,52 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/formations/{number}": {
+      "get": {
+        "description": "Saved TTS report by public number, including trains outside the viewport.",
+        "operationId": "saved_formation_api_v1_formations__number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsistSpec"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No saved formation"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Saved Formation",
+        "tags": [
+          "Trains"
+        ]
+      }
+    },
     "/api/v1/map/topology": {
       "get": {
         "operationId": "get_map_snapshot_api_v1_map_topology_get",

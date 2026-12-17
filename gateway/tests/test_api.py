@@ -123,3 +123,11 @@ def _wait_for_generation(client: TestClient) -> None:
         if time.monotonic() >= deadline:
             raise AssertionError("the broadcaster built no generation within 10 s")
         time.sleep(0.02)
+
+
+def test_saved_formation_by_public_number(client: TestClient, harness: Harness) -> None:
+    key = redis_keys.FORMATION_CATALOG
+    assert client.get("/api/v1/formations/201").status_code == 404
+    saved = make_trajectory(9, 100, 14)["consist"]
+    harness.redis.hset(key, "201", json.dumps(saved))
+    assert client.get("/api/v1/formations/201").json() == saved

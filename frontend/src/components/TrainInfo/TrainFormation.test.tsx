@@ -41,6 +41,7 @@ it('shows the train 201 report and distinguishes positions from car numbers', ()
       source: 'tts',
       latest_station: 'พิษณุโลก',
       notice_en: null,
+      snapshot: null,
       notice_th: null,
       runhash: 'yc81zdxTNhoOHUio',
       vehicles: [
@@ -52,7 +53,7 @@ it('shows the train 201 report and distinguishes positions from car numbers', ()
   });
   expect(screen.getByText('TTS · 7 cars')).toBeTruthy();
   expect(
-    screen.getByText('160 m · 456 seats · Reported at พิษณุโลก')
+    screen.getByText('≈ 160 m · 456 seats · Reported at พิษณุโลก')
   ).toBeTruthy();
   expect(screen.getAllByRole('listitem')).toHaveLength(8);
   expect(screen.getAllByText('Class 3 · Fan')).toHaveLength(6);
@@ -71,6 +72,7 @@ it('omits incomplete capacity totals', () => {
       source: 'plan',
       latest_station: null,
       notice_en: null,
+      snapshot: null,
       notice_th: null,
       runhash: 'test',
       vehicles: [coach, { ...coach, position: 4, seats: null }],
@@ -90,6 +92,7 @@ it('renders curated formations without runhash link, shows change notices, and i
       source: 'curated',
       latest_station: null,
       notice_en: 'Car 2: 2nd Class A/C Sleeper → 2nd Class Fan Seat',
+      snapshot: null,
       notice_th: null,
       runhash: null,
       vehicles: [
@@ -141,5 +144,7 @@ it('renders curated formations without runhash link, shows change notices, and i
 
   const items = screen.getAllByRole('listitem');
   fireEvent.click(items[1]);
-  expect(screen.getByText('#1 · Sleeper · Class 1 · A/C · 24 m')).toBeTruthy();
+  expect(
+    screen.getByText('#1 · Sleeper · Class 1 · A/C · ≈ 24 m')
+  ).toBeTruthy();
 });

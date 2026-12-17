@@ -1,5 +1,6 @@
 {
   "formation": {
+    "noLive": "ไม่มีขบวนรถที่กำลังวิ่งหรือสถานีที่ตรงกันในมุมมองนี้",
     "seats": "{count} ที่นั่ง",
     "station": "ข้อมูลที่สถานี {station}",
     "position": "ลำดับ {value}",
@@ -10,7 +11,9 @@
     "front": "หัวขบวน",
     "rear": "ท้ายขบวน",
     "changed": "เปลี่ยนตู้",
-    "lengthMetres": "{count} ม.",
+    "saved": "บันทึกเมื่อ {date}",
+    "departure": "วันเดินทาง {date}",
+    "lengthMetres": "≈ {count} ม.",
     "locomotive": "รถจักร",
     "seat": "นั่ง",
     "sleeper": "นอน",
