@@ -8,7 +8,7 @@
 # NEXT_PUBLIC_* values are compiled into the bundle, so they are build args.
 
 # Stage 1: Dependencies
-FROM node:26-alpine AS deps
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS deps
 WORKDIR /app
 
 # The exact lock-file graph. Install scripts are skipped: the build needs none
@@ -21,7 +21,7 @@ RUN --mount=type=cache,target=/root/.npm \
     --fetch-retry-maxtimeout=120000
 
 # Stage 2: Builder
-FROM node:26-alpine AS builder
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 WORKDIR /app
 
 # Copy dependencies from deps stage
@@ -40,7 +40,10 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 # Stage 3: Production runner
-FROM node:26-alpine AS runner
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runner
+# The server needs only node; npm carries its own vulnerable packages.
+RUN apk upgrade --no-cache \
+    && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 WORKDIR /app
 
 ENV NODE_ENV=production
