@@ -90,22 +90,24 @@ class NetworkRepository:
                     ).order_by(NetworkLink.id)
                 )
             ).all()
-            for row in link_rows:
+            for link_row in link_rows:
                 features.append(
                     {
                         "type": "Feature",
-                        "id": f"link-{row.id}",
-                        "geometry": json.loads(row.geojson),
+                        "id": f"link-{link_row.id}",
+                        "geometry": json.loads(link_row.geojson),
                         "properties": {
-                            "from_node_id": row.from_node_id,
-                            "to_node_id": row.to_node_id,
-                            "length_m": float(row.length_m) if row.length_m else None,
-                            "edge_kind": row.link_kind,
+                            "from_node_id": link_row.from_node_id,
+                            "to_node_id": link_row.to_node_id,
+                            "length_m": float(link_row.length_m)
+                            if link_row.length_m
+                            else None,
+                            "edge_kind": link_row.link_kind,
                             "component_id": None,
                             "route_type": None,
-                            "line_name": row.notes,
-                            "from_component_id": row.from_component_id,
-                            "to_component_id": row.to_component_id,
+                            "line_name": link_row.notes,
+                            "from_component_id": link_row.from_component_id,
+                            "to_component_id": link_row.to_component_id,
                         },
                     }
                 )

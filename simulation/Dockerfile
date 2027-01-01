@@ -9,14 +9,12 @@
 #
 #   docker build -f simulation/Dockerfile -t railtwin-simulation .
 
-ARG PYTHON_VERSION=3.15
-
-FROM ghcr.io/astral-sh/uv:0.13.15 AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
 
 # --------------------------------------------------------------------------- #
 # Builder: resolve the locked dependency set into /app/.venv                  #
 # --------------------------------------------------------------------------- #
-FROM python:${PYTHON_VERSION}-slim AS builder
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS builder
 COPY --from=uv /uv /usr/local/bin/uv
 
 ENV UV_COMPILE_BYTECODE=1 \
@@ -47,7 +45,9 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # --------------------------------------------------------------------------- #
 # Runtime: slim, non-root                                                      #
 # --------------------------------------------------------------------------- #
-FROM python:${PYTHON_VERSION}-slim AS runtime
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS runtime
+# The venv has all the packages; pip of the base image carries its own vulnerable ones.
+RUN python -m pip uninstall -y --root-user-action=ignore pip
 
 RUN groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app --no-create-home app

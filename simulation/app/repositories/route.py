@@ -137,14 +137,14 @@ class RouteRepository:
         )
 
         geometries: dict[int, RouteGeometry] = {}
-        for row in route_rows:
-            route_id = int(row.id)
+        for route_row in route_rows:
+            route_id = int(route_row.id)
             coords = merge_edge_coordinates(chains.get(route_id, []))
-            if not coords and row.fallback_geojson:
-                coords = json.loads(row.fallback_geojson).get("coordinates", [])
+            if not coords and route_row.fallback_geojson:
+                coords = json.loads(route_row.fallback_geojson).get("coordinates", [])
             distance_km = (
-                float(row.distance_km)
-                if row.distance_km is not None
+                float(route_row.distance_km)
+                if route_row.distance_km is not None
                 else cumulative_km.get(route_id)
             )
             geometries[route_id] = RouteGeometry(
@@ -153,7 +153,7 @@ class RouteRepository:
                 geojson=(
                     json.dumps({"type": "LineString", "coordinates": coords})
                     if coords
-                    else row.fallback_geojson
+                    else route_row.fallback_geojson
                 ),
                 segments=segments.get(route_id, []),
             )

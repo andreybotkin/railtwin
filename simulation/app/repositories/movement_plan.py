@@ -66,8 +66,8 @@ class MovementPlanRepository:
         ).all()
 
         seg_counts: dict[str, int] = {}
-        for row in seg_rows:
-            seg_counts[row.segment_type] = int(row.cnt)
+        for seg_row in seg_rows:
+            seg_counts[seg_row.segment_type] = int(seg_row.cnt)
 
         # Latest plan + topology version
         latest_row = (
